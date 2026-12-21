@@ -18,7 +18,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   const bubbles = new Map();
   let running = false, active = true, last = 0, frame = 0, nextChat = 3, nextLoa = 8, near = null;
   // Village life: money, bag, garden, fishing, market, gifts (saved on this device).
-  const life = loadLife(), now = () => Date.now() / 1000;
+  const life = loadLife(), clock = () => Date.now() / 1000; // wall clock: crops grow while you are away
   const actBtn = root.querySelector('#act'), xuChip = root.querySelector('#xu'), bagBox = root.querySelector('#bag');
   let spot = null, fishing = false, plotTimer = 0;
   const save = () => { saveLife(life); xuChip.textContent = `${life.xu} xu`; };
@@ -27,7 +27,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
 
   function spotLabel(sp) {
     if (sp.kind === 'fish') return fishing ? 'Đang câu…' : 'Câu cá';
-    const st = plotState(life, sp.id, now());
+    const st = plotState(life, sp.id, clock());
     if (st.stage === 'ripe') return 'Thu hoạch';
     if (st.stage === 'growing') return `Cây đang lớn (${Math.ceil(st.left)} giây)`;
     const seed = ['hat-rau', 'hat-bi'].find((k) => life.bag[k]);
@@ -41,9 +41,9 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       setTimeout(() => { fishing = false; const r = fish(life); say('me', r.ok ? `Câu được ${ITEMS[r.item].name.toLowerCase()}!` : r.reason, 3); save(); }, 2500);
       return;
     }
-    const st = plotState(life, spot.id, now());
-    if (st.stage === 'ripe') { const r = harvest(life, spot.id, now()); if (r.ok) say('me', `Thu được ${r.n} ${ITEMS[r.item].name.toLowerCase()}!`, 3); }
-    else if (st.stage === 'empty') { const seed = ['hat-rau', 'hat-bi'].find((k) => life.bag[k]); const r = seed ? plant(life, spot.id, seed, now()) : { ok: false, reason: 'Hết hạt rồi, ra chợ gặp Cô Lan mua nhé' }; say('me', r.ok ? 'Gieo hạt xong, chờ cây lớn nha!' : r.reason, 3); }
+    const st = plotState(life, spot.id, clock());
+    if (st.stage === 'ripe') { const r = harvest(life, spot.id, clock()); if (r.ok) say('me', `Thu được ${r.n} ${ITEMS[r.item].name.toLowerCase()}!`, 3); }
+    else if (st.stage === 'empty') { const seed = ['hat-rau', 'hat-bi'].find((k) => life.bag[k]); const r = seed ? plant(life, spot.id, seed, clock()) : { ok: false, reason: 'Hết hạt rồi, ra chợ gặp Cô Lan mua nhé' }; say('me', r.ok ? 'Gieo hạt xong, chờ cây lớn nha!' : r.reason, 3); }
     save();
   };
 
@@ -117,7 +117,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     talkBtn.hidden = !near;
     spot = s.intro ? null : nearSpot();
     actBtn.hidden = !spot; if (spot) actBtn.textContent = spotLabel(spot);
-    if ((plotTimer -= dt) <= 0) { plotTimer = 1; view.updatePlots((id) => plotState(life, id, now())); }
+    if ((plotTimer -= dt) <= 0) { plotTimer = 1; view.updatePlots((id) => plotState(life, id, clock())); }
     if (near) talkBtn.textContent = near.game ? `Chơi ${GAME_NAME[near.game]} với ${near.name}` : `Nói chuyện với ${near.name}`;
     placeBubbles();
     frame = requestAnimationFrame(tick);
