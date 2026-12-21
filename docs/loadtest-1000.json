@@ -11,53 +11,57 @@
   "co-ganh 1v1": 27
  },
  "seconds": 40,
- "seatMs": 4318,
+ "seatMs": 4019,
  "server": {
   "ticksPerSec": 19.9,
   "targetTicksPerSec": 20,
-  "avgTickMs": 17.34,
-  "maxTickMs": 29.9,
-  "rssMB": 123,
-  "cpuPct": 51
+  "avgTickMs": 16.9,
+  "maxTickMs": 30.7,
+  "rssMB": 121,
+  "cpuPct": 50
  },
  "roundTripMs": {
-  "samples": 14593,
-  "p50": 60,
-  "p95": 72,
-  "p99": 75,
-  "max": 1170
+  "samples": 15134,
+  "p50": 35,
+  "p95": 65,
+  "p99": 74,
+  "max": 1314
  },
  "roundTripP95ByGame": {
   "keo-co": 64,
   "nem-con": 70,
   "o-an-quan": 73,
-  "co-ganh": 74
+  "co-ganh": 69
  },
- "downMsgsPerSec": 12500,
- "downKBps": 11809,
+ "downMsgsPerSec": 13432,
+ "downKBps": 12949,
  "errors": 0,
  "closedEarly": 0,
- "pullsNotSeenWithin1500ms": 17,
+ "pullsNotSeenWithin1500ms": 6,
  "finished": {
   "o-an-quan": {
    "rooms": 51,
    "decided": 50
   },
   "co-ganh": {
-   "rooms": 26,
-   "decided": 22
-  },
-  "keo-co": {
-   "rooms": 31,
-   "decided": 31
-  },
-  "nhay-day": {
-   "rooms": 3,
-   "decided": 0
+   "rooms": 27,
+   "decided": 24
   },
   "nem-con": {
    "rooms": 27,
-   "decided": 18
+   "decided": 19
+  },
+  "keo-co": {
+   "rooms": 6,
+   "decided": 6
+  },
+  "nhay-day": {
+   "rooms": 1,
+   "decided": 1
+  },
+  "caro": {
+   "rooms": 1,
+   "decided": 1
   }
  }
 }
