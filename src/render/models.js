@@ -492,7 +492,7 @@ export function faceParts(head, { eyes = 'tron', brows = 'cong', mouth = 'cuoi',
       if (eyes === 'mi') { const lash = part(new THREE.BoxGeometry(0.06, 0.018, 0.02), 0x1d1d1d, x + Math.sign(x) * 0.08, 0.05, 0.45, { outline: 0 }); lash.rotation.z = Math.sign(x) * 0.6; head.add(lash); }
     }
     const brow = part(new THREE.BoxGeometry(0.14, brows === 'rau' ? 0.045 : 0.025, 0.02), hair === 0xdddddd ? 0x999999 : 0x3b2a1e, x, 0.13, 0.46, { outline: 0 });
-    brow.rotation.z = ({ cong: -0.4, thang: 0, rau: 1 }[brows] ?? -0.4) * (x > 0 ? 0.35 : -0.35); head.add(brow);
+    brow.rotation.z = ({ cong: -0.4, thang: 0, rau: 0.25 }[brows] ?? -0.4) * (x > 0 ? 0.35 : -0.35); head.add(brow);
     if (blush) { const cheek = part(sph(0.08, 8, 6), 0xff8f8f, x * 1.5, -0.14, 0.4, { outline: 0 }); cheek.scale.set(1, 0.55, 0.3); head.add(cheek); }
   }
   let m;
