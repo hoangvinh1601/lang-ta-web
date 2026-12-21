@@ -2,7 +2,7 @@
 import { THREE, TEAM, toon, part, createStage, island, palm, bamboo, bush, lantern, bunting, dinh, haystack, itemMesh, beacon, chibi, animateChibi, setCarry } from './models.js';
 import { MARGIN } from '../game/arena.js';
 
-export function createArenaView(canvas, n) {
+export function createArenaView(canvas, n, avatar = null) {
   const stage = createStage(canvas, { shadowSpan: 16 });
   const { scene, camera } = stage;
   buildWorld(scene, n);
@@ -36,7 +36,7 @@ export function createArenaView(canvas, n) {
     let mine = null;
     for (const p of s.players) {
       if (!people.has(p.id)) {
-        const c = chibi({ shirt: TEAM[p.team], ring: p.id === me ? 0xffd54a : TEAM[p.team], hat: p.bot ? 'la' : 'coi' });
+        const c = p.id === me && avatar ? chibi({ ...avatar, ring: TEAM[p.team] }) : chibi({ shirt: TEAM[p.team], ring: TEAM[p.team], hat: p.bot ? 'la' : 'coi' });
         c.position.set(p.x, 0, p.z); scene.add(c); people.set(p.id, c);
       }
       const c = people.get(p.id);

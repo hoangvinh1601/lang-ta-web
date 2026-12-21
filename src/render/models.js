@@ -335,11 +335,12 @@ export function beacon(team) {
 
 // Original chibi villager in Vietnamese clothes. outfit: 'ba-ba' (áo bà ba + quần dài), 'ao-dai' (áo dài with
 // flower pattern and long front/back panels), 'ba-lo' (kid's tank top + shorts). hat: 'la' | 'coi' | 'khan' | 'none'.
-export function chibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, hat = 'la', hair = 0x3b2a1e, skin = 0xffdcc0, ring = null, scale = 1, mood = 'happy' } = {}) {
+export function chibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, hat = 'la', hair = 0x3b2a1e, skin = 0xffdcc0, ring = null, scale = 1, mood = 'happy',
+  face = 'tron', eyes = 'tron', brows = mood === 'fierce' ? 'rau' : 'cong', mouth = 'cuoi', hairStyle = 'ngan', blush = true, lips = 0x8a2f2f } = {}) {
   const g = new THREE.Group();
   const css = `#${shirt.toString(16).padStart(6, '0')}`;
-  const top = outfit === 'ba-lo' ? 0xf7f7f7 : shirt;
-  const legCol = outfit === 'ao-dai' ? 0xffffff : outfit === 'ba-lo' ? shirt : pants;
+  const top = outfit === 'ba-lo' || outfit === 'hoc-tro' ? 0xf7f7f7 : shirt;
+  const legCol = outfit === 'ao-dai' ? 0xffffff : outfit === 'ba-lo' ? shirt : outfit === 'hoc-tro' ? 0x1f4fa8 : outfit === 'tu-than' ? 0x2b2b2b : pants;
   // legs and feet
   const legs = [-0.16, 0.16].map((x) => {
     const l = new THREE.Group(); l.position.set(x, 0.42, 0);
@@ -365,26 +366,55 @@ export function chibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, ha
     }
   }
   if (outfit === 'ba-lo') torso.add(part(new THREE.TorusGeometry(0.2, 0.03, 6, 16, Math.PI), top, 0, 0.3, 0.2, { outline: 0 }));
+  if (outfit === 'tu-than') { // áo tứ thân: open coat over a yếm, coloured sash, long skirt
+    torso.add(part(new THREE.BoxGeometry(0.34, 0.42, 0.04), 0xff6b4a, 0, 0.02, 0.33, { outline: 0.08 }));
+    const sash = part(new THREE.TorusGeometry(0.38, 0.05, 6, 24), 0x3fae4f, 0, -0.22, 0); sash.rotation.x = Math.PI / 2; sash.scale.set(1, 0.85, 1); torso.add(sash);
+    torso.add(part(cyl(0.36, 0.48, 0.5, 18), 0x2b2b2b, 0, -0.5, 0));
+  }
+  if (outfit === 'hoc-tro') { // white shirt, blue trousers, khăn quàng đỏ
+    const scarf = part(new THREE.TorusGeometry(0.2, 0.05, 6, 16), 0xda251d, 0, 0.3, 0.03); scarf.rotation.x = Math.PI / 2 - 0.3; torso.add(scarf);
+    const tail = part(new THREE.ConeGeometry(0.08, 0.28, 4), 0xda251d, 0.04, 0.12, 0.33, { outline: 0.1 }); tail.rotation.x = Math.PI; torso.add(tail);
+    for (let i = 0; i < 3; i++) torso.add(part(sph(0.025, 6, 4), 0xbbbbbb, 0, 0.12 - i * 0.14, 0.34, { outline: 0 }));
+  }
   const arms = [-1, 1].map((s) => {
     const a = new THREE.Group(); a.position.set(s * 0.4, 0.98, 0);
     const sleeve = part(cap(0.085, 0.24), outfit === 'ba-lo' ? skin : outfit === 'ao-dai' ? shirt : top, s * 0.05, -0.17, 0); sleeve.rotation.z = s * 0.3; a.add(sleeve);
     a.add(part(sph(0.085, 8, 6), skin, s * 0.11, -0.36, 0));
     g.add(a); return a;
   });
-  // head
+  // head: face shape, hair style, eyes, brows, mouth, blush, lips
   const head = new THREE.Group(); head.position.y = 1.52; g.add(head);
-  head.add(part(sph(0.5, 24, 18), skin));
-  const back = part(new THREE.SphereGeometry(0.535, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), hair, 0, 0, -0.02); back.rotation.x = -0.55; head.add(back);
-  const fringe = part(new THREE.TorusGeometry(0.36, 0.09, 8, 20, Math.PI), hair, 0, 0.2, 0.3, { outline: 0.04 }); fringe.rotation.x = -0.5; head.add(fringe);
-  for (const x of [-0.18, 0.18]) {
-    const eye = part(sph(0.085, 12, 10), 0x1d1d1d, x, -0.02, 0.44, { outline: 0 }); eye.scale.set(0.8, 1.15, 0.5); head.add(eye);
-    head.add(part(sph(0.03, 6, 4), 0xffffff, x + 0.03, 0.02, 0.49, { outline: 0 }));
-    const brow = part(new THREE.BoxGeometry(0.14, 0.025, 0.02), 0x3b2a1e, x, 0.13, 0.46, { outline: 0 });
-    brow.rotation.z = (mood === 'fierce' ? 1 : -0.4) * (x > 0 ? 0.35 : -0.35); head.add(brow);
-    const cheek = part(sph(0.08, 8, 6), 0xff8f8f, x * 1.5, -0.14, 0.4, { outline: 0 }); cheek.scale.set(1, 0.55, 0.3); head.add(cheek);
+  const skull = part(sph(0.5, 24, 18), skin);
+  skull.scale.set(...({ tron: [1, 1, 1], 'trai-xoan': [0.92, 1.08, 0.97], vuong: [1.06, 0.95, 1] }[face] || [1, 1, 1]));
+  head.add(skull);
+  if (hairStyle !== 'dinh') {
+    const back = part(new THREE.SphereGeometry(0.535, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), hair, 0, 0, -0.02); back.rotation.x = -0.55; head.add(back);
+    const fringe = part(new THREE.TorusGeometry(0.36, 0.09, 8, 20, Math.PI), hair, 0, 0.2, 0.3, { outline: 0.04 }); fringe.rotation.x = -0.5; head.add(fringe);
+  } else {
+    const cap = part(new THREE.SphereGeometry(0.52, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), hair, 0, 0.02, -0.02); cap.rotation.x = -0.3; head.add(cap);
   }
-  const mouth = part(new THREE.TorusGeometry(0.055, 0.016, 6, 12, Math.PI), 0x8a2f2f, 0, -0.17, 0.46, { outline: 0 });
-  mouth.rotation.z = mood === 'fierce' ? 0 : Math.PI; head.add(mouth);
+  if (hairStyle === 'bui') head.add(part(sph(0.2, 12, 10), hair, 0, 0.35, -0.4));
+  if (hairStyle === 'bim') for (const x of [-0.45, 0.45]) { const b = part(cap(0.11, 0.3), hair, x, -0.3, -0.12); b.rotation.z = x > 0 ? 0.2 : -0.2; head.add(b); head.add(part(sph(0.06, 6, 4), 0xda251d, x * 0.97, -0.08, -0.12, { outline: 0 })); }
+  if (hairStyle === 'dai') { const l = part(new THREE.BoxGeometry(0.8, 0.9, 0.12), hair, 0, -0.45, -0.38); head.add(l); }
+  for (const x of [-0.18, 0.18]) {
+    if (eyes === 'cuoi') {
+      const e = part(new THREE.TorusGeometry(0.06, 0.018, 6, 12, Math.PI), 0x1d1d1d, x, -0.03, 0.46, { outline: 0 }); head.add(e);
+    } else {
+      const eye = part(sph(0.085, 12, 10), 0x1d1d1d, x, -0.02, 0.44, { outline: 0 });
+      eye.scale.set(eyes === 'dai' ? 1.15 : 0.8, eyes === 'dai' ? 0.8 : 1.15, 0.5); head.add(eye);
+      head.add(part(sph(0.03, 6, 4), 0xffffff, x + 0.03, 0.02, 0.49, { outline: 0 }));
+      if (eyes === 'mi') { const lash = part(new THREE.BoxGeometry(0.06, 0.018, 0.02), 0x1d1d1d, x + Math.sign(x) * 0.08, 0.05, 0.45, { outline: 0 }); lash.rotation.z = Math.sign(x) * 0.6; head.add(lash); }
+    }
+    const brow = part(new THREE.BoxGeometry(0.14, brows === 'rau' ? 0.045 : 0.025, 0.02), hair === 0xdddddd ? 0x999999 : 0x3b2a1e, x, 0.13, 0.46, { outline: 0 });
+    brow.rotation.z = ({ cong: -0.4, thang: 0, rau: 1 }[brows] ?? -0.4) * (x > 0 ? 0.35 : -0.35); head.add(brow);
+    if (blush) { const cheek = part(sph(0.08, 8, 6), 0xff8f8f, x * 1.5, -0.14, 0.4, { outline: 0 }); cheek.scale.set(1, 0.55, 0.3); head.add(cheek); }
+  }
+  let m;
+  if (mouth === 'chum') { m = part(sph(0.04, 8, 6), lips, 0, -0.17, 0.47, { outline: 0 }); m.scale.set(1, 0.8, 0.5); }
+  else if (mouth === 'ha') { m = part(new THREE.SphereGeometry(0.06, 10, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0x6a1f1f, 0, -0.15, 0.46, { outline: 0 }); m.rotation.x = -Math.PI / 2; m.scale.z = 0.5; }
+  else if (mouth === 'mim') m = part(new THREE.BoxGeometry(0.1, 0.018, 0.02), lips, 0, -0.17, 0.47, { outline: 0 });
+  else { m = part(new THREE.TorusGeometry(0.055, 0.016, 6, 12, Math.PI), lips, 0, -0.17, 0.46, { outline: 0 }); m.rotation.z = mood === 'fierce' ? 0 : Math.PI; }
+  head.add(m);
   if (hat === 'la') {
     const cone = tpart(new THREE.ConeGeometry(0.95, 0.55, 32, 1, true), 'straw', '#f3d27a', 0, 0.48, 0);
     cone.material = cone.material.clone(); cone.material.side = THREE.DoubleSide; head.add(cone);
@@ -392,9 +422,14 @@ export function chibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, ha
   } else if (hat === 'coi') {
     head.add(part(new THREE.SphereGeometry(0.6, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x6b8e3a, 0, 0.12, 0));
     head.add(part(cyl(0.74, 0.74, 0.05, 24), 0x6b8e3a, 0, 0.12, 0));
+  } else if (hat === 'quai-thao') { // flat wide hat with a fringe and a long ribbon
+    head.add(part(cyl(0.98, 0.98, 0.1, 32), 0xe9c87a, 0, 0.45, 0));
+    head.add(part(cyl(0.5, 0.55, 0.2, 24), 0xe9c87a, 0, 0.35, 0));
+    const fr = part(cyl(0.95, 0.95, 0.12, 32, true), 0x2b2b2b, 0, 0.34, 0, { outline: 0 }); fr.material = fr.material.clone(); fr.material.side = THREE.DoubleSide; head.add(fr);
+    const rib = part(new THREE.BoxGeometry(0.06, 0.8, 0.02), 0xda251d, 0.5, -0.1, 0.25, { outline: 0 }); head.add(rib);
   } else if (hat === 'khan') {
     const k = tpart(new THREE.TorusGeometry(0.48, 0.1, 8, 24), 'checks', '#f2f2f2', 0, 0.12, 0); k.rotation.x = Math.PI / 2; head.add(k);
-  } else {
+  } else if (hairStyle === 'ngan') {
     const tuft = part(sph(0.16, 8, 6), hair, 0, 0.5, -0.05); tuft.scale.set(1, 1.3, 1); head.add(tuft);
   }
   if (ring !== null) {

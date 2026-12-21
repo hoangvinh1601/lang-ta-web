@@ -19,12 +19,25 @@
       <button id="quick">Chơi ngay</button>
     </div>
     <div class="vhud">
-      <button id="menu-btn">Trò chơi</button>
+      <span class="row"><button id="menu-btn">Trò chơi</button><button id="avatar-btn">Nhân vật</button></span>
       <p class="hint">Đi tới Tí Lém ở sân đình để chơi Caro</p>
     </div>
     <div class="stick vstick"><div></div></div>
     <button id="talk" class="big talk" hidden></button>
   </div>
+
+  <section id="creator" class="screen" hidden>
+    <header class="bar"><h2>Tạo nhân vật</h2></header>
+    <div class="panel creator">
+      <canvas class="preview"></canvas>
+      <div>
+        <label>Tên <input maxlength="16" autocomplete="nickname"></label>
+        <div class="seg tabs"></div>
+        <div class="choices"></div>
+        <button type="button" class="big done">Xong, vào làng</button>
+      </div>
+    </div>
+  </section>
 
   <section id="home" class="screen" hidden>
     <header class="bar"><button class="back" data-go="village">‹ Về làng</button><h2>Caro với Tí Lém</h2></header>

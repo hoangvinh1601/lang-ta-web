@@ -5,7 +5,7 @@ import { keys, makeStick, steer, dragToTurn } from './input.js';
 
 const pickLine = (n) => n.lines[Math.floor(Math.random() * n.lines.length)];
 
-export function createVillage({ onCaro, onMenu }) {
+export function createVillage({ onCaro, onMenu, onEnter, onAvatar }) {
   const root = document.querySelector('#village'), canvas = root.querySelector('canvas');
   const view = createVillageView(canvas);
   const stick = makeStick(root.querySelector('.stick'));
@@ -29,7 +29,8 @@ export function createVillage({ onCaro, onMenu }) {
   }
 
   talkBtn.onclick = () => near && interact(near);
-  root.querySelector('#enter').onclick = () => { s.intro = false; root.classList.remove('intro'); };
+  root.querySelector('#enter').onclick = () => { s.intro = false; root.classList.remove('intro'); onEnter(); };
+  root.querySelector('#avatar-btn').onclick = onAvatar;
   root.querySelector('#quick').onclick = () => { s.intro = false; root.classList.remove('intro'); onMenu(); };
   root.querySelector('#menu-btn').onclick = onMenu;
   addEventListener('keydown', (e) => { if (running && active && !s.intro && (e.code === 'Enter' || e.code === 'Space') && near) { e.preventDefault(); interact(near); } });
@@ -91,5 +92,6 @@ export function createVillage({ onCaro, onMenu }) {
     pause() { running = false; cancelAnimationFrame(frame); root.hidden = true; },
     // false while a menu covers the village: it keeps living but ignores the player's keys
     setActive(on) { active = on; if (!on) s.moving = false; },
+    setAvatar: (av) => view.setAvatar(av),
   };
 }

@@ -13,8 +13,9 @@ export function createVillageView(canvas) {
     g.add(c); g.userData = { body: c, anim: extras(n, g, c) };
     scene.add(g); npcs.set(n.id, g);
   }
-  const player = chibi({ outfit: 'ba-ba', shirt: 0xeb4b3d, hat: 'la', ring: 0xffd54a });
+  let player = chibi({ outfit: 'ba-ba', shirt: 0xeb4b3d, hat: 'la', ring: 0xffd54a });
   scene.add(player);
+  function setAvatar(av) { scene.remove(player); player = chibi({ ...av, ring: 0xffd54a }); scene.add(player); }
   const view = { yaw: Math.PI };
   const ray = new THREE.Raycaster(), v = new THREE.Vector3();
 
@@ -61,7 +62,7 @@ export function createVillageView(canvas) {
     return null;
   }
 
-  return { draw, resize: stage.resize, dispose: stage.dispose, view, screenPos, pickNpc };
+  return { draw, resize: stage.resize, dispose: stage.dispose, view, screenPos, pickNpc, setAvatar };
 }
 
 // Props that belong to a villager's activity. The returned function animates them; busy = working now.

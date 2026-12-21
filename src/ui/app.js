@@ -4,6 +4,8 @@ import { localSession, onlineSession, defaultServer } from '../net/session.js';
 import { drawBoard } from '../render/board2d.js';
 import { makeStick, steer, dragToTurn } from './input.js';
 import { createVillage } from './village-screen.js';
+import { createCreator } from './creator.js';
+import { loadAvatar, saveAvatar, DEFAULT_AVATAR } from '../game/avatar.js';
 
 const $ = (s) => document.querySelector(s);
 const STYLE_HINT = { classic: 'Bàn cờ giấy, một chọi một với máy', duel: 'Ra sân, tự đi tìm đồ vật làm quân', team: 'Đấu đội 2, 3 hay 4 người' };
@@ -25,7 +27,15 @@ function show(id) {
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3500); }
 document.addEventListener('click', (e) => { const go = e.target.closest('[data-go]'); if (go) show(go.dataset.go); });
 
-const village = createVillage({ onCaro: () => show('home'), onMenu: () => show('games') });
+const saved = loadAvatar();
+let avatar = saved || DEFAULT_AVATAR;
+const creator = createCreator($('#creator'), (av) => {
+  avatar = av; saveAvatar(av); village.setAvatar(av); form.name.value = av.name; show('village');
+});
+const openCreator = () => { creator.open(avatar); show('creator'); };
+// First visit: make your character right after entering the village.
+const village = createVillage({ onCaro: () => show('home'), onMenu: () => show('games'), onEnter: () => { if (!loadAvatar()) openCreator(); }, onAvatar: openCreator });
+village.setAvatar(avatar);
 
 // Modes for the chosen game (Caro for now; every game will offer the same three)
 for (const [id, st] of Object.entries(STYLES)) {
@@ -67,6 +77,7 @@ function openSetup() {
 }
 
 const form = $('#setup-form');
+form.name.value = avatar.name;
 const config = () => makeConfig({ ...pick });
 const playerName = () => form.name.value.trim() || 'Bạn';
 form.onsubmit = (e) => { e.preventDefault(); play(localSession(config(), playerName())); };
@@ -130,7 +141,7 @@ async function play(session) {
     const { createArenaView } = await import('../render/arena3d.js');
     if (run !== mine) return;
     const n = (session.room?.config || config()).boardSize;
-    run.view = createArenaView(canvas, n);
+    run.view = createArenaView(canvas, n, avatar);
   }
   resize();
   run.frame = requestAnimationFrame(tick);

@@ -6,7 +6,7 @@
 - Va chạm: không đi xuyên người, nhà cửa, đồ vật, sông (chỉ qua cầu).
 - Caro đủ 3 chế độ: Đơn truyền thống, Đơn đối kháng, Team 2v2–4v4; PK cá nhân hoặc theo team; máy chủ thử cho chơi mạng.
 
-## Đợt 2: Tạo nhân vật
+## Đợt 2: Tạo nhân vật (đã có bản đầu)
 - Chọn khuôn mặt, mắt, miệng, lông mày, kiểu tóc, màu da, trang điểm (má hồng, son).
 - Chọn trang phục: áo bà ba, áo dài, áo tứ thân, áo ba lỗ, đồ học trò; nón lá, nón quai thao, khăn rằn, khăn mỏ quạ.
 - Lưu nhân vật trên máy, sau này lưu theo tài khoản.
