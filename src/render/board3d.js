@@ -2,7 +2,7 @@
 // Cờ gánh: a piece lifts, flies over to its new point and lands; captured pieces flip over
 // to the other side's colour. Ô ăn quan: a hand scoops the stones from a pit, drops them one by
 // one along the board, and slams down to take a capture. Moves come from the snapshot's `last`.
-import { THREE, part, tpart, createStage, itemMesh, palm, bush, haystack, lantern } from './models.js';
+import { THREE, part, tpart, createStage, itemMesh, palm, bush, haystack, lantern, chibi, animateChibi } from './models.js';
 import * as OAQ from '../games/o-an-quan.js';
 import * as GANH from '../games/co-ganh.js';
 
@@ -23,6 +23,18 @@ export function createBoard3D(canvas, game, opts = {}) {
   const me = makeHand(SKIN), foe = makeHand(0xe8b894);
   me.rest = new THREE.Vector3(oaq ? 3.5 : 2.5, TOP + 1.2, oaq ? 3.2 : 4.2); foe.rest = new THREE.Vector3(oaq ? -3.5 : -2.5, TOP + 1.2, oaq ? -3.2 : -4.2);
   me.position.copy(me.rest); foe.position.copy(foe.rest); foe.rotation.y = Math.PI; scene.add(me, foe);
+  // hands belong to arms: a sleeve from the shoulder to the wrist, yours from below the view, theirs
+  // from the villager sitting across the table (so no hand floats on its own)
+  const across = chibi({ outfit: 'ba-ba', shirt: 0xeb4b3d, hat: 'la' }); across.scale.setScalar(1.25); scene.add(across);
+  const armOf = (color) => { const a = part(new THREE.CylinderGeometry(0.17, 0.2, 1, 10), color, 0, 0, 0, { outline: 0.03 }); scene.add(a); return a; };
+  me.arm = armOf(0xf7f2e4); foe.arm = armOf(0xeb4b3d);
+  const up = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3();
+  function reach(h, shoulder) { // stretch the sleeve from the shoulder to the hand's cuff and turn the hand along it
+    const wrist = h.localToWorld(tmp.set(0, 0.02, 0.6));
+    h.arm.position.copy(shoulder).add(wrist).multiplyScalar(0.5); h.arm.scale.set(1, shoulder.distanceTo(wrist), 1);
+    h.arm.quaternion.setFromUnitVectors(up, wrist.clone().sub(shoulder).normalize());
+    h.rotation.y = Math.atan2(shoulder.x - h.position.x, shoulder.z - h.position.z); // the cuff faces the shoulder
+  }
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP), hit = new THREE.Vector3();
   const shake = { k: 0 }, pointer = { x: 0, z: 0, on: false, down: false };
   const g = oaq ? oaqBoard(scene, TOP) : ganhBoard(scene, TOP);
@@ -47,6 +59,9 @@ export function createBoard3D(canvas, game, opts = {}) {
       t += dt;
       ctx.s = s; ctx.myTeam = myTeam; ctx.t = t;
       g.update(s, dt, ctx);
+      const sd = myTeam === 2 ? -1 : 1;
+      across.position.set(0, 0, -sd * (oaq ? 4.6 : 5.4)); across.rotation.y = sd > 0 ? 0 : Math.PI; animateChibi(across, t, false);
+      reach(me, new THREE.Vector3(1.4, TOP + 1.9, sd * (oaq ? 5.2 : 5.9))); reach(foe, new THREE.Vector3(-0.55 * sd, TOP + 1.35, -sd * (oaq ? 4.1 : 4.9)));
       // seated at the table on your side, looking down at the board like a real player
       const side = myTeam === 2 ? -1 : 1, sx = shake.k > 0 ? Math.sin(t * 70) * shake.k * 0.2 : 0; shake.k = Math.max(0, shake.k - dt * 2);
       camera.position.set(sx, TOP + (oaq ? 4.2 : 4.6), side * (oaq ? 5.6 : 6.2));
