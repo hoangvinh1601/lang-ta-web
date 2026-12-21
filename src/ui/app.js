@@ -2,6 +2,8 @@
 import { STYLES, PK, TEAMS, ITEMS, makeConfig } from '../core/modes.js';
 import { localSession, onlineSession, defaultServer } from '../net/session.js';
 import { drawBoard } from '../render/board2d.js';
+import { makeStick, steer, dragToTurn } from './input.js';
+import { createVillage } from './village-screen.js';
 
 const $ = (s) => document.querySelector(s);
 const STYLE_HINT = { classic: 'Bàn cờ giấy, một chọi một với máy', duel: 'Ra sân, tự đi tìm đồ vật làm quân', team: 'Đấu đội 2, 3 hay 4 người' };
@@ -14,15 +16,22 @@ const GAMES = [
 const pick = { style: 'classic', pk: 'solo', teamSize: 2, level: 1 };
 const itemName = (id) => ITEMS.find((i) => i.id === id)?.name || '';
 
-function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; }
+// 'village' hides every overlay screen; 'play' also pauses the village behind the match.
+function show(id) {
+  for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
+  if (id === 'play') village.pause(); else village.resume();
+  village.setActive(id === 'village');
+}
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3500); }
 document.addEventListener('click', (e) => { const go = e.target.closest('[data-go]'); if (go) show(go.dataset.go); });
 
-// Home
+const village = createVillage({ onCaro: () => show('home'), onMenu: () => show('games') });
+
+// Modes for the chosen game (Caro for now; every game will offer the same three)
 for (const [id, st] of Object.entries(STYLES)) {
   const b = document.createElement('button');
   b.innerHTML = `${st.name}<small>${STYLE_HINT[id]}</small>`;
-  b.onclick = () => { pick.style = id; $('#games-title').textContent = st.name; show('games'); };
+  b.onclick = () => { pick.style = id; openSetup(); };
   $('#modes').append(b);
 }
 
@@ -31,7 +40,7 @@ for (const g of GAMES) {
   const b = document.createElement('button');
   b.innerHTML = `<span>${g.icon}</span>${g.name}${g.ready ? '' : '<small>Sắp có</small>'}`;
   b.disabled = !g.ready;
-  b.onclick = openSetup;
+  b.onclick = () => show('home');
   $('#game-cards').append(b);
 }
 
@@ -82,54 +91,29 @@ function online(hello) {
 }
 $('#start-room').onclick = () => lobby?.start();
 $('#leave-lobby').onclick = () => { lobby?.close(); lobby = null; show('setup'); };
+show('village');
 const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ---------- Play ----------
-const keys = new Set(), stick = { x: 0, y: 0 };
+const stick = makeStick($('#stick'));
 let run = null;
 
 addEventListener('keydown', (e) => {
   if (!run || e.target.tagName === 'INPUT') return;
-  keys.add(e.code);
   if (e.code === 'Space') { e.preventDefault(); run.session.place(); }
   if (e.code === 'KeyV' && run.view) run.view.view.firstPerson = !run.view.view.firstPerson;
 });
-addEventListener('keyup', (e) => keys.delete(e.code));
 $('#drop').onclick = () => run?.session.place();
 $('#cam').onclick = () => { if (run?.view) run.view.view.firstPerson = !run.view.view.firstPerson; };
 $('#quit').onclick = stop;
 
-// Joystick
-const stickEl = $('#stick'), knob = stickEl.firstElementChild;
-stickEl.onpointerdown = (e) => { stickEl.setPointerCapture(e.pointerId); moveStick(e); };
-stickEl.onpointermove = (e) => { if (stickEl.hasPointerCapture(e.pointerId)) moveStick(e); };
-stickEl.onpointerup = () => { stick.x = stick.y = 0; knob.style.transform = ''; };
-function moveStick(e) {
-  const r = stickEl.getBoundingClientRect(), max = r.width / 2;
-  let x = e.clientX - r.left - max, y = e.clientY - r.top - max;
-  const d = Math.hypot(x, y);
-  if (d > max) { x *= max / d; y *= max / d; }
-  stick.x = x / max; stick.y = y / max;
-  knob.style.transform = `translate(${x * 0.6}px,${y * 0.6}px)`;
-}
-
-// Drag on the scene turns the camera; tap on the classic board places a piece.
 // A canvas keeps its first context (WebGL or 2D) for life, so every match gets a fresh one.
 let canvas = $('#view');
-let drag = null;
 function freshCanvas() {
   const c = canvas.cloneNode();
   canvas.replaceWith(c);
   canvas = c;
-  c.onpointerdown = (e) => { drag = { x: e.clientX, moved: 0 }; };
-  c.onpointermove = (e) => {
-    if (!drag || !run?.view) return;
-    run.view.view.yaw -= (e.clientX - drag.x) * 0.008; drag.moved += Math.abs(e.clientX - drag.x); drag.x = e.clientX;
-  };
-  c.onpointerup = (e) => {
-    if (run && !run.view && drag && drag.moved < 6) classicTap(e);
-    drag = null;
-  };
+  dragToTurn(c, () => run?.view?.view, (e) => { if (run && !run.view) classicTap(e); });
 }
 
 async function play(session) {
@@ -157,7 +141,7 @@ function stop() {
   cancelAnimationFrame(run.frame);
   run.session.close(); run.view?.dispose();
   run = null;
-  show('home');
+  show('village');
 }
 
 function resize() {
@@ -179,7 +163,7 @@ function tick(now) {
     const me = s.players.find((p) => p.id === r.session.me);
     if (r.view) {
       if (!r.me && me) r.view.view.yaw = me.team === 1 ? Math.PI : 0;
-      steer(r, dt);
+      r.session.move(...steer(r.view.view, stick, dt));
       r.view.draw(s, r.session.me, dt);
       drawBoard($('#mini').getContext('2d'), s, 150, { me: r.session.me, mini: true });
     } else drawClassic(s);
@@ -189,16 +173,6 @@ function tick(now) {
   }
   r.session.events();
   r.frame = requestAnimationFrame(tick);
-}
-
-function steer(r, dt) {
-  const v = r.view.view;
-  if (keys.has('KeyQ')) v.yaw += dt * 2.2;
-  if (keys.has('KeyE')) v.yaw -= dt * 2.2;
-  const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y;
-  const side = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + stick.x;
-  const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw); // forward; right = (-fz, fx)
-  r.session.move(fx * fwd - fz * side, fz * fwd + fx * side);
 }
 
 function boardRect() {

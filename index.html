@@ -9,19 +9,35 @@
 </head>
 <body>
 <main id="app">
-  <section id="home" class="screen">
-    <h1 class="logo">Làng Ta</h1>
-    <p class="tag">Trò chơi dân gian, chơi một mình hay cùng bạn bè</p>
+  <div id="village" class="intro">
+    <canvas id="village-view"></canvas>
+    <div class="bubbles"></div>
+    <div class="intro-card">
+      <h1 class="logo">Làng Ta</h1>
+      <p class="tag">Về làng chơi trò dân gian, một mình hay cùng bạn bè</p>
+      <button class="big" id="enter">Vào làng</button>
+      <button id="quick">Chơi ngay</button>
+    </div>
+    <div class="vhud">
+      <button id="menu-btn">Trò chơi</button>
+      <p class="hint">Đi tới Tí Lém ở sân đình để chơi Caro</p>
+    </div>
+    <div class="stick vstick"><div></div></div>
+    <button id="talk" class="big talk" hidden></button>
+  </div>
+
+  <section id="home" class="screen" hidden>
+    <header class="bar"><button class="back" data-go="village">‹ Về làng</button><h2>Caro với Tí Lém</h2></header>
     <div class="modes" id="modes"></div>
   </section>
 
   <section id="games" class="screen" hidden>
-    <header class="bar"><button class="back" data-go="home">‹ Về</button><h2 id="games-title"></h2></header>
+    <header class="bar"><button class="back" data-go="village">‹ Về làng</button><h2>Trò chơi trong làng</h2></header>
     <div class="cards" id="game-cards"></div>
   </section>
 
   <section id="setup" class="screen" hidden>
-    <header class="bar"><button class="back" data-go="games">‹ Về</button><h2 id="setup-title"></h2></header>
+    <header class="bar"><button class="back" data-go="home">‹ Về</button><h2 id="setup-title"></h2></header>
     <form id="setup-form" class="panel">
       <fieldset><legend>Cách tính điểm</legend><div class="seg" data-name="pk"></div></fieldset>
       <fieldset id="size-field"><legend>Số người mỗi đội</legend><div class="seg" data-name="teamSize"></div></fieldset>
