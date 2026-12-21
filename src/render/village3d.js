@@ -2,6 +2,7 @@
 // Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
 import { THREE, part, tpart, toon, toonTex, createStage, island, palm, bamboo, bush, house, dinh, banyan, haystack, buffalo, dog, bicycle, lantern, bunting, chibi, animateChibi } from './models.js';
 import { NPCS, PROPS, ROADS, RING, RIVER, RADIUS, npcPos, activity, isMoving } from '../game/village.js';
+import { SPOTS, CROPS } from '../game/life.js';
 
 export function createVillageView(canvas) {
   const stage = createStage(canvas, { shadowSpan: 30 });
@@ -18,6 +19,18 @@ export function createVillageView(canvas) {
   function setAvatar(av) { scene.remove(player); player = chibi({ ...av, ring: 0xffd54a }); scene.add(player); }
   const view = { yaw: Math.PI };
   const ray = new THREE.Raycaster(), v = new THREE.Vector3();
+  const plots = buildSpots(scene);
+
+  // Show each garden plot as empty soil, a sprout that grows, or a ripe crop.
+  function updatePlots(stateOf) {
+    for (const [id, p] of plots) {
+      const st = stateOf(id), crop = st.seed ? CROPS[st.seed].grows : null;
+      p.sprout.visible = st.stage === 'growing';
+      if (st.stage === 'growing') p.sprout.scale.setScalar(0.4 + 0.6 * (1 - st.left / CROPS[st.seed].seconds));
+      p.rau.visible = st.stage === 'ripe' && crop === 'rau-muong';
+      p.bi.visible = st.stage === 'ripe' && crop === 'bi-do';
+    }
+  }
 
   function draw(s, dt) {
     const t = s.t;
@@ -62,7 +75,7 @@ export function createVillageView(canvas) {
     return null;
   }
 
-  return { draw, resize: stage.resize, dispose: stage.dispose, view, screenPos, pickNpc, setAvatar };
+  return { draw, resize: stage.resize, dispose: stage.dispose, view, screenPos, pickNpc, setAvatar, updatePlots };
 }
 
 // Props that belong to a villager's activity. The returned function animates them; busy = working now.
@@ -135,6 +148,30 @@ function extras(n, g, c) {
   if (n.singing) return (t, busy) => { arms[0].rotation.z = busy ? -0.6 - Math.sin(t * 2) * 0.3 : 0; arms[1].rotation.z = busy ? 0.6 + Math.sin(t * 2) * 0.3 : 0; c.userData.head.rotation.z = busy ? Math.sin(t * 1.5) * 0.1 : 0; };
   if (n.craft) return (t, busy) => { arms[0].rotation.x = arms[1].rotation.x = busy ? -0.9 + Math.sin(t * (n.craft === 'code' ? 18 : 5)) * 0.2 : 0; };
   return null;
+}
+
+// Garden plots and fishing piers from SPOTS.
+function buildSpots(scene) {
+  const plots = new Map();
+  for (const sp of SPOTS) {
+    const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z); scene.add(g);
+    if (sp.kind === 'fish') {
+      const pier = tpart(new THREE.BoxGeometry(1.6, 0.15, 1.2), 'planks', '#b7793f', 0.6, 0.1, 0); g.add(pier);
+      continue;
+    }
+    g.add(part(new THREE.BoxGeometry(2, 0.25, 2), 0x7a5230, 0, 0.12, 0, { outline: 0.02 }));
+    for (let k = -1; k <= 1; k++) g.add(part(new THREE.BoxGeometry(1.8, 0.12, 0.3), 0x8a6040, 0, 0.27, k * 0.6, { outline: 0 }));
+    const sprout = new THREE.Group();
+    for (let k = -1; k <= 1; k++) for (const x of [-0.5, 0.5]) { const l = part(new THREE.ConeGeometry(0.12, 0.5, 5), 0x6cc24a, x, 0.5, k * 0.6, { outline: 0.1 }); sprout.add(l); }
+    const rau = new THREE.Group();
+    for (let k = -1; k <= 1; k++) for (const x of [-0.5, 0, 0.5]) rau.add(part(new THREE.SphereGeometry(0.22, 8, 6), 0x3fae4f, x, 0.45, k * 0.6));
+    const bi = new THREE.Group();
+    for (const [x, z] of [[-0.4, -0.4], [0.45, 0.3]]) { const b = part(new THREE.SphereGeometry(0.35, 12, 10), 0xff8c1a, x, 0.55, z); b.scale.y = 0.75; bi.add(b); bi.add(part(new THREE.CylinderGeometry(0.04, 0.04, 0.15, 5), 0x3fae4f, x, 0.85, z)); }
+    g.add(sprout, rau, bi);
+    sprout.visible = rau.visible = bi.visible = false;
+    plots.set(sp.id, { sprout, rau, bi });
+  }
+  return plots;
 }
 
 // ---------- world ----------

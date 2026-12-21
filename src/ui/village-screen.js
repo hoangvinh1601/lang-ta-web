@@ -3,6 +3,7 @@ import { createVillageView } from '../render/village3d.js';
 import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, stepPlayer, nearestNpc, activity } from '../game/village.js';
 import { keys, makeStick, steer, dragToTurn } from './input.js';
 import { GAMES } from '../core/modes.js';
+import { ITEMS, SHOP, SPOTS, SPOT_RANGE, loadLife, saveLife, buy, sell, plant, harvest, plotState, fish, gift, reward } from '../game/life.js';
 
 const GAME_NAME = Object.fromEntries(Object.entries(GAMES).map(([k, v]) => [k, v.name]));
 
@@ -16,6 +17,60 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   const s = { t: 0, player: { ...SPAWN }, moving: false, intro: true };
   const bubbles = new Map();
   let running = false, active = true, last = 0, frame = 0, nextChat = 3, nextLoa = 8, near = null;
+  // Village life: money, bag, garden, fishing, market, gifts (saved on this device).
+  const life = loadLife(), now = () => Date.now() / 1000;
+  const actBtn = root.querySelector('#act'), xuChip = root.querySelector('#xu'), bagBox = root.querySelector('#bag');
+  let spot = null, fishing = false, plotTimer = 0;
+  const save = () => { saveLife(life); xuChip.textContent = `${life.xu} xu`; };
+  save();
+  const nearSpot = () => SPOTS.find((p) => Math.hypot(p.x - s.player.x, p.z - s.player.z) < SPOT_RANGE) || null;
+
+  function spotLabel(sp) {
+    if (sp.kind === 'fish') return fishing ? 'Đang câu…' : 'Câu cá';
+    const st = plotState(life, sp.id, now());
+    if (st.stage === 'ripe') return 'Thu hoạch';
+    if (st.stage === 'growing') return `Cây đang lớn (${Math.ceil(st.left)} giây)`;
+    const seed = ['hat-rau', 'hat-bi'].find((k) => life.bag[k]);
+    return seed ? `Gieo ${ITEMS[seed].name.toLowerCase()}` : 'Hết hạt, ra chợ mua nhé';
+  }
+
+  actBtn.onclick = () => {
+    if (!spot || fishing) return;
+    if (spot.kind === 'fish') {
+      fishing = true; say('me', 'Thả câu… chờ cá cắn', 2.5);
+      setTimeout(() => { fishing = false; const r = fish(life); say('me', r.ok ? `Câu được ${ITEMS[r.item].name.toLowerCase()}!` : r.reason, 3); save(); }, 2500);
+      return;
+    }
+    const st = plotState(life, spot.id, now());
+    if (st.stage === 'ripe') { const r = harvest(life, spot.id, now()); if (r.ok) say('me', `Thu được ${r.n} ${ITEMS[r.item].name.toLowerCase()}!`, 3); }
+    else if (st.stage === 'empty') { const seed = ['hat-rau', 'hat-bi'].find((k) => life.bag[k]); const r = seed ? plant(life, spot.id, seed, now()) : { ok: false, reason: 'Hết hạt rồi, ra chợ gặp Cô Lan mua nhé' }; say('me', r.ok ? 'Gieo hạt xong, chờ cây lớn nha!' : r.reason, 3); }
+    save();
+  };
+
+  // Bag: sell at the market, give gifts to whoever you are talking to, buy seeds from Cô Lan.
+  function openBag() {
+    const atMarket = near?.shop, friend = near && !near.shop && !activity(near, s.t).busy ? near : null;
+    const items = Object.entries(life.bag);
+    bagBox.innerHTML = `<h3>Túi đồ · ${life.xu} xu</h3>`
+      + (items.length ? items.map(([k, n]) => `<div class="row item"><span>${ITEMS[k].name} × ${n}</span>`
+        + (atMarket ? `<button data-sell="${k}">Bán ${ITEMS[k].price} xu</button>` : '')
+        + (friend ? `<button data-gift="${k}">Tặng ${friend.name}</button>` : '') + '</div>').join('') : '<p>Túi đang trống.</p>')
+      + (atMarket ? `<h3>Chợ của Cô Lan</h3>${SHOP.map((k) => `<div class="row item"><span>${ITEMS[k].name}</span><button data-buy="${k}">Mua ${ITEMS[k].price} xu</button></div>`).join('')}` : '')
+      + (!atMarket && !friend ? '<p class="hint-small">Lại gần Cô Lan ở chợ để mua bán, lại gần dân làng để tặng quà.</p>' : '')
+      + '<button class="big" data-close>Đóng</button>';
+    bagBox.hidden = false;
+  }
+  bagBox.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.close !== undefined) { bagBox.hidden = true; return; }
+    let r;
+    if (b.dataset.buy) r = buy(life, b.dataset.buy);
+    if (b.dataset.sell) r = sell(life, b.dataset.sell);
+    if (b.dataset.gift) { r = gift(life, near.id, b.dataset.gift); if (r.ok) say(near.id, r.back ? 'Cảm ơn cháu nhiều! Cho cháu 5 xu mua bánh nè.' : 'Ôi quý quá, cảm ơn cháu nha!', 3.5); }
+    if (r && !r.ok) say('me', r.reason, 2.5);
+    save(); openBag();
+  };
+  root.querySelector('#bag-btn').onclick = openBag;
 
   function say(id, text, secs = 4) {
     let b = bubbles.get(id);
@@ -29,6 +84,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     if (a.busy) { say(n.id, `${n.wait} (còn ${Math.ceil(a.left)} giây)`, 3); return; }
     say(n.id, pickLine(n), 5);
     if (n.game) setTimeout(() => running && onGame(n.game), 1200);
+    if (n.shop) setTimeout(openBag, 600);
   }
 
   talkBtn.onclick = () => near && interact(near);
@@ -59,6 +115,9 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     view.draw(s, dt);
     near = s.intro || !active ? null : nearestNpc(s.player, s.t);
     talkBtn.hidden = !near;
+    spot = s.intro ? null : nearSpot();
+    actBtn.hidden = !spot; if (spot) actBtn.textContent = spotLabel(spot);
+    if ((plotTimer -= dt) <= 0) { plotTimer = 1; view.updatePlots((id) => plotState(life, id, now())); }
     if (near) talkBtn.textContent = near.game ? `Chơi ${GAME_NAME[near.game]} với ${near.name}` : `Nói chuyện với ${near.name}`;
     placeBubbles();
     frame = requestAnimationFrame(tick);
@@ -79,8 +138,8 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   function placeBubbles() {
     for (const [id, b] of bubbles) {
       if (s.t > b.until) { b.el.hidden = true; continue; }
-      const n = NPCS.find((x) => x.id === id), q = n ? npcPos(n, s.t) : LOA;
-      const p = view.screenPos(q.x, n ? (n.bicycle ? 3.4 : 2.9) : 6.6, q.z);
+      const n = NPCS.find((x) => x.id === id), q = id === 'me' ? s.player : n ? npcPos(n, s.t) : LOA;
+      const p = view.screenPos(q.x, id === 'me' ? 2.9 : n ? (n.bicycle ? 3.4 : 2.9) : 6.6, q.z);
       b.el.hidden = !p.visible;
       b.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
     }
@@ -96,5 +155,6 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     // false while a menu covers the village: it keeps living but ignores the player's keys
     setActive(on) { active = on; if (!on) s.moving = false; },
     setAvatar: (av) => view.setAvatar(av),
+    reward(xu) { reward(life, xu); save(); },
   };
 }

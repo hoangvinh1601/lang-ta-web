@@ -248,7 +248,9 @@ function result(s, me) {
   const title = !s.winner ? 'Hòa rồi!' : me && s.winner === me.team ? 'Đội bạn thắng!' : `Đội ${TEAMS[s.winner].name} thắng`;
   const rows = [...s.players].sort((a, b) => b.points - a.points)
     .map((p) => `<tr><td><span class="dot" style="background:${TEAMS[p.team].color}"></span>${escapeHtml(p.name)}${p.bot ? ' (máy)' : ''}</td><td>${p.points} điểm</td></tr>`).join('');
-  box.innerHTML = `<h3>${title}</h3><table>${rows}</table><div class="row"><button class="big" id="again">Chơi lại</button><button id="home-btn">Về làng</button></div>`;
+  const won = me && s.winner === me.team;
+  if (won) village.reward(5); // winning a match earns xu to spend in the village
+  box.innerHTML = `<h3>${title}</h3>${won ? '<p>Bạn được thưởng 5 xu!</p>' : ''}<table>${rows}</table><div class="row"><button class="big" id="again">Chơi lại</button><button id="home-btn">Về làng</button></div>`;
   box.hidden = false;
   $('#again').onclick = () => { if (run.session.room) stop(); else play(localSession(config(), playerName())); };
   $('#home-btn').onclick = stop;

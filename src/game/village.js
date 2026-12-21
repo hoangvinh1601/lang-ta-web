@@ -116,8 +116,8 @@ export const NPCS = [
     lines: ['Sáng mai bác ra khơi, con muốn theo bác đi đánh cá hông?'] },
   { id: 'ba-sau', name: 'Bà Sáu', look: { outfit: 'ba-ba', shirt: 0x8a5a2b, hat: 'khan', hair: 0xdddddd }, move: { type: 'still', x: -56, z: 47 },
     lines: ['Làng Bên chào cháu! Miếu làng này có từ hồi bà còn nhỏ xíu.'] },
-  { id: 'co-lan', name: 'Cô Lan', look: { outfit: 'ao-dai', shirt: 0xffffff, hat: 'la' }, move: { type: 'still', x: 26, z: 18 }, seller: true,
-    lines: ['Chợ quê có đủ thứ nè: rau, cá, bánh tráng, kẹo kéo!'] },
+  { id: 'co-lan', name: 'Cô Lan', look: { outfit: 'ao-dai', shirt: 0xffffff, hat: 'la' }, move: { type: 'still', x: 26, z: 18 }, shop: true,
+    lines: ['Chợ quê có đủ thứ nè! Bán cá, bán rau, mua hạt giống thì lại đây.'] },
 ];
 
 export const ANNOUNCEMENTS = [

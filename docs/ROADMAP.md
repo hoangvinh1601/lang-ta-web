@@ -15,7 +15,7 @@
 - Ô ăn quan, cờ gánh, cờ chó, nhảy dây, kéo co, bịt mắt bắt dê, đánh chuyền, ném còn, đẩy gậy, đi cà kheo…
 - Mỗi trò đều có Đơn truyền thống / Đơn đối kháng / Team, PK cá nhân hoặc theo team.
 
-## Đợt 4: Cuộc sống trong làng
+## Đợt 4: Cuộc sống trong làng – đã có: xu, túi đồ, vườn rau (gieo, chờ lớn, thu hoạch), câu cá ở sông và ao, mua bán ở chợ Cô Lan, tặng quà dân làng, thắng trò chơi được thưởng xu
 - Nhà: thuê, xây, vào nhà, trang trí.
 - Vườn ruộng: trồng cây, thu hoạch, đi cày, đi cấy, cưỡi trâu.
 - Sông nước: bắt cá, câu cá, bơi.
