@@ -21,6 +21,10 @@ export const GAMES = {
   caro: { name: 'Caro', arena: true },
   'o-an-quan': { name: 'Ô ăn quan', arena: false },
   'co-ganh': { name: 'Cờ gánh', arena: false },
+  // real-time folk games (see game/action-game.js); team: can be played by teams of 2–4
+  'keo-co': { name: 'Kéo co', arena: false, action: true, team: true },
+  'nem-con': { name: 'Ném còn', arena: false, action: true, team: true },
+  'nhay-day': { name: 'Nhảy dây', arena: false, action: true, team: true },
 };
 
 export function makeConfig({ game = 'caro', style = 'classic', teamSize = 1, pk = 'solo', level = 1, boardSize = 15, turnSeconds = 25 } = {}) {

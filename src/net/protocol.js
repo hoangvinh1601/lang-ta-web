@@ -2,12 +2,14 @@
 // Client -> server: create {name, config} | join {room, name} | start | input {mx, mz, place} | place {cell}
 // Server -> client: room {room, you, host, config, players} | state {s} | error {msg}
 import { turnSnapshot } from '../game/turn-game.js';
+import { actionSnapshot } from '../game/action-game.js';
 
 export const TICK_HZ = 20;
 
 // Compact snapshot that every renderer draws from, local or online.
 export function snapshot(a) {
   if (a.turnGame) return turnSnapshot(a);
+  if (a.actionGame) return actionSnapshot(a);
   const m = a.match;
   return {
     n: m.n, turn: m.turn, winner: m.winner, over: m.over, line: m.line || [],

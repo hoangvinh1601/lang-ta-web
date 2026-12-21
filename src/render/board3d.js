@@ -2,7 +2,7 @@
 // Cờ gánh: a piece lifts, flies over to its new point and lands; captured pieces flip over
 // to the other side's colour. Ô ăn quan: a hand scoops the stones from a pit, drops them one by
 // one along the board, and slams down to take a capture. Moves come from the snapshot's `last`.
-import { THREE, part, tpart, createStage, itemMesh } from './models.js';
+import { THREE, part, tpart, createStage, itemMesh, palm, bush, haystack, lantern } from './models.js';
 import * as OAQ from '../games/o-an-quan.js';
 import * as GANH from '../games/co-ganh.js';
 
@@ -14,6 +14,9 @@ export function createBoard3D(canvas, game) {
   const bed = tpart(new THREE.BoxGeometry(game === 'o-an-quan' ? 12 : 7.4, 0.5, game === 'o-an-quan' ? 5.4 : 7.4), 'planks', '#a8743f', 0, 0.75, 0);
   scene.add(bed); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) scene.add(part(new THREE.BoxGeometry(0.4, 0.5, 0.4), 0x7a4b1f, x * (game === 'o-an-quan' ? 5.5 : 3.3), 0.25, z * (game === 'o-an-quan' ? 2.3 : 3.3)));
   const TOP = 1.0, view = { yaw: 0, firstPerson: false };
+  // a little yard around the bed: palms, bushes, a haystack, lanterns
+  for (const [x, z, f] of [[-9, -6, palm], [8, -8, palm], [11, 2, palm], [-11, 4, bush], [6, 9, bush], [-6, 10, haystack], [9.5, -3, bush], [-4, -10, palm]]) { const o = f(); o.position.set(x, 0, z); scene.add(o); }
+  for (const x of [-7, 7]) { const l = lantern(); l.position.set(x, 0, -4); scene.add(l); }
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP), hit = new THREE.Vector3();
   const shake = { k: 0 };
   const g = game === 'o-an-quan' ? oaqBoard(scene, TOP) : ganhBoard(scene, TOP);
@@ -33,9 +36,9 @@ export function createBoard3D(canvas, game) {
     draw(s, myTeam, dt, ui = {}) {
       t += dt;
       g.update(s, dt, ui, myTeam, shake);
-      const a = view.yaw + (myTeam === 2 ? Math.PI : 0), d = game === 'o-an-quan' ? 9.5 : 8.5;
+      const a = view.yaw + (myTeam === 2 ? Math.PI : 0), d = game === 'o-an-quan' ? 10 : 9.5;
       const sx = shake.k > 0 ? Math.sin(t * 70) * shake.k * 0.25 : 0; shake.k = Math.max(0, shake.k - dt * 2);
-      camera.position.set(Math.sin(a) * d + sx, game === 'o-an-quan' ? 9 : 10, Math.cos(a) * d);
+      camera.position.set(Math.sin(a) * d + sx, game === 'o-an-quan' ? 7 : 7.5, Math.cos(a) * d);
       camera.lookAt(0, TOP, 0);
       stage.follow(0, 0, dt);
       stage.renderer.render(scene, camera);
@@ -56,7 +59,7 @@ function ganhBoard(scene, TOP) {
   const marks = new THREE.Group(); scene.add(marks);
   let shown = null, seen = -1, anim = null; // shown: board drawn now; anim: { piece, from, to, t, after, turned }
   const pieces = new Map(); // point -> mesh
-  const make = (team) => { const m = itemMesh(team === 1 ? 'non-la' : 'gao-dua', team); m.scale.setScalar(1.6); return m; };
+  const make = (team) => { const m = itemMesh(team === 1 ? 'non-la' : 'gao-dua', team); m.scale.setScalar(1.25); return m; };
   function lay(b) {
     for (const m of pieces.values()) scene.remove(m); pieces.clear();
     b.forEach((v, i) => { if (!v) return; const m = make(v), p = pos(i); m.position.set(p.x, TOP + 0.08, p.z); scene.add(m); pieces.set(i, m); });
