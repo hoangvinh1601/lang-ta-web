@@ -90,8 +90,10 @@ Trạng thái: **Xong** (đã kiểm) · **Một phần** · **Chưa**
 | # | Góp ý | Trạng thái | Kiểm tra |
 |---|---|---|---|
 | G1 | Dùng các bộ đã tải: Kenney Mini Characters, KayKit, Quaternius Farm Animals và MegaKit, Kenney RPG Audio, nhạc Pixabay | Một phần | Nhân vật, trâu, cây cỏ, sỏi, tiếng động, 6 bài nhạc đã vào; KayKit để dành (khác khung xương) |
-| G2 | Mặt nhân vật đáng sợ (mắt xếch, sọc đỏ, da xám, miệng đen) | Một phần | Mặt tròn dễ thương dùng chung (`faceParts`), bỏ quai nón đỏ trước mặt, da ấm, nón không đổ bóng lên mặt; camera không lại gần quá 2,2 m. Chưa chụp lại được |
-| G3 | Hồ vuông dán trên cỏ, cầu thang chùa không khớp mặt đất | Một phần | Bỏ tấm nước vuông, chùa đứng trên cột giữa hồ tròn có bờ đá; test mô hình đứng trên mặt đất. Chưa chụp lại được |
-| G4 | Bố cục chưa cân đối, làm theo tranh làng quê | Một phần | Lũy tre quanh làng, sân gạch/sân đất, vườn rau, chuối, chum trước mỗi nhà, đường đất nối nhà ra đường, ruộng chia bờ có kênh và cầu ván, cây đa đầu làng, vịt trong ao, đồi xa thay biển, nắng chiều. Chưa chụp lại được |
+| G2 | Mặt nhân vật đáng sợ (mắt xếch, sọc đỏ, da xám, miệng đen) | Xong, chờ anh xem | Mặt tròn dễ thương dùng chung (`faceParts`), bỏ quai nón đỏ trước mặt, da ấm, nón không đổ bóng lên mặt; camera không lại gần quá 2,2 m. Ảnh: screenshots/r9-mat-ba-nam.jpg |
+| G3 | Hồ vuông dán trên cỏ, cầu thang chùa không khớp mặt đất | Xong, chờ anh xem | Bỏ tấm nước vuông, chùa đứng trên cột giữa hồ tròn có bờ đá; test mô hình đứng trên mặt đất. Ảnh trước và sau: r9-ao-chua-truoc.png, r9-ao-chua-sau.jpg |
+| G4 | Bố cục chưa cân đối, làm theo tranh làng quê | Xong, chờ anh xem | Lũy tre quanh làng, sân gạch/sân đất, vườn rau, chuối, chum trước mỗi nhà, đường đất nối nhà ra đường, ruộng chia bờ có kênh và cầu ván, cây đa đầu làng, vịt trong ao, đồi xa thay biển, nắng chiều. Ảnh: r9-ban-do-bo-cuc.png, r9-cong-lang-cay-da.jpg, r9-san-nha.jpg, r9-ruong-kenh.jpg |
 | G5 | Nhạc nền có chỗ chọn bài | Xong | Nút "Nhạc" trên thanh trên cùng: 6 bài và tắt |
-| G6 | Bản Godot có link chơi thử | Một phần | https://hoangvinh1601.github.io/lang-ta-godot/ đã chạy (bản một luồng, không cần header đặc biệt); mới có Caro như trước, chưa có làng |
+| G6 | Bản Godot có link chơi thử | Một phần | https://hoangvinh1601.github.io/lang-ta-godot/ đã chạy (bản một luồng, không cần header đặc biệt); có Dạo làng: cùng bản đồ, nhà, cây, ruộng, dân làng đi lại như bản web (ảnh r9-godot-dao-lang.jpg). Còn thiếu mặt và nón, việc làng, trò chơi trong làng, bản đồ nhỏ, nhạc, cài đặt, lưu |
+| G7 | Rà chức năng cơ bản của game thương mại, làm vào hai bản | Một phần | docs/COMMERCIAL.md (15 mục, có nguồn). Web: thêm Cài đặt (âm lượng, đồ họa thấp, ghi công, phiên bản, xoá dữ liệu). Godot còn thiếu cài đặt, lưu, ghi công trong game |
+| G8 | Vào vai tester và người chơi, góp ý dựa trên dữ liệu thị trường | Xong | docs/PLAYTEST.md: 8 lỗi tester, 9 góp ý người chơi có nguồn |
