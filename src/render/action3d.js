@@ -82,7 +82,7 @@ function toss(scene) {
 // Nhảy dây: two holders turn a long rope; everyone still in jumps in a row between them.
 function rope(scene) {
   const holders = [-5.5, 5.5].map((x) => { const h = chibi({ outfit: 'ba-ba', shirt: 0x8e5aa8, hat: 'la' }); h.position.set(x, 0, 0); h.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(h); return h; });
-  const arc = part(new THREE.TorusGeometry(5.2, 0.05, 6, 48, Math.PI), 0xffffff, 0, 1.0, 0, { outline: 0 }); scene.add(arc);
+  const arc = part(new THREE.TorusGeometry(5.2, 0.06, 6, 48, Math.PI), 0xff6b3d, 0, 1.4, 0, { outline: 0 }); arc.scale.set(1, 0.25, 0.25); scene.add(arc); // a long rope: sweeps from overhead to just above the ground
   return {
     dist: 11, height: 5, look: 1, z: 0,
     update(s, me, t, person) {

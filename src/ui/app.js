@@ -218,7 +218,7 @@ function tick(now) {
   const s = r.session.state();
   if (s) {
     const me = s.players.find((p) => p.id === r.session.me);
-    if (r.action) { r.view.draw(s, r.session.me, dt); powerMeter(dt); }
+    if (r.action) { r.view.draw(s, r.session.me, dt); powerMeter(dt); $('#act-btn').classList.toggle('now', s.game === 'nhay-day' && (s.s.phase % 1) > 0.7); } // glow: jump now
     else if (r.board3d) r.view.draw(s, me?.team, dt, { sel: r.sel });
     else if (r.view) {
       if (!r.me && me) r.view.view.yaw = me.team === 1 ? Math.PI : 0;

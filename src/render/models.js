@@ -158,6 +158,7 @@ export function createStage(canvas, { shadowSpan = 24 } = {}) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; // richer colours, softer highlights
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0xbfe9ff, 60, 140);
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);

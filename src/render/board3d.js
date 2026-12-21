@@ -108,7 +108,7 @@ function oaqBoard(scene, TOP) {
   const bigs = [0, 6].map(() => { const b = part(new THREE.DodecahedronGeometry(0.32), 0x5f5f68, 0, 0, 0); scene.add(b); return b; });
   const hand = makeHand(); scene.add(hand); hand.visible = false;
   const count = label(); scene.add(count); count.visible = false;
-  const scores = { 1: pile(scene, 0, 2.2), 2: pile(scene, 0, -2.2) };
+  const scores = { 1: pile(scene, -4.7, 2.0), 2: pile(scene, 4.7, -2.0) };
   const m4 = new THREE.Matrix4(), sel = new THREE.Group(); scene.add(sel);
   let shown = null, seen = -1, steps = [], stepT = 0, flying = null;
   function lay(b) {
@@ -136,9 +136,9 @@ function oaqBoard(scene, TOP) {
         stepT += dt; const k = Math.min(1, stepT / DUR);
         hand.visible = count.visible = true;
         const lift = e.k === 'eat' ? (k < 0.55 ? k / 0.55 * 1.6 : Math.max(0, 1.6 - (k - 0.55) / 0.15 * 1.6)) : e.k === 'pick' ? 1.2 - Math.sin(k * Math.PI) * 0.9 : 0.9 - Math.sin(k * Math.PI) * 0.4;
-        hand.position.lerp(new THREE.Vector3(p.x, TOP + 0.5 + lift, p.z + 0.2), Math.min(1, dt * 12));
+        hand.position.lerp(new THREE.Vector3(p.x, TOP + 0.6 + lift, p.z + 0.35), Math.min(1, dt * 12));
         hand.rotation.x = e.k === 'eat' && k > 0.55 ? 0.3 : -0.2;
-        count.position.set(hand.position.x, hand.position.y + 1.1, hand.position.z); count.set(e.k === 'eat' ? `+${e.v}` : `${e.hand}`);
+        count.position.set(hand.position.x, hand.position.y + 1.3, hand.position.z); count.set(e.k === 'eat' ? `+${e.v}` : `${e.hand}`);
         if (e.k === 'eat' && k > 0.7 && !e.slam) { e.slam = true; shake.k = 0.8; }
         if (k >= 1) { shown = e.s; lay(shown); steps.shift(); stepT = 0; if (!steps.length) hand.visible = count.visible = false; }
       } else if (s.moveNo <= seen && JSON.stringify(s.s) !== JSON.stringify(shown)) { shown = s.s; lay(shown); }
@@ -155,7 +155,7 @@ function makeHand() {
   const palm = part(new THREE.BoxGeometry(0.7, 0.22, 0.8), SKIN, 0, 0, 0); g.add(palm);
   for (let i = 0; i < 4; i++) { const f = part(new THREE.CapsuleGeometry(0.08, 0.36, 4, 8), SKIN, -0.25 + i * 0.17, -0.05, -0.55); f.rotation.x = Math.PI / 2 + 0.4; g.add(f); }
   const th = part(new THREE.CapsuleGeometry(0.09, 0.3, 4, 8), SKIN, 0.42, -0.02, -0.05); th.rotation.z = 1.1; g.add(th);
-  g.scale.setScalar(1.3);
+  g.scale.setScalar(2);
   return g;
 }
 
@@ -172,7 +172,7 @@ function label() {
 // Each side's points as a little heap of stones beside the board, with the number.
 function pile(scene, x, z) {
   const g = new THREE.Group(); g.position.set(x, 1.0, z); scene.add(g);
-  const tag = label(); tag.position.set(0, 1.2, 0); g.add(tag);
+  const tag = label(); tag.position.set(0, 0.8, 0); g.add(tag);
   const heap = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshToonMaterial({ color: 0x8d8d96 }), 60); g.add(heap);
   const m4 = new THREE.Matrix4();
   g.set = (n) => { const k = Math.min(60, n); for (let i = 0; i < k; i++) { const a = i * 2.4, r = 0.1 + (i % 9) * 0.06; m4.makeTranslation(Math.cos(a) * r, 0.1 + Math.floor(i / 9) * 0.1, Math.sin(a) * r); heap.setMatrixAt(i, m4); } heap.count = k; heap.instanceMatrix.needsUpdate = true; tag.set(`${n} điểm`); };

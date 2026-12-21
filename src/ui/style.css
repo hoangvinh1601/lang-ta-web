@@ -100,3 +100,4 @@ summary { font-weight: 800; cursor: pointer; }
 .act-row { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(420px, 90vw); z-index: 4; }
 .act-row .swing { width: 100%; }
 .act-row #act-btn { font-size: 1.6em; padding: .5em 2.4em; }
+#act-btn.now { background: #7cdb5a; transform: scale(1.08); }

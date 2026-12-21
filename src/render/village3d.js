@@ -1,7 +1,7 @@
 // The villages as the first screen: Làng Ta with its sân đình, the craft road across the river,
 // Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
 import { THREE, part, tpart, toon, toonTex, waterMat, ripples, createStage, island, palm, bamboo, bush, house, dinh, banyan, haystack, buffalo, dog, bicycle, lantern, bunting, chibi, animateChibi } from './models.js';
-import { ready, kitPiece } from './kit.js';
+import { ready, kitPiece, kitInstances } from './kit.js';
 import { NPCS, PROPS, ROADS, RIVER, RADIUS, NATURE, isFree, cameraSpot, camHeight, npcPos, activity, isMoving } from '../game/village.js';
 import { SPOTS, CROPS } from '../game/life.js';
 
@@ -268,12 +268,12 @@ function build(scene) {
       const old = scene.children.find((c) => c.userData.prop === P); if (old) { old.clear(); old.add(o); }
     }
     // grass tufts and mushrooms on open ground
-    for (let i = 0; i < 260; i++) {
+    const tufts = Object.fromEntries(KIT.grass.map((n) => [n, []]));
+    for (let i = 0; i < 900; i++) { // drawn as instances: hundreds of tufts in a handful of draw calls
       const a = rnd() * 6.3, r = 6 + Math.sqrt(rnd()) * (RADIUS - 10), x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (!free(x, z)) continue;
-      const o = kitPiece(pick(KIT.grass, i), { h: 0.5 + rnd() * 0.4 }); if (!o) continue;
-      o.position.set(x, 0, z); o.rotation.y = rnd() * 6; scene.add(o);
+      if (free(x, z)) tufts[pick(KIT.grass, i)].push({ x, z, rot: rnd() * 6, h: 0.45 + rnd() * 0.45 });
     }
+    for (const [n, list] of Object.entries(tufts)) { const o = kitInstances(n, list); if (o) scene.add(o); }
   }).catch(() => {}); // keep the simple shapes if the models cannot load
   function bambooClump(i) { // a few stems together, like a real bamboo thicket
     const g = new THREE.Group();

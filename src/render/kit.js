@@ -47,3 +47,23 @@ export async function ready(names) {
   const res = await loadKit(names);
   names.forEach((n, i) => loaded.set(n, res[i]));
 }
+
+// Many copies of one model in a few draw calls (grass, flowers): one InstancedMesh per part.
+// list: [{ x, z, rot, h }] with h the height of each copy.
+export function kitInstances(name, list) {
+  const p = loaded.get(name);
+  if (!p || !list.length) return null;
+  const g = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  p.scene.updateMatrixWorld(true);
+  p.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const inst = new THREE.InstancedMesh(o.geometry, o.material, list.length);
+    list.forEach((c, i) => {
+      const k = c.h / p.size.y;
+      m4.compose(new THREE.Vector3(c.x, -p.minY * k, c.z), q.setFromAxisAngle(up, c.rot), new THREE.Vector3(k, k, k)).multiply(o.matrixWorld);
+      inst.setMatrixAt(i, m4);
+    });
+    inst.receiveShadow = true; g.add(inst);
+  });
+  return g;
+}
