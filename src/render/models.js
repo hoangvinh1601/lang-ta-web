@@ -17,6 +17,8 @@ export function toon(color) {
   if (!mats.has(color)) mats.set(color, new THREE.MeshToonMaterial({ color, gradientMap: ramp }));
   return mats.get(color);
 }
+let vcMat;
+export const toonVC = () => vcMat || (vcMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp })); // models that carry their own colours
 const OUTLINE = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 
 // Patterns painted on a small canvas (no image files): fabric, straw, roof tiles, wood, grass.

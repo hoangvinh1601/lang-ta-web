@@ -267,6 +267,10 @@ function build(scene) {
       const o = kitPiece(pick(KIT.fruit, i), { h: 5.5 }); if (!o) continue;
       const old = scene.children.find((c) => c.userData.prop === P); if (old) { old.clear(); old.add(o); }
     }
+    for (const P of PROPS) {
+      const sw = SWAP[P.kind], o = sw && kitPiece(...sw); if (!o) continue;
+      const old = scene.children.find((c) => c.userData.prop === P); if (old) { old.clear(); old.add(o); }
+    }
     // grass tufts and mushrooms on open ground
     const tufts = Object.fromEntries(KIT.grass.map((n) => [n, []]));
     for (let i = 0; i < 900; i++) { // drawn as instances: hundreds of tufts in a handful of draw calls
@@ -288,13 +292,16 @@ function build(scene) {
 const JOB_SIGN = { plough: 'CÀY RUỘNG', transplant: 'CẤY LÚA', ride: 'CƯỠI TRÂU', paper: 'NHẬN BÁO ĐI GIAO', dance: 'SÂN KHẤU MÚA', catch: 'BẮT CÁ' };
 
 const KIT = {
-  palm: ['tree_palmDetailedTall', 'tree_palmTall', 'tree_palmBend', 'tree_palmShort'],
+  palm: ['pw/palm', 'tree_palmDetailedTall', 'tree_palmTall', 'pw/palm', 'tree_palmBend'],
   bamboo: ['crops_bambooStageB', 'crops_bambooStageA'],
-  bush: ['plant_bushDetailed', 'plant_bushLarge', 'plant_bush'],
+  bush: ['pw/bush', 'plant_bushDetailed', 'plant_bushLarge', 'pw/bush', 'plant_bush'],
   rock: ['rock_largeA', 'rock_largeC', 'rock_largeE'],
-  fruit: ['tree_default', 'tree_oak', 'tree_fat', 'tree_detailed'],
+  fruit: ['pw/tree-round', 'tree_oak', 'pw/tree-tall', 'tree_default'],
+  props: ['pw/chua-mot-cot', 'pw/ruong-bac-thang'],
   grass: ['grass_large', 'grass_leafsLarge', 'grass', 'flower_redA', 'flower_yellowA', 'flower_purpleA', 'mushroom_redGroup'],
 };
+// props whose simple shape is swapped for a Polygon World model once it loads
+const SWAP = { chua: ['pw/chua-mot-cot', { w: 10 }], terrace: ['pw/ruong-bac-thang', { w: 17 }] };
 const SIZE = {
   palm: (n) => ({ h: 6.5 * n.scale }),
   bush: (n) => ({ w: 2 * n.cam }),
@@ -391,6 +398,7 @@ const PROP = {
     return g;
   },
   river: () => null,
+  terrace: () => new THREE.Group(), // rice terraces: only the Polygon World model
   field(P) {
     const g = new THREE.Group();
     const water = new THREE.Mesh(new THREE.BoxGeometry(P.w, 0.06, P.d), toon(0x8fd0bf)); water.position.y = 0.02; g.add(water);

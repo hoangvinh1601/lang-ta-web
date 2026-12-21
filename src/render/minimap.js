@@ -3,7 +3,7 @@ import { PROPS, ROADS, RIVER, RADIUS, NPCS, npcPos } from '../game/village.js';
 import { SPOTS } from '../game/life.js';
 import { GAMES } from '../core/modes.js';
 
-const COL = { house: '#b5651d', dinh: '#c0392b', school: '#e0a030', chua: '#d35400', mieu: '#d35400', field: '#5aa848', pond: '#3fb8e6', stage: '#9b59b6', kiln: '#8e5a3a' };
+const COL = { house: '#b5651d', dinh: '#c0392b', school: '#e0a030', chua: '#d35400', mieu: '#d35400', field: '#5aa848', terrace: '#c9b800', pond: '#3fb8e6', stage: '#9b59b6', kiln: '#8e5a3a' };
 
 // Draws the whole island onto a square canvas. me: { x, z, face }, t: village clock.
 export function drawMinimap(cv, me, t, big) {
@@ -40,7 +40,7 @@ export function drawMinimap(cv, me, t, big) {
         placed.push(box); x.fillStyle = '#ffffffdd'; x.fillRect(...box); x.fillStyle = '#3b2412'; x.fillText(s, cx, y + 2); return;
       }
     };
-    label('Đình làng', 0, -33); label('Làng Ta', 0, 30);
+    label('Đình làng', 0, -33); label('Làng Ta', 0, 30); label('Chùa Một Cột', 22, -47); label('Ruộng bậc thang', -78, 4);
     for (const p of PROPS) if (p.kind === 'sign') label(p.text.charAt(0) + p.text.slice(1).toLowerCase(), p.x, p.z + 5);
     for (const v of NPCS) if (v.game) { const q = npcPos(v, t); label(`${v.name}: ${GAMES[v.game].name}`, q.x, q.z - 4); }
   }

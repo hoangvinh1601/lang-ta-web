@@ -1,9 +1,10 @@
-// Ready-made models (Kenney Nature Kit, CC0) loaded once, recoloured with our toon shading,
+// Ready-made models (Kenney Nature Kit, CC0; Polygon World - Vietnam, names starting pw/) loaded once, recoloured with our toon shading,
 // and handed out as clones sized to a target height so they match the collision data.
-import { THREE, toonOf } from './models.js';
+import { THREE, toonOf, toonVC } from './models.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 
-const BASE = new URL('../../assets/models/kenney/', import.meta.url);
+const BASE = new URL('../../assets/models/', import.meta.url);
+const file = (n) => `${n.includes('/') ? n : 'kenney/' + n}.glb`;
 const cache = new Map(), loaded = new Map();
 
 // Kenney greens lean blue-teal; turn them into the warm leaf green of a Vietnamese village.
@@ -17,6 +18,12 @@ function warm(c) {
 function prepare(scene) {
   scene.traverse((o) => {
     if (!o.isMesh) return;
+    if (o.geometry.attributes.color) { // Polygon World: one colour per face, kept flat and low-poly
+      const g = o.geometry = o.geometry.toNonIndexed(), a = g.attributes.color, f = new Float32Array(a.count * 3), c = new THREE.Color();
+      for (let i = 0; i < a.count; i++) c.fromBufferAttribute(a, i).convertSRGBToLinear().toArray(f, i * 3); // the file keeps the texture's sRGB colours
+      g.setAttribute('color', new THREE.BufferAttribute(f, 3)); g.computeVertexNormals();
+      o.material = toonVC(); o.castShadow = true; o.receiveShadow = true; return;
+    }
     const list = Array.isArray(o.material) ? o.material : [o.material];
     const mats = list.map((m) => toonOf(warm(m.color)));
     o.material = Array.isArray(o.material) ? mats : mats[0];
@@ -28,7 +35,7 @@ function prepare(scene) {
 
 function loadKit(names) {
   const loader = new GLTFLoader();
-  return Promise.all(names.map((n) => cache.get(n) || cache.set(n, loader.loadAsync(new URL(`${n}.glb`, BASE).href).then((g) => prepare(g.scene))).get(n)));
+  return Promise.all(names.map((n) => cache.get(n) || cache.set(n, loader.loadAsync(new URL(file(n), BASE).href).then((g) => prepare(g.scene))).get(n)));
 }
 
 // A copy of a loaded model, scaled so its height is h (or its width is w), standing on y = 0.

@@ -29,7 +29,8 @@ export const PROPS = [
   { kind: 'stove', x: -8.5, z: 19, r: 0.8 },
   { kind: 'school', x: -30, z: 30, r: 5.5, rot: 0.5 },
   { kind: 'flag', x: -22, z: 38, r: 0.4 },
-  { kind: 'chua', x: 22, z: -40, r: 5.5 },
+  { kind: 'chua', x: 22, z: -40, r: 5.8, rot: 1.07 }, // One Pillar Pagoda, stairs toward the village
+  { kind: 'terrace', x: -78, z: 14, r: 8.5, rot: 0.2 }, // rice terraces on the west hill
   { kind: 'pond', x: 4, z: -44, r: 5.5 },
   { kind: 'river', x: 41, z: 0, r: 0 },
   { kind: 'bridge', x: 41, z: 0, r: 0 },
