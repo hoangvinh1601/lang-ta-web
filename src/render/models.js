@@ -12,6 +12,7 @@ const ramp = (() => {
   return t;
 })();
 const mats = new Map();
+export const toonOf = (c) => toon(c.getHex()); // for loaded models: same shading as ours
 export function toon(color) {
   if (!mats.has(color)) mats.set(color, new THREE.MeshToonMaterial({ color, gradientMap: ramp }));
   return mats.get(color);
@@ -74,13 +75,14 @@ const PAINT = {
     for (let r = 8; r < 128; r += 16) { x.beginPath(); for (let c = 0; c <= 128; c += 8) x.lineTo(c, r + Math.sin((c + r * 3) / 12) * 3); x.stroke(); }
     for (let i = 0; i < 30; i++) { x.fillStyle = '#ffffff88'; x.fillRect((i * 43) % 128, (i * 71) % 128, 3, 1); }
   },
-  meadow(x) { // patches of light and dark grass plus blades, so the ground is not one flat colour
-    for (let i = 0; i < 26; i++) {
-      const g = x.createRadialGradient((i * 47) % 128, (i * 83) % 128, 2, (i * 47) % 128, (i * 83) % 128, 18 + (i % 4) * 6);
-      g.addColorStop(0, i % 2 ? '#9fe07c66' : '#5fae4866'); g.addColorStop(1, '#00000000');
-      x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  meadow(x) { // soft light and dark patches plus scattered blades, placed at random so no rows show
+    let seed = 5; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 128;
+    for (let i = 0; i < 22; i++) {
+      const cx = r(), cy = r(), rad = 14 + r() / 5, g = x.createRadialGradient(cx, cy, 1, cx, cy, rad);
+      g.addColorStop(0, i % 2 ? '#a3e07f55' : '#5fae4855'); g.addColorStop(1, '#00000000');
+      x.fillStyle = g; for (const [dx, dy] of [[0, 0], [128, 0], [-128, 0], [0, 128], [0, -128]]) { x.save(); x.translate(dx, dy); x.fillRect(-dx, -dy, 128, 128); x.restore(); }
     }
-    for (let i = 0; i < 900; i++) { x.fillStyle = ['#6fbf55', '#8fd96c', '#5aa848', '#a5e284'][i % 4]; x.fillRect((i * 53) % 128, (i * 97) % 128, 1, 3); }
+    for (let i = 0; i < 700; i++) { x.fillStyle = ['#6fbf55', '#8fd96c', '#5aa848', '#a5e284'][i % 4]; x.fillRect(r(), r(), 1, 2 + (i % 3)); }
   },
   grass(x) {
     for (let i = 0; i < 700; i++) { x.fillStyle = ['#79c95c', '#8fd96c', '#6cbf52', '#9be07a'][i % 4]; x.fillRect((i * 53) % 128, (i * 97) % 128, 2, 4); }

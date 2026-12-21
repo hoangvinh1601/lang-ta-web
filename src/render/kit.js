@@ -1,0 +1,40 @@
+// Ready-made models (Kenney Nature Kit, CC0) loaded once, recoloured with our toon shading,
+// and handed out as clones sized to a target height so they match the collision data.
+import { THREE, toonOf } from './models.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
+
+const BASE = new URL('../../assets/models/kenney/', import.meta.url);
+const cache = new Map(), loaded = new Map();
+
+function prepare(scene) {
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const list = Array.isArray(o.material) ? o.material : [o.material];
+    const mats = list.map((m) => toonOf(m.color));
+    o.material = Array.isArray(o.material) ? mats : mats[0];
+    o.castShadow = true; o.receiveShadow = true;
+  });
+  const box = new THREE.Box3().setFromObject(scene);
+  return { scene, size: box.getSize(new THREE.Vector3()), minY: box.min.y };
+}
+
+function loadKit(names) {
+  const loader = new GLTFLoader();
+  return Promise.all(names.map((n) => cache.get(n) || cache.set(n, loader.loadAsync(new URL(`${n}.glb`, BASE).href).then((g) => prepare(g.scene))).get(n)));
+}
+
+// A copy of a loaded model, scaled so its height is h (or its width is w), standing on y = 0.
+export function kitPiece(name, { h, w } = {}) {
+  const p = loaded.get(name);
+  if (!p) return null;
+  const k = h ? h / p.size.y : w / Math.max(p.size.x, p.size.z);
+  const g = new THREE.Group(), c = p.scene.clone(true);
+  c.scale.setScalar(k); c.position.y = -p.minY * k; g.add(c);
+  return g;
+}
+
+// Load the models and keep them for kitPiece.
+export async function ready(names) {
+  const res = await loadKit(names);
+  names.forEach((n, i) => loaded.set(n, res[i]));
+}

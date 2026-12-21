@@ -1,6 +1,7 @@
 // The villages as the first screen: Làng Ta with its sân đình, the craft road across the river,
 // Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
 import { THREE, part, tpart, toon, toonTex, waterMat, ripples, createStage, island, palm, bamboo, bush, house, dinh, banyan, haystack, buffalo, dog, bicycle, lantern, bunting, chibi, animateChibi } from './models.js';
+import { ready, kitPiece } from './kit.js';
 import { NPCS, PROPS, ROADS, RIVER, RADIUS, NATURE, isFree, cameraSpot, npcPos, activity, isMoving } from '../game/village.js';
 import { SPOTS, CROPS } from '../game/life.js';
 
@@ -213,18 +214,59 @@ function build(scene) {
   for (const P of PROPS) {
     const o = PROP[P.kind]?.(P);
     if (!o) continue;
-    o.position.set(P.x, o.position.y, P.z); o.rotation.y = P.rot || 0;
+    o.position.set(P.x, o.position.y, P.z); o.rotation.y = P.rot || 0; o.userData.prop = P;
     scene.add(o);
   }
   // nature everywhere else (same data the player collides with)
+  // drawn with our simple shapes first, swapped for the Kenney models once they load
   const NAT = { palm, bamboo, bush, rock };
-  for (const n of NATURE) { const o = NAT[n.kind](); o.position.set(n.x, 0, n.z); o.rotation.y = n.rot; o.scale.multiplyScalar(n.scale); scene.add(o); }
+  const spots = NATURE.map((n) => { const g = new THREE.Group(); g.position.set(n.x, 0, n.z); g.rotation.y = n.rot; const o = NAT[n.kind](); o.scale.multiplyScalar(n.scale); g.add(o); scene.add(g); return { g, n }; });
+  const fruit = PROPS.filter((p) => p.kind === 'fruit-tree');
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const free = (x, z) => isFree(x, z) && !NATURE.some((n) => Math.hypot(n.x - x, n.z - z) < n.r + 0.3);
   flowers(scene, free, rnd);
+  ready(Object.values(KIT).flat()).then(() => {
+    const pick = (list, i) => list[i % list.length];
+    spots.forEach(({ g, n }, i) => {
+      const k = KIT[n.kind], o = n.kind === 'bamboo' ? bambooClump(i) : kitPiece(pick(k, i), SIZE[n.kind](n));
+      if (!o) return;
+      g.clear(); g.add(o);
+    });
+    for (const [i, P] of fruit.entries()) {
+      const o = kitPiece(pick(KIT.fruit, i), { h: 5.5 }); if (!o) continue;
+      const old = scene.children.find((c) => c.userData.prop === P); if (old) { old.clear(); old.add(o); }
+    }
+    // grass tufts and mushrooms on open ground
+    for (let i = 0; i < 260; i++) {
+      const a = rnd() * 6.3, r = 6 + Math.sqrt(rnd()) * (RADIUS - 10), x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (!free(x, z)) continue;
+      const o = kitPiece(pick(KIT.grass, i), { h: 0.5 + rnd() * 0.4 }); if (!o) continue;
+      o.position.set(x, 0, z); o.rotation.y = rnd() * 6; scene.add(o);
+    }
+  }).catch(() => {}); // keep the simple shapes if the models cannot load
+  function bambooClump(i) { // a few stems together, like a real bamboo thicket
+    const g = new THREE.Group();
+    for (let k = 0; k < 4; k++) { const o = kitPiece(KIT.bamboo[(i + k) % 2], { h: 4.5 + ((i * 7 + k * 3) % 5) * 0.5 }); if (!o) return null; o.position.set(Math.cos(k * 1.6) * 0.35, 0, Math.sin(k * 1.6) * 0.35); g.add(o); }
+    return g;
+  }
   scene.add(bunting({ x: -9, z: -2 }, { x: 9, z: -2 }, 3.4));
   for (const x of [-9, 9]) { const l = lantern(); l.position.set(x, 0, -2); scene.add(l); }
 }
+
+// Kenney Nature Kit models for each kind, and how big to make them (matching village.js colliders)
+const KIT = {
+  palm: ['tree_palmDetailedTall', 'tree_palmTall', 'tree_palmBend', 'tree_palmShort'],
+  bamboo: ['crops_bambooStageB', 'crops_bambooStageA'],
+  bush: ['plant_bushDetailed', 'plant_bushLarge', 'plant_bush'],
+  rock: ['rock_largeA', 'rock_largeC', 'rock_largeE'],
+  fruit: ['tree_default', 'tree_oak', 'tree_fat', 'tree_detailed'],
+  grass: ['grass_large', 'grass_leafsLarge', 'grass', 'flower_redA', 'flower_yellowA', 'flower_purpleA', 'mushroom_redGroup'],
+};
+const SIZE = {
+  palm: (n) => ({ h: 6.5 * n.scale }),
+  bush: (n) => ({ w: 2 * n.cam }),
+  rock: (n) => ({ w: 2 * n.cam }),
+};
 
 function rock() {
   const g = new THREE.Group();
