@@ -49,11 +49,14 @@ test('busy villagers only move while working, then rest in place', () => {
   assert.notDeepEqual(npcPos(bay, 1), npcPos(bay, 5));
 });
 
-test('the river only lets you cross on the bridge', () => {
-  let p = walkTo({ x: 30, z: 20, face: 0 }, 50, 20, 0, 200);
-  assert.ok(p.x < RIVER.x0);
-  p = walkTo({ x: 30, z: 0, face: 0 }, 50, 0, 0, 400);
+test('the river: walk over the bridge dry, or swim across slowly elsewhere', () => {
+  let p = walkTo({ x: 30, z: 0, face: 0 }, 50, 0, 0, 400);
   assert.ok(p.x > RIVER.x1, 'crossed on the bridge');
+  let q = { x: 37, z: 20, face: 0 }, swam = false;
+  for (let i = 0; i < 300 && q.x < RIVER.x1 + 1; i++) { q = stepPlayer(q, 1, 0, 0.05).p; swam ||= q.swim; }
+  assert.ok(swam && q.x > RIVER.x1, 'swam across');
+  const r = stepPlayer({ x: RIVER.x0 - 0.05, z: 20, face: 0, ride: true }, 1, 0, 0.1).p;
+  assert.ok(r.x < RIVER.x0 && !r.swim, 'no swimming on a buffalo');
 });
 
 test('player cannot walk into any solid thing (props, gate, trees, bushes, rocks)', async () => {
@@ -97,14 +100,19 @@ test('nothing solid stands on a road', async () => {
 });
 
 test('village camera never sits inside a tree, wall or roof', async () => {
-  const { COLLIDERS, cameraSpot, stepPlayer } = await import('../src/game/village.js');
+  const { COLLIDERS, cameraSpot, stepPlayer, CAM } = await import('../src/game/village.js');
   const canopy = { palm: 2.4, bamboo: 1.3, bush: 1, rock: 0.9, banyan: 5, 'fruit-tree': 2 };
   let bad = 0, seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 3000; i++) {
     let p = { x: (rnd() - 0.5) * 170, z: (rnd() - 0.5) * 170, face: 0 };
     p = stepPlayer(p, 0, 0, 0.016).p; // settle out of anything solid
     const c = cameraSpot(p.x, p.z, rnd() * 6.3);
-    for (const o of COLLIDERS) if (Math.hypot(c.x - o.x, c.z - o.z) < (o.cam || canopy[o.kind] || o.r + 0.4) && c.d > 2.2) bad++;
+    for (const o of COLLIDERS) if (Math.hypot(c.x - o.x, c.z - o.z) < (o.cam || canopy[o.kind] || o.r + 0.4) && c.d > CAM.min) bad++;
   }
   assert.equal(bad, 0);
+});
+
+test('village camera never rises above the player when pulled in', async () => {
+  const { cameraSpot, CAM, camHeight } = await import('../src/game/village.js');
+  for (let a = 0; a < 6.3; a += 0.3) { const c = cameraSpot(17.7, 61, a); assert.ok(c.y <= camHeight(CAM.back) + 1e-9 && c.y >= camHeight(CAM.min) - 1e-9); }
 });

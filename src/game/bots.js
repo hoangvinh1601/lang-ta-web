@@ -4,6 +4,11 @@ import { aiMove } from '../core/caro.js';
 export function botInput(a, p, b) {
   const m = a.match;
   if (m.over) return {};
+  // team play: shove an opponent who is carrying a piece close by (hard bots more often)
+  if (m.config.teamSize > 1 && !b.cool) for (const q of m.players) {
+    const o = a.bodies[q.id];
+    if (q.team !== p.team && o.carry && Math.hypot(o.x - b.x, o.z - b.z) < 1.2 && a.rng() < (m.config.level === 2 ? 0.08 : 0.03)) return { shove: true };
+  }
   if (!b.carry) {
     let best = null, bd = Infinity;
     for (const it of a.items) {

@@ -4,6 +4,7 @@ import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, stepPlayer, nearestNpc, activi
 import { drawMinimap } from '../render/minimap.js';
 import { keys, makeStick, steer, dragToTurn } from './input.js';
 import { GAMES } from '../core/modes.js';
+import { createJobs } from './village-jobs.js';
 import { ITEMS, SHOP, SPOTS, SPOT_RANGE, OAQ_SET, hasOaqSet, pickStones, stoneWait, loadLife, saveLife, buy, sell, plant, harvest, plotState, fish, gift, reward } from '../game/life.js';
 
 const GAME_NAME = Object.fromEntries(Object.entries(GAMES).map(([k, v]) => [k, v.name]));
@@ -17,19 +18,20 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   const talkBtn = root.querySelector('#talk'), layer = root.querySelector('.bubbles');
   // ?at=x,z starts somewhere else (for testing a spot)
   const at = new URLSearchParams(location.search).get('at')?.split(',').map(Number);
-  const s = { t: 0, player: at?.length === 2 && at.every(Number.isFinite) ? { ...SPAWN, x: at[0], z: at[1] } : { ...SPAWN }, moving: false, intro: true };
+  const s = { t: 0, player: at?.length === 2 && at.every(Number.isFinite) ? { ...SPAWN, x: at[0], z: at[1] } : { ...SPAWN }, moving: false, intro: true, vel: { x: 0, z: 0 } };
   const bubbles = new Map();
   let running = false, active = true, last = 0, frame = 0, nextChat = 3, nextLoa = 8, near = null;
   // Village life: money, bag, garden, fishing, market, gifts (saved on this device).
   const life = loadLife(), clock = () => Date.now() / 1000; // wall clock: crops grow while you are away
   const actBtn = root.querySelector('#act'), xuChip = root.querySelector('#xu'), bagBox = root.querySelector('#bag');
-  let spot = null, fishing = false, plotTimer = 0;
+  let spot = null, extra = null, fishing = false, plotTimer = 0;
   const save = () => { saveLife(life); xuChip.textContent = `${life.xu} xu`; };
   save();
   const nearSpot = () => SPOTS.find((p) => Math.hypot(p.x - s.player.x, p.z - s.player.z) < SPOT_RANGE) || null;
 
   const need = () => `${Math.min(life.bag.soi || 0, OAQ_SET.soi)}/${OAQ_SET.soi} sỏi, ${Math.min(life.bag['da-quan'] || 0, OAQ_SET['da-quan'])}/${OAQ_SET['da-quan']} đá quan`;
   function spotLabel(sp) {
+    if (jobs.handles(sp)) return jobs.labelFor(sp);
     if (sp.kind === 'pile' || sp.kind === 'big') { const w = stoneWait(life, sp, clock()); return w === Infinity ? 'Đã nhặt hòn này' : w > 0 ? `Sỏi mọc lại sau ${Math.ceil(w)} giây` : sp.kind === 'big' ? 'Nhặt đá quan' : 'Nhặt sỏi'; }
     if (sp.kind === 'fish') return fishing ? 'Đang câu…' : 'Câu cá';
     const st = plotState(life, sp.id, clock());
@@ -40,6 +42,8 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   }
 
   actBtn.onclick = () => {
+    if (!spot && extra) return extra.run();
+    if (spot && jobs.handles(spot)) return jobs.run(spot);
     if (!spot || fishing) return;
     if (spot.kind === 'pile' || spot.kind === 'big') {
       const r = pickStones(life, spot, clock());
@@ -81,6 +85,8 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     save(); openBag();
   };
   root.querySelector('#bag-btn').onclick = openBag;
+  const jobs = createJobs({ root, s, life, say, save, view, clock });
+  root.querySelector('#jobs-btn').onclick = () => jobs.list();
   // camera: third person (default) or first person; V on the keyboard does the same
   const camBtn = root.querySelector('#cam-btn');
   const toggleCam = () => { view.view.firstPerson = !view.view.firstPerson; camBtn.textContent = `Góc nhìn: ${view.view.firstPerson ? 'thứ 1' : 'thứ 3'}`; };
@@ -101,6 +107,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   function interact(n) {
     const a = activity(n, s.t);
     if (a.busy) { say(n.id, `${n.wait} (còn ${Math.ceil(a.left)} giây)`, 3); return; }
+    if (jobs.talk(n)) return; // singers sing back and forth, Ông Đồ makes poems with you
     if (n.game === 'o-an-quan' && !hasOaqSet(life)) { say(n.id, `Muốn chơi thì đi nhặt đủ sỏi với đá quan đã cháu! Sỏi ở mấy đống ven đường gần đây với bờ sông, đá quan to thì một hòn dưới gốc đa, một hòn ở bờ sông phía bắc. (${need()})`, 7); return; }
     say(n.id, pickLine(n), 5);
     if (n.game) setTimeout(() => running && onGame(n.game), 1200);
@@ -126,19 +133,28 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     last = now; s.t += dt;
     if (!s.intro && active) {
       const [mx, mz] = steer(view.view, stick, dt);
-      s.moving = Math.hypot(mx, mz) > 0.05;
-      const step = stepPlayer(s.player, mx, mz, dt, s.t);
+      // ease into and out of a walk instead of starting and stopping dead
+      const k = Math.min(1, dt * (Math.hypot(mx, mz) > 0.05 ? 10 : 14));
+      s.vel.x += (mx - s.vel.x) * k; s.vel.z += (mz - s.vel.z) * k;
+      s.moving = Math.hypot(s.vel.x, s.vel.z) > 0.08;
+      const step = stepPlayer(s.player, s.vel.x, s.vel.z, dt, s.t);
       s.player = step.p;
-      if (step.event?.type === 'rope') say(step.event.npc, 'Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!', 2.5);
+      if (step.event?.type === 'rope') { say(step.event.npc, 'Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!', 2.5); say('me', 'Bị dây quất văng ra!', 1.5); view.shake(0.35); }
     }
     chatter();
     view.draw(s, dt);
     near = s.intro || !active ? null : nearestNpc(s.player, s.t);
     talkBtn.hidden = !near;
     spot = s.intro ? null : nearSpot();
-    actBtn.hidden = !spot; if (spot) actBtn.textContent = spotLabel(spot);
-    if ((plotTimer -= dt) <= 0) { plotTimer = 1; view.updatePlots((id) => { const sp = SPOTS.find((x) => x.id === id); return sp.kind === 'pile' || sp.kind === 'big' ? { stage: stoneWait(life, sp, clock()) ? 'gone' : 'ready' } : plotState(life, id, clock()); }); }
-    if (near) talkBtn.textContent = near.game ? `Chơi ${GAME_NAME[near.game]} với ${near.name}` : `Nói chuyện với ${near.name}`;
+    extra = s.intro || spot ? null : jobs.free();
+    actBtn.hidden = !spot && !extra; if (spot) actBtn.textContent = spotLabel(spot); else if (extra) actBtn.textContent = extra.label;
+    if (!s.intro) jobs.update(dt);
+    if ((plotTimer -= dt) <= 0) { plotTimer = 1; jobs.refreshHome(); view.updatePlots((id) => { const sp = SPOTS.find((x) => x.id === id); return sp.kind === 'pile' || sp.kind === 'big' ? { stage: stoneWait(life, sp, clock()) ? 'gone' : 'ready' } : plotState(life, id, clock()); }); }
+    if (near) {
+      const a = activity(near, s.t);
+      talkBtn.classList.toggle('waiting', a.busy);
+      talkBtn.textContent = a.busy ? `Đợi ${near.name} ${near.activity.name} xong · ${Math.ceil(a.left)}s` : near.game ? `Chơi ${GAME_NAME[near.game]} với ${near.name}` : `Nói chuyện với ${near.name}`;
+    }
     if ((mapTimer -= dt) <= 0 && !s.intro) { mapTimer = 0.25; drawMinimap(mini, s.player, s.t, mini.classList.contains('big')); }
     placeBubbles();
     frame = requestAnimationFrame(tick);
@@ -156,7 +172,25 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     if (s.t > nextLoa && Math.hypot(LOA.x - s.player.x, LOA.z - s.player.z) < 45) { say('loa', ANNOUNCEMENTS[Math.floor(Math.random() * ANNOUNCEMENTS.length)], 6); nextLoa = s.t + 22; }
   }
 
+  // A small tag over each nearby villager who has a job: busy (with seconds left) or free to talk.
+  const tags = new Map(NPCS.filter((n) => n.activity).map((n) => {
+    const el = document.createElement('div'); el.className = 'tag'; el.hidden = true;
+    root.querySelector('.bubbles').append(el); return [n.id, el];
+  }));
+  function placeTags() {
+    for (const [id, el] of tags) {
+      const n = NPCS.find((x) => x.id === id), q = npcPos(n, s.t), a = activity(n, s.t);
+      const far = Math.hypot(q.x - s.player.x, q.z - s.player.z) > 16 || bubbles.get(id)?.until > s.t;
+      const p = far ? null : view.screenPos(q.x, n.bicycle ? 3.4 : 2.9, q.z);
+      el.hidden = !p?.visible; if (el.hidden) continue;
+      el.classList.toggle('busy', a.busy);
+      el.textContent = a.busy ? `Đang ${n.activity.name} · ${Math.ceil(a.left)}s` : `${n.name} rảnh, lại nói chuyện`;
+      el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
+    }
+  }
+
   function placeBubbles() {
+    placeTags();
     for (const [id, b] of bubbles) {
       if (s.t > b.until) { b.el.hidden = true; continue; }
       const n = NPCS.find((x) => x.id === id), q = id === 'me' ? s.player : n ? npcPos(n, s.t) : LOA;

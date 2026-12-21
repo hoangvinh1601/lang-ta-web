@@ -2,7 +2,7 @@
 // Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
 import { THREE, part, tpart, toon, toonTex, waterMat, ripples, createStage, island, palm, bamboo, bush, house, dinh, banyan, haystack, buffalo, dog, bicycle, lantern, bunting, chibi, animateChibi } from './models.js';
 import { ready, kitPiece } from './kit.js';
-import { NPCS, PROPS, ROADS, RIVER, RADIUS, NATURE, isFree, cameraSpot, npcPos, activity, isMoving } from '../game/village.js';
+import { NPCS, PROPS, ROADS, RIVER, RADIUS, NATURE, isFree, cameraSpot, camHeight, npcPos, activity, isMoving } from '../game/village.js';
 import { SPOTS, CROPS } from '../game/life.js';
 
 export function createVillageView(canvas) {
@@ -19,6 +19,18 @@ export function createVillageView(canvas) {
   scene.add(player);
   function setAvatar(av) { scene.remove(player); player = chibi({ ...av, ring: 0xffd54a }); scene.add(player); }
   const view = { yaw: Math.PI, firstPerson: false };
+  const mount = buffalo(); mount.visible = false; scene.add(mount); // the buffalo you ride
+  let targets = []; // markers over houses waiting for a newspaper
+  function setTargets(list) {
+    for (const b of targets) scene.remove(b);
+    targets = list.map(({ x, z }) => { const m = part(new THREE.OctahedronGeometry(0.6), 0xffb300, x, 7, z, { outline: 0.04 }); scene.add(m); return m; });
+  }
+  const plotProp = scene.children.find((c) => c.userData.home);
+  function setHome(state) { // 'none' | 'building' | 'built' for the build plot
+    if (!plotProp) return;
+    const h = plotProp.userData.home; h.scaffold.visible = state === 'building'; h.built.visible = state === 'built'; h.sign.visible = state === 'none';
+  }
+  const cam = { yaw: Math.PI, d: 8.5, face: 0 }; // what the screen shows, eased towards view and the player
   const ray = new THREE.Raycaster(), v = new THREE.Vector3();
   const plots = buildSpots(scene);
 
@@ -27,6 +39,7 @@ export function createVillageView(canvas) {
     for (const [id, p] of plots) {
       const st = stateOf(id);
       if (p.heap) { p.heap.visible = st.stage === 'ready'; continue; }
+      if (!p.sprout) continue;
       const crop = st.seed ? CROPS[st.seed].grows : null;
       p.sprout.visible = st.stage === 'growing';
       if (st.stage === 'growing') p.sprout.scale.setScalar(0.4 + 0.6 * (1 - st.left / CROPS[st.seed].seconds));
@@ -49,23 +62,32 @@ export function createVillageView(canvas) {
       g.userData.anim?.(t, busy);
     }
     for (const p of plots.values()) if (p.mark) { p.mark.rotation.y = t * 2; p.mark.position.y = 1.4 + Math.sin(t * 3) * 0.12; }
-    player.position.set(s.player.x, 0, s.player.z); player.rotation.y = s.player.face;
-    animateChibi(player, t, s.moving);
+    cam.face += angleDiff(s.player.face, cam.face) * Math.min(1, dt * 12); // turn smoothly
+    // swimming sits low in the water, riding sits on the buffalo, climbing lifts you up the trunk
+    const y = s.player.swim ? -0.95 + Math.sin(t * 4) * 0.06 : s.player.ride ? 0.95 : s.lift || 0;
+    player.position.set(s.player.x, y, s.player.z); player.rotation.y = cam.face;
+    animateChibi(player, t, s.moving || s.working);
+    mount.visible = !!s.player.ride; mount.position.set(s.player.x, 0, s.player.z); mount.rotation.y = cam.face;
+    for (const b of targets) { b.rotation.y = t * 2; b.position.y = 7 + Math.sin(t * 3) * 0.3; }
     if (s.intro) {
       const a = t * 0.1;
       camera.position.set(Math.cos(a) * 46, 26, 10 + Math.sin(a) * 46);
       camera.lookAt(0, 0, 4);
       stage.follow(0, 4, dt);
     } else {
-      const fx = Math.sin(view.yaw), fz = Math.cos(view.yaw), p = player.position;
+      cam.yaw += angleDiff(view.yaw, cam.yaw) * Math.min(1, dt * 10); // drag turns ease in
+      const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), p = player.position;
       player.visible = !view.firstPerson;
       if (view.firstPerson) {
         camera.position.set(p.x + fx * 0.3, 1.7, p.z + fz * 0.3);
         camera.lookAt(p.x + fx * 6, 1.4, p.z + fz * 6);
       } else {
-        const c = cameraSpot(p.x, p.z, view.yaw);
-        camera.position.lerp(new THREE.Vector3(c.x, c.y, c.z), Math.min(1, dt * 8));
-        camera.lookAt(p.x + fx * 3, 1, p.z + fz * 3);
+        // slide in fast when something is behind, back out slowly: no popping
+        const want = cameraSpot(p.x, p.z, cam.yaw).d;
+        cam.d += (want - cam.d) * Math.min(1, dt * (want < cam.d ? 14 : 2.5));
+        const sh = cam.shake > 0 ? (cam.shake -= dt, Math.sin(t * 60) * cam.shake * 0.6) : 0;
+        camera.position.set(p.x - fx * cam.d + sh, camHeight(cam.d), p.z - fz * cam.d);
+        camera.lookAt(p.x + fx * 2.5, 1.2, p.z + fz * 2.5);
       }
       stage.follow(p.x, p.z, dt);
     }
@@ -86,7 +108,7 @@ export function createVillageView(canvas) {
     return null;
   }
 
-  return { draw, resize: stage.resize, dispose: stage.dispose, view, screenPos, pickNpc, setAvatar, updatePlots };
+  return { draw, resize: stage.resize, dispose: stage.dispose, view, screenPos, pickNpc, setAvatar, updatePlots, setTargets, setHome, shake: (k) => { cam.shake = k; } };
 }
 
 // Props that belong to a villager's activity. The returned function animates them; busy = working now.
@@ -166,6 +188,14 @@ function buildSpots(scene) {
   const plots = new Map();
   for (const sp of SPOTS) {
     const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z); scene.add(g);
+    if (JOB_SIGN[sp.kind]) { // jobs and pastimes: a signpost so you can find them, a buffalo to ride
+      const sign = signBoard(JOB_SIGN[sp.kind], 2.6, 1.4, 2.1, 0); g.add(sign);
+      g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 2.1, 6), 0x7a4b1f, 1.4, 1.05, -0.05));
+      const mark = part(new THREE.OctahedronGeometry(0.2), 0xffd54a, 0, 2.2, 0, { outline: 0 }); g.add(mark);
+      if (sp.kind === 'ride') { const b = buffalo(); b.position.set(-1.6, 0, 0); g.add(b); plots.set(sp.id, { buffalo: b, mark }); }
+      else plots.set(sp.id, { mark });
+      continue;
+    }
     if (sp.kind === 'pile' || sp.kind === 'big') { // pebbles to pick for Ô ăn quan, with a little marker
       const heap = new THREE.Group();
       if (sp.kind === 'big') heap.add(part(new THREE.DodecahedronGeometry(0.45), 0x6b6b74, 0, 0.35, 0));
@@ -254,6 +284,8 @@ function build(scene) {
 }
 
 // Kenney Nature Kit models for each kind, and how big to make them (matching village.js colliders)
+const JOB_SIGN = { plough: 'CÀY RUỘNG', transplant: 'CẤY LÚA', ride: 'CƯỠI TRÂU', paper: 'NHẬN BÁO ĐI GIAO', dance: 'SÂN KHẤU MÚA', catch: 'BẮT CÁ' };
+
 const KIT = {
   palm: ['tree_palmDetailedTall', 'tree_palmTall', 'tree_palmBend', 'tree_palmShort'],
   bamboo: ['crops_bambooStageB', 'crops_bambooStageA'],
@@ -267,6 +299,8 @@ const SIZE = {
   bush: (n) => ({ w: 2 * n.cam }),
   rock: (n) => ({ w: 2 * n.cam }),
 };
+
+const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 function rock() {
   const g = new THREE.Group();
@@ -375,7 +409,24 @@ const PROP = {
     for (let i = 0; i < 8; i++) g.add(part(new THREE.SphereGeometry(0.13, 8, 6), goods[i % 5], -0.9 + (i % 4) * 0.6, 1.0, i < 4 ? -0.2 : 0.25));
     return g;
   },
-  house: (P) => house({ roof: P.roof === 'thatch' ? 0xc9a04a : 0xc4522f, thatch: P.roof === 'thatch' }),
+  house(P) {
+    const g = house({ roof: P.roof === 'thatch' ? 0xc9a04a : 0xc4522f, thatch: P.roof === 'thatch' });
+    if (P.rent) { g.add(signBoard('CHO THUÊ · 20 XU', 3.4, 0, 2.2, 4.6)); g.add(part(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), 0x7a4b1f, 0, 1.1, 4.5)); }
+    return g;
+  },
+  'build-plot'() { // fenced bare land; scaffolding while building; your house when done (see setHome)
+    const g = new THREE.Group();
+    const soil = part(new THREE.BoxGeometry(6, 0.1, 5), 0xa77b4f, 0, 0.05, 0, { outline: 0 }); soil.receiveShadow = true; g.add(soil);
+    for (const [x, z, w, d] of [[0, -2.6, 6.2, 0.12], [-3.1, 0, 0.12, 5.2], [3.1, 0, 0.12, 5.2]]) g.add(part(new THREE.BoxGeometry(w, 0.5, d), 0x9b6b3d, x, 0.4, z, { outline: 0.02 }));
+    const sign = signBoard('ĐẤT XÂY NHÀ · 60 XU', 3.6, 0, 2.2, 4.2); g.add(sign); g.add(part(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), 0x7a4b1f, 0, 1.1, 4.1));
+    const scaffold = new THREE.Group();
+    for (const [x, z] of [[-2.4, -2], [2.4, -2], [-2.4, 2], [2.4, 2]]) scaffold.add(part(new THREE.CylinderGeometry(0.08, 0.08, 3.6, 6), 0xc9a04a, x, 1.8, z, { outline: 0.02 }));
+    for (const y of [1.2, 2.4, 3.4]) scaffold.add(part(new THREE.BoxGeometry(5, 0.08, 0.08), 0xc9a04a, 0, y, 2, { outline: 0 }));
+    const built = house({ roof: 0x2f80ed, wall: '#ffe7b8' });
+    scaffold.visible = built.visible = false;
+    g.add(scaffold, built); g.userData.home = { scaffold, built, sign };
+    return g;
+  },
   haystack: () => haystack(),
   'fruit-tree'() {
     const g = new THREE.Group();

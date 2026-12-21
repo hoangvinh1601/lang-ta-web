@@ -267,18 +267,27 @@ export function bunting(a, b, h = 3.2) {
   return g;
 }
 
+// A village house sized for the chibi villagers (about 2.1 tall): door taller than a person,
+// walls 3 high, a gable roof with eaves (tiles or thatch) and a front porch on posts.
 export function house({ wall = '#fff0c8', roof = 0xc4522f, thatch = false } = {}) {
-  const g = new THREE.Group();
-  g.add(tpart(box(4.2, 0.35, 3.4), 'stone', '#b8b0a0', 0, 0.17, 0));
-  g.add(tpart(box(4, 2.2, 3), 'plaster', typeof wall === 'number' ? `#${wall.toString(16)}` : wall, 0, 1.45, 0));
-  const r = thatch ? tpart(new THREE.ConeGeometry(3.5, 2.2, 4), 'thatch', '#c9a04a', 0, 3.6, 0, { repeat: 2 })
-    : tpart(new THREE.ConeGeometry(3.4, 2, 4), 'tiles', `#${roof.toString(16)}`, 0, 3.5, 0, { repeat: 2 });
-  r.rotation.y = Math.PI / 4; r.scale.z = 0.8; g.add(r);
-  g.add(tpart(box(0.9, 1.5, 0.1), 'planks', '#8a5a2b', 0, 1.1, 1.52));
-  for (const x of [-1.3, 1.3]) { g.add(part(box(0.75, 0.65, 0.1), 0x6ec6ff, x, 1.65, 1.52)); g.add(part(box(0.85, 0.08, 0.14), 0x8a5a2b, x, 1.28, 1.55)); }
-  for (const x of [-1.6, 1.6]) g.add(part(cyl(0.1, 0.1, 2.2, 8), 0x8a5a2b, x, 1.45, 1.75));
-  g.add(tpart(box(4.2, 0.12, 0.8), 'tiles', '#c4522f', 0, 2.6, 1.85));
+  const g = new THREE.Group(), W = 5.2, D = 4.2, H = 3;
+  g.add(tpart(box(W + 0.3, 0.35, D + 0.3), 'stone', '#b8b0a0', 0, 0.17, 0));
+  g.add(tpart(box(W, H, D), 'plaster', typeof wall === 'number' ? `#${wall.toString(16)}` : wall, 0, 0.35 + H / 2, 0));
+  g.add(gable(W + 1.4, D + 1.6, 2.1, thatch ? 'thatch' : 'tiles', thatch ? '#c9a04a' : `#${roof.toString(16)}`, 0.35 + H));
+  const front = D / 2 + 0.02;
+  g.add(tpart(box(1.15, 2.3, 0.1), 'planks', '#8a5a2b', 0, 0.35 + 1.15, front));
+  for (const x of [-1.6, 1.6]) { g.add(part(box(0.9, 0.8, 0.1), 0x6ec6ff, x, 1.9, front)); g.add(part(box(1, 0.1, 0.14), 0x8a5a2b, x, 1.45, front + 0.03)); }
+  for (const x of [-2.3, 2.3]) g.add(part(cyl(0.11, 0.11, H, 8), 0x8a5a2b, x, 0.35 + H / 2, front + 0.75));
   return g;
+}
+
+// A roof with two slopes; w across the slopes, d along the ridge, h from eaves to ridge, sitting at y.
+export function gable(w, d, h, kind, color, y) {
+  const shape = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)]);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false });
+  geo.translate(0, 0, -d / 2);
+  const r = tpart(geo, kind, color, 0, y, 0, { repeat: 0.5 });
+  return r;
 }
 
 export function dinh() {

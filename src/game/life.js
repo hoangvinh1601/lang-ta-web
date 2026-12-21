@@ -6,13 +6,19 @@ export const ITEMS = {
   'ca-ro': { name: 'Cá rô', price: 2 }, 'ca-tre': { name: 'Cá trê', price: 3 }, 'ca-loc': { name: 'Cá lóc', price: 5 },
   'banh-bo': { name: 'Bánh bò', price: 2 },
   soi: { name: 'Sỏi', keep: true }, 'da-quan': { name: 'Đá quan', keep: true }, // Ô ăn quan pieces, not for sale
+  'trai-xoai': { name: 'Xoài chín', price: 3 }, 'bao': { name: 'Tờ báo', keep: true },
+  // things for your house
+  'ban-ghe': { name: 'Bộ bàn ghế gỗ', price: 8, decor: 'giua' }, 'chong-tre': { name: 'Chõng tre', price: 6, decor: 'goc-trai' },
+  'ban-tho': { name: 'Bàn thờ', price: 10, decor: 'tuong-sau' }, 'tranh-dong-ho': { name: 'Tranh Đông Hồ', price: 5, decor: 'tuong-trai' },
+  'binh-hoa': { name: 'Bình hoa sen', price: 3, decor: 'goc-phai' }, 'den-dau': { name: 'Đèn dầu', price: 2, decor: 'ban' },
 };
+export const DECOR_SLOTS = { giua: 'Giữa nhà', 'goc-trai': 'Góc trái', 'goc-phai': 'Góc phải', 'tuong-sau': 'Tường sau', 'tuong-trai': 'Tường trái', ban: 'Trên bàn' };
 // To play Ô ăn quan you bring your own set: 50 small stones and 2 big ones.
 export const OAQ_SET = { soi: 50, 'da-quan': 2 };
 export const hasOaqSet = (l) => Object.entries(OAQ_SET).every(([k, n]) => (l.bag[k] || 0) >= n);
 const PILE_REGROW = 30; // seconds before a pebble pile can be picked again
 export const CROPS = { 'hat-rau': { grows: 'rau-muong', seconds: 40 }, 'hat-bi': { grows: 'bi-do', seconds: 90 } };
-export const SHOP = ['hat-rau', 'hat-bi', 'banh-bo']; // what Cô Lan sells
+export const SHOP = ['hat-rau', 'hat-bi', 'banh-bo', 'ban-ghe', 'chong-tre', 'ban-tho', 'tranh-dong-ho', 'binh-hoa', 'den-dau']; // what Cô Lan sells
 const FISH = [['ca-ro', 0.4], ['ca-tre', 0.25], ['ca-loc', 0.12]]; // the rest is a miss
 
 // Places to do things. kind: plot (garden), fish (riverbank / pond edge).
@@ -22,10 +28,19 @@ export const SPOTS = [
   // pebble piles (5 sỏi each, grow back) and two big stones (1 đá quan each, once)
   ...[[29, -5], [35.5, -13], [36.5, 9], [36.5, -24], [18, -19], [11, -15]].map(([x, z], i) => ({ id: `pile-${i}`, kind: 'pile', x, z })),
   ...[[28.5, -18], [36.5, 32]].map(([x, z], i) => ({ id: `big-${i}`, kind: 'big', x, z })),
+  // jobs and pastimes (see jobs.js)
+  { id: 'plough', kind: 'plough', x: -36, z: 8 }, { id: 'transplant', kind: 'transplant', x: -48, z: 14 },
+  { id: 'buffalo', kind: 'ride', x: -30, z: 22 }, { id: 'paper', kind: 'paper', x: -4, z: 50 },
+  { id: 'dance', kind: 'dance', x: 55, z: 16 }, { id: 'catch', kind: 'catch', x: -2.6, z: -44 },
+  { id: 'rent', kind: 'rent', x: -12, z: 34.6 }, { id: 'build', kind: 'build', x: -30, z: -9.6 },
 ];
+export const SPOT_NAME = {
+  plot: 'Vườn rau', fish: 'Câu cá', pile: 'Đống sỏi', big: 'Đá quan', plough: 'Cày ruộng', transplant: 'Cấy lúa', ride: 'Cưỡi trâu',
+  paper: 'Nhận báo đi giao', dance: 'Múa trên sân khấu', catch: 'Bắt cá bằng tay', rent: 'Nhà cho thuê', build: 'Đất xây nhà',
+};
 export const SPOT_RANGE = 1.8;
 
-export const newLife = () => ({ xu: 10, bag: { 'hat-rau': 2 }, plots: {}, friends: {}, picked: {} });
+export const newLife = () => ({ xu: 10, bag: { 'hat-rau': 2 }, plots: {}, friends: {}, picked: {}, home: null, route: null });
 
 export function normalizeLife(l) {
   const out = newLife();
@@ -35,7 +50,13 @@ export function normalizeLife(l) {
   for (const [k, v] of Object.entries(l.bag || {})) if (ITEMS[k] && Number.isInteger(v) && v > 0) out.bag[k] = v;
   for (const [k, v] of Object.entries(l.plots || {})) if (SPOTS.some((s) => s.id === k) && CROPS[v?.seed] && Number.isFinite(v.at)) out.plots[k] = { seed: v.seed, at: v.at };
   for (const [k, v] of Object.entries(l.friends || {})) if (Number.isInteger(v)) out.friends[k] = v;
-  for (const [k, v] of Object.entries(l.picked || {})) if (SPOTS.some((s) => s.id === k) && Number.isFinite(v)) out.picked[k] = v;
+  for (const [k, v] of Object.entries(l.picked || {})) if (Number.isFinite(v)) out.picked[k] = v;
+  const h = l.home;
+  if (h && (h.kind === 'rent' || h.kind === 'built') && Number.isFinite(h.at)) {
+    out.home = { kind: h.kind, at: h.at, decor: {} };
+    for (const [slot, item] of Object.entries(h.decor || {})) if (DECOR_SLOTS[slot] && ITEMS[item]?.decor === slot) out.home.decor[slot] = item;
+  }
+  if (Array.isArray(l.route?.left)) out.route = { left: l.route.left.filter((x) => typeof x === 'string').slice(0, 5), done: l.route.done | 0 };
   return out;
 }
 

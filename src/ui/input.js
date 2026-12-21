@@ -33,7 +33,7 @@ export function steer(view, stick, dt) {
 // Drag on a canvas turns the camera; a short tap calls onTap.
 export function dragToTurn(canvas, getView, onTap) {
   let drag = null;
-  canvas.onpointerdown = (e) => { drag = { x: e.clientX, moved: 0 }; };
+  canvas.onpointerdown = (e) => { drag = { x: e.clientX, moved: 0 }; canvas.setPointerCapture?.(e.pointerId); };
   canvas.onpointermove = (e) => {
     const v = getView();
     if (!drag || !v) return;

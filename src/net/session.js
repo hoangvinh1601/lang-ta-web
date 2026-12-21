@@ -14,6 +14,7 @@ export function localSession(config, name) {
     events() { const e = g.events; g.events = []; return e; },
     move(mx, mz) { input.mx = mx; input.mz = mz; },
     place(cell) { if (cell === undefined) input.place = true; else input.cell = cell; },
+    shove() { input.shove = true; },
     play(move) { input.move = move; },
     close() {},
   };
@@ -36,6 +37,7 @@ export function onlineSession(url, hello, onRoom, onError) {
       if (key !== sentMove) { sentMove = key; send({ t: 'input', mx, mz }); }
     },
     place(cell) { send(cell === undefined ? { t: 'input', mx: 0, mz: 0, place: true } : { t: 'place', cell }); sentMove = ''; },
+    shove() { send({ t: 'input', mx: 0, mz: 0, shove: true }); sentMove = ''; },
     play(move) { send({ t: 'move', move }); },
     start: () => send({ t: 'start' }),
     close: () => ws.close(),

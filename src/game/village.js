@@ -44,6 +44,8 @@ export const PROPS = [
   { kind: 'sign', x: 47, z: -3.5, r: 0.4, text: 'ĐƯỜNG LÀNG NGHỀ' },
   { kind: 'kiln', x: 55, z: -10, r: 2.2 }, { kind: 'pots', x: 50, z: -5.5, r: 1.2 },
   { kind: 'stage', x: 55, z: 10, r: 3.2 },
+  { kind: 'house', x: -12, z: 30, rot: 0, roof: 'tile', rent: true, r: 3.4 }, // empty house for rent
+  { kind: 'build-plot', x: -30, z: -14, r: 3.4 },                         // land to build your own house
   { kind: 'calligraphy', x: 68, z: -8, r: 1.6 },
   { kind: 'code-stall', x: 68, z: 8, r: 1.6 },
   { kind: 'hat-rack', x: 80, z: -8, r: 1.4 },
@@ -202,9 +204,11 @@ export const COLLIDERS = [
   ...NATURE,
 ];
 
-// Third-person camera that never ends up inside a tree, wall or roof: it slides in front of
-// the first obstacle behind the player and rises to look down when pulled close.
-export const CAM = { back: 8.5, height: 6.2, min: 2.2 };
+// Third-person camera that never ends up inside a tree, wall or roof: it slides in along its line
+// towards the player, stopping in front of the first obstacle, and lowers with the distance
+// (it never pops up overhead).
+export const CAM = { back: 8.5, min: 1.0 };
+export const camHeight = (d) => 1.5 + d * 0.55;
 const camR = (o) => o.cam || CANOPY[o.kind] || o.r + 0.4;
 const CAM_ONLY = gate ? [{ x: gate.x, z: gate.z, cam: 3.6 }] : []; // the gate roof: walk under it, but the camera must not sit in it
 export function cameraSpot(x, z, yaw) {
@@ -217,7 +221,7 @@ export function cameraSpot(x, z, yaw) {
     if (side2 >= R * R) continue;
     d = Math.min(d, Math.max(CAM.min, along - Math.sqrt(R * R - side2)));
   }
-  return { x: x + bx * d, z: z + bz * d, y: CAM.height + (CAM.back - d) * 0.9, d };
+  return { x: x + bx * d, z: z + bz * d, y: camHeight(d), d };
 }
 
 export function stepPlayer(p, mx, mz, dt, t = 0) {
@@ -226,7 +230,8 @@ export function stepPlayer(p, mx, mz, dt, t = 0) {
   const len = Math.hypot(mx, mz);
   if (len > 1) { mx /= len; mz /= len; }
   if (len > 0.05) q.face = Math.atan2(mx, mz);
-  q.x += (mx * SPEED + (q.kx || 0)) * dt; q.z += (mz * SPEED + (q.kz || 0)) * dt;
+  const speed = SPEED * (p.swim ? 0.55 : p.ride ? 1.5 : 1); // swimming is slow, the buffalo is quick
+  q.x += (mx * speed + (q.kx || 0)) * dt; q.z += (mz * speed + (q.kz || 0)) * dt;
   q.kx = (q.kx || 0) * Math.max(0, 1 - dt * 5); q.kz = (q.kz || 0) * Math.max(0, 1 - dt * 5);
   for (const o of COLLIDERS) pushOut(q, o.x, o.z, o.r + HAT); // hat brim is ~1 wide, keep it clear of trunks and walls
   for (const n of NPCS) {
@@ -240,10 +245,9 @@ export function stepPlayer(p, mx, mz, dt, t = 0) {
     }
     pushOut(q, s.x, s.z, BODY * 2);
   }
-  // river: only the bridge crosses it
-  if (q.x > RIVER.x0 - BODY && q.x < RIVER.x1 + BODY && Math.abs(q.z) > RIVER.bridge - BODY * 0.5) {
-    q.x = p.x <= (RIVER.x0 + RIVER.x1) / 2 ? RIVER.x0 - BODY : RIVER.x1 + BODY;
-  }
+  // river: walk over the bridge, or swim across anywhere else (a buffalo will not go in)
+  q.swim = q.x > RIVER.x0 && q.x < RIVER.x1 && Math.abs(q.z) > RIVER.bridge;
+  if (q.swim && q.ride) { q.x = p.x; q.z = p.z; q.swim = false; }
   const d = Math.hypot(q.x, q.z);
   if (d > RADIUS) { q.x *= RADIUS / d; q.z *= RADIUS / d; }
   return { p: q, event };

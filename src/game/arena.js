@@ -9,6 +9,7 @@ export const MARGIN = 5;     // grass ring around the board where items spawn
 export const SPEED = 4;      // cells per second
 export const PICK_RANGE = 0.7;
 export const BODY = 0.45;    // a player's radius: players and the other team's items are solid
+export const SHOVE = { range: 1.3, push: 7, stun: 0.6, cooldown: 2 }; // team play: shove an opponent, they drop what they hold
 
 export function createArena(config, humans, seed = 1) {
   const match = createMatch(config, humans);
@@ -45,14 +46,23 @@ export function stepArena(a, dt, inputs = {}) {
     const len = Math.hypot(mx, mz);
     if (len > 1) { mx /= len; mz /= len; }
     const speed = SPEED * (p.bot && m.config.level === 1 ? 0.75 : 1);
-    if (len > 0.05) { b.x += mx * speed * dt; b.z += mz * speed * dt; b.face = Math.atan2(mx, mz); }
+    b.stun = Math.max(0, (b.stun || 0) - dt); b.cool = Math.max(0, (b.cool || 0) - dt);
+    if (b.stun > 0) { mx = mz = 0; }
+    if (len > 0.05 && !b.stun) { b.x += mx * speed * dt; b.z += mz * speed * dt; b.face = Math.atan2(mx, mz); }
+    b.x += (b.kx || 0) * dt; b.z += (b.kz || 0) * dt; b.kx = (b.kx || 0) * Math.max(0, 1 - dt * 6); b.kz = (b.kz || 0) * Math.max(0, 1 - dt * 6);
     b.x = Math.min(hi, Math.max(lo, b.x)); b.z = Math.min(hi, Math.max(lo, b.z));
     for (const it of a.items) if (it.team !== p.team) pushOut(b, it.x, it.z, BODY + 0.3);
     if (!b.carry) pickUp(a, p, b);
     if (inp.place) tryPlace(a, p.id);
+    if (inp.shove) shove(a, p.id);
   }
   separate(a);
   const turn = m.turn;
+  // time is up: a teammate holding a piece on the board puts it down where they stand
+  if (m.config.turnSeconds && !m.over && m.turnTime + dt >= m.config.turnSeconds) {
+    for (const p of m.players) if (p.team === m.turn && a.bodies[p.id].carry && tryPlace(a, p.id).ok) { a.events.push({ type: 'auto-place', player: p.id }); break; }
+  }
+  if (m.turn !== turn) return;
   tickTurn(m, dt);
   if (m.turn !== turn) a.events.push({ type: 'timeout', team: turn });
 }
@@ -86,6 +96,27 @@ export const cellAt = (a, b) => {
   const n = a.match.n, cx = Math.floor(b.x), cz = Math.floor(b.z);
   return cx >= 0 && cx < n && cz >= 0 && cz < n ? cz * n + cx : -1;
 };
+
+// Shove the nearest opponent in front of you: they stagger back and drop the piece they carry
+// (it goes back out to the grass). Two seconds before you can shove again.
+export function shove(a, playerId) {
+  const b = a.bodies[playerId], p = player(a.match, playerId);
+  if (!b || b.cool > 0 || b.stun > 0) return { ok: false };
+  b.cool = SHOVE.cooldown;
+  let best = null, bd = SHOVE.range;
+  for (const q of a.match.players) {
+    if (q.team === p.team) continue;
+    const o = a.bodies[q.id], d = Math.hypot(o.x - b.x, o.z - b.z);
+    if (d < bd) { bd = d; best = q; }
+  }
+  if (!best) return { ok: false, reason: 'no-one' };
+  const o = a.bodies[best.id], d = bd || 1, ux = (o.x - b.x) / d, uz = (o.z - b.z) / d;
+  o.kx = ux * SHOVE.push; o.kz = uz * SHOVE.push; o.stun = SHOVE.stun;
+  const dropped = o.carry;
+  if (dropped) { o.carry = null; spawnItem(a, best.team); }
+  a.events.push({ type: 'shove', player: playerId, target: best.id, dropped: !!dropped });
+  return { ok: true, target: best.id, dropped: !!dropped };
+}
 
 export function tryPlace(a, playerId) {
   const b = a.bodies[playerId], p = player(a.match, playerId);

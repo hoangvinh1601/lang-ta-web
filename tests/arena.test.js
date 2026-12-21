@@ -64,3 +64,25 @@ test('players never overlap each other or the other team\'s items', () => {
   for (let i = 0; i < 40; i++) stepArena(a, 0.05, { me: { mx: 0, mz: -1 } });
   assert.ok(Math.hypot(me.x - red.x, me.z - red.z) >= BODY + 0.3 - 1e-6);
 });
+
+test('team play: a shove knocks the piece out of an opponent hands', async () => {
+  const { createArena, shove, SHOVE } = await import('../src/game/arena.js');
+  const a = createArena(makeConfig({ style: 'team', teamSize: 2 }), [{ id: 'me', name: 'A' }], 3);
+  const me = a.bodies.me, foe = a.match.players.find((p) => p.team === 2), fb = a.bodies[foe.id];
+  fb.x = me.x + 0.8; fb.z = me.z; fb.carry = 'non-la';
+  const items = a.items.length, r = shove(a, 'me');
+  assert.equal(r.ok, true); assert.equal(r.dropped, true); assert.equal(fb.carry, null);
+  assert.equal(a.items.length, items + 1); assert.ok(fb.kx > 0 && fb.stun > 0);
+  assert.equal(shove(a, 'me').ok, false, 'cool-down');
+  assert.equal(me.cool, SHOVE.cooldown);
+});
+
+test('turn time runs out: a teammate holding a piece on the board puts it down there', async () => {
+  const { createArena, stepArena } = await import('../src/game/arena.js');
+  const a = createArena(makeConfig({ style: 'duel', turnSeconds: 5 }), [{ id: 'me', name: 'A' }], 4);
+  const me = a.bodies.me; me.x = 3.5; me.z = 4.5; me.carry = 'non-la';
+  a.match.turnTime = 4.99;
+  stepArena(a, 0.05, {});
+  assert.equal(a.match.board[4 * a.match.n + 3], 1);
+  assert.ok(a.events.some((e) => e.type === 'auto-place'));
+});

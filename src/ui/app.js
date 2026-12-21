@@ -133,9 +133,11 @@ let run = null;
 addEventListener('keydown', (e) => {
   if (!run || e.target.tagName === 'INPUT') return;
   if (e.code === 'Space') { e.preventDefault(); run.session.place(); }
+  if (e.code === 'KeyF') run.session.shove?.();
   if (e.code === 'KeyV' && run.view) run.view.view.firstPerson = !run.view.view.firstPerson;
 });
 $('#drop').onclick = () => run?.session.place();
+$('#shove').onclick = () => run?.session.shove?.(); // team play: knock the piece out of an opponent's hands
 $('#cam').onclick = () => { if (run?.view) run.view.view.firstPerson = !run.view.view.firstPerson; };
 $('#quit').onclick = stop;
 
@@ -158,6 +160,7 @@ async function play(session) {
   const cfg = session.room?.config || config();
   run.classic = !STYLES[cfg.style].arena || !GAME_INFO[cfg.game || 'caro'].arena;
   $('#play').classList.toggle('classic', run.classic);
+  $('#shove').hidden = run.classic || cfg.style !== 'team';
   if (!run.classic) {
     const mine = run;
     const { createArenaView } = await import('../render/arena3d.js');
