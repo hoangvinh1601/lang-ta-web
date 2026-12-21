@@ -11,12 +11,24 @@ Kiểm trên Chrome máy tính, hai link công khai. Chưa kiểm trên điện 
 | T4 | Web | Ô ăn quan bắt nhặt đủ 50 sỏi mới chơi được, người mới bị chặn | Vừa | Đã sửa: chơi bằng bộ mượn, đủ bộ riêng thưởng 10 xu |
 | T5 | Godot | Màu bị bạc trắng trên trình duyệt | Lớn | Đã sửa, đã kiểm trên Chrome |
 | T6 | Godot | Camera xuyên mái nhà gần chỗ xuất phát (mảng cam che nửa dưới) | Vừa | Đã sửa: mái cổng ẩn khi camera ở ngay trên |
-| T7 | Godot | Thiếu so với web: mặt và nón, màu áo, việc làng, trò chơi trong làng, bản đồ nhỏ, nhạc, cài đặt, lưu | Lớn | Gần xong: đã có hết, trừ màn tạo nhân vật và bên trong nhà 3D |
+| T7 | Godot | Thiếu so với web: mặt và nón, màu áo, việc làng, trò chơi trong làng, bản đồ nhỏ, nhạc, cài đặt, lưu | Lớn | Xong: thêm tạo nhân vật, phòng 3D, góc nhìn thứ nhất; còn online cho Ô ăn quan, cờ gánh |
 | T8 | Cả hai | Chưa kiểm trên điện thoại thật và Safari | Vừa | Mở |
-| T9 | Godot | Lần đầu mở link tải khoảng 25 giây (bộ chạy 35 MB, dữ liệu 9 MB) | Vừa | Mở: cần nén thêm hoặc bản ứng dụng |
+| T9 | Godot | Lần đầu mở link tải khoảng 25 giây (bộ chạy 35 MB, dữ liệu 9 MB) | Vừa | Đã sửa: dữ liệu 4,9 MB, lần đầu 8,8 giây, lần sau 5 giây |
 | T10 | Godot | Đồ họa thô: khối màu phẳng, dân làng đứng chữ T, bụi cây là quả cầu | Lớn | Đã sửa: texture Poly Haven, trời HDRI, dân làng cử động, mặt và nón |
 | T11 | Cả hai | Mặt nhân vật có vệt tối như đeo kính râm quanh mắt | Vừa | Đã sửa trên mô hình gốc, giữ râu ông cụ |
 | T12 | Web | Bảng Việc làng không đóng bằng Esc, che lên màn tạo nhân vật | Nhỏ | Đã sửa: một bảng một lúc, Esc đóng |
+
+## 1b. Vòng 12 (21/12 tối): góp ý của bạn, kiểm lại từng dòng
+| # | Góp ý | Cách kiểm | Kết quả |
+|---|-------|-----------|---------|
+| R1 | Godot đi lại giật lag | Đếm lệnh vẽ: 1403 xuống 586; tự hạ chất lượng khi dưới 40 khung/giây; chơi trên Chrome | Đạt |
+| R2 | Màu sắc, không khí chưa giống làng quê | Ảnh chụp: nắng vàng chiều, trời ấm, sương nhẹ, cỏ và lúa đung đưa, khói bếp, chất liệu kiểu vẽ tay | Đạt (nhìn trên Chrome) |
+| R3 | Mở Godot phải vào thẳng làng, không hiện bảng | Mở link: vào làng ngay, nút Trò chơi ở góc | Đạt |
+| R4 | Kéo co giả, thiếu độ khó, căng lực, thế kéo | Test tự động: kéo đúng nhịp thắng máy Dễ, bấm loạn thua máy Vừa, đứng yên thua; chơi thật trên cả hai bản | Đạt |
+| R5 | Mini game tăng sức kéo, xuất hiện ngẫu nhiên, mỗi người trong đội một kiểu | Test tự động: 3 kiểu đều xuất hiện, thời điểm ngẫu nhiên, đồng đội không trùng kiểu; cả 3 mini game đều thắng được | Đạt |
+| R6 | Godot thiếu tạo nhân vật, nội thất, góc nhìn thứ nhất, tải 25 giây | Chơi thật trên Chrome: đổi nhân vật rồi về làng mặc đồ mới; phòng 3D có đồ; phím V | Đạt |
+| R7 | Máy chủ 1.000 người đối kháng | docs/LOADTEST.md: đạt 11/11 mục, sửa 3 lỗi | Đạt |
+| R8 | Kiểm trên điện thoại | Không thu nhỏ được cửa sổ Chrome để giả điện thoại; chưa có máy thật | Chưa kiểm |
 
 ## 2. Người chơi – góp ý (đối chiếu dữ liệu thị trường)
 | # | Góp ý | Dựa vào | Ưu tiên |
