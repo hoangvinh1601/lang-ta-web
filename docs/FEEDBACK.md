@@ -8,7 +8,7 @@ Trạng thái: **Xong** (đã kiểm) · **Một phần** · **Chưa**
 ## A. Nền tảng và cách làm
 | # | Góp ý | Trạng thái | Kiểm tra |
 |---|---|---|---|
-| A1 | Hai bản: web để giới thiệu, Godot để làm app thương mại | Một phần | Bản Godot mới có Caro (chủ dự án bảo tập trung web trước) |
+| A1 | Hai bản: web để giới thiệu, Godot để làm app thương mại | Một phần | Bản Godot mới có Caro; đã xuất được bản web một luồng (gh-pages), chờ bật GitHub Pages |
 | A2 | Code rõ ràng, chia thư mục, dễ test, có test, chạy demo được | Xong | `npm test`, CI trên GitHub |
 | A3 | Máy chủ thử tải nhiều người | Xong | `npm run loadtest` (400 người, 50 phòng) |
 | A4 | Đưa lên GitHub để gửi bạn bè chơi thử | Xong | Link GitHub Pages |
@@ -74,8 +74,8 @@ Trạng thái: **Xong** (đã kiểm) · **Một phần** · **Chưa**
 | E5 | Bản đồ nhỏ | Xong | Ảnh |
 | E6 | Sông chảy, đất tự nhiên | Xong | Ảnh |
 | E7 | Di chuyển mượt, xoay mượt, sát tường camera không nhảy lên đỉnh đầu | Xong | Test camera + tăng tốc, quay mượt; camera trượt vào chứ không nhảy lên |
-| E8 | Đồ họa ít nhất cỡ Play Together; dùng three.js cho tốt (instancing, nhân vật có hoạt ảnh, ánh sáng) | Một phần | Cỏ vẽ gộp (instancing), tone mapping; chưa có nhân vật hoạt ảnh xương, chờ thêm mô hình |
-| E9 | Dùng mô hình có sẵn (Kenney, Quaternius, Polygon World) và Meshy/Tripo cho đồ Việt | Một phần | `docs/ASSETS.md` |
+| E8 | Đồ họa ít nhất cỡ Play Together; dùng three.js cho tốt (instancing, nhân vật có hoạt ảnh, ánh sáng) | Một phần | Nhân vật Kenney có hoạt ảnh xương, trâu biết đi, cây cỏ Quaternius vẽ gộp, nắng chiều vàng; còn thiếu đồ Việt riêng (Meshy) |
+| E9 | Dùng mô hình có sẵn (Kenney, Quaternius, Polygon World) và Meshy/Tripo cho đồ Việt | Một phần | Kenney, Quaternius, Polygon World đã vào game (`docs/ASSETS.md`); Meshy/Tripo chưa |
 
 ## F. Góp ý chiều 21/12
 | # | Góp ý | Trạng thái | Kiểm tra |
@@ -84,4 +84,14 @@ Trạng thái: **Xong** (đã kiểm) · **Một phần** · **Chưa**
 | F2 | Người già có râu, nếp nhăn | Xong | Ảnh Ông Tư, Ông Đồ, Bác Chài |
 | F3 | Bóng, họa tiết chỉnh chu, rõ ràng | Một phần | Bóng hết sọc, họa tiết vẽ gấp đôi độ nét; cần mô hình thật để đẹp hơn nữa |
 | F4 | Bản 3D của Cờ gánh, Ô ăn quan phải chơi bằng tay 3D như ngoài đời, không phải bấm chọn | Xong | Xem B7, B8 |
-| F5 | Chùa Một Cột, ruộng, rừng từ Polygon World | Chưa | Chờ file ảnh màu Texture_BaseColor_v02.png |
+| F5 | Chùa Một Cột, ruộng, rừng từ Polygon World | Xong | Chùa trong hồ tròn ở đầu đường đá, ruộng bậc thang đồi phía tây; test `assets.test.js` |
+
+## G. Góp ý tối 21/12
+| # | Góp ý | Trạng thái | Kiểm tra |
+|---|---|---|---|
+| G1 | Dùng các bộ đã tải: Kenney Mini Characters, KayKit, Quaternius Farm Animals và MegaKit, Kenney RPG Audio, nhạc Pixabay | Một phần | Nhân vật, trâu, cây cỏ, sỏi, tiếng động, 6 bài nhạc đã vào; KayKit để dành (khác khung xương) |
+| G2 | Mặt nhân vật đáng sợ (mắt xếch, sọc đỏ, da xám, miệng đen) | Một phần | Mặt tròn dễ thương dùng chung (`faceParts`), bỏ quai nón đỏ trước mặt, da ấm, nón không đổ bóng lên mặt; camera không lại gần quá 2,2 m. Chưa chụp lại được |
+| G3 | Hồ vuông dán trên cỏ, cầu thang chùa không khớp mặt đất | Một phần | Bỏ tấm nước vuông, chùa đứng trên cột giữa hồ tròn có bờ đá; test mô hình đứng trên mặt đất. Chưa chụp lại được |
+| G4 | Bố cục chưa cân đối, làm theo tranh làng quê | Một phần | Lũy tre quanh làng, sân gạch/sân đất, vườn rau, chuối, chum trước mỗi nhà, đường đất nối nhà ra đường, ruộng chia bờ có kênh và cầu ván, cây đa đầu làng, vịt trong ao, đồi xa thay biển, nắng chiều. Chưa chụp lại được |
+| G5 | Nhạc nền có chỗ chọn bài | Xong | Nút "Nhạc" trên thanh trên cùng: 6 bài và tắt |
+| G6 | Bản Godot có link chơi thử | Một phần | Xuất web được, đã đẩy lên nhánh gh-pages; cần bật GitHub Pages một lần trong Settings |
