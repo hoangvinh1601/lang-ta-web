@@ -1,3 +1,4 @@
+import { openSettings } from './settings.js';
 // First screen: walk around the village, talk to villagers, Tí Lém opens Caro.
 import { createVillageView } from '../render/village3d.js';
 import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, stepPlayer, nearestNpc, activity } from '../game/village.js';
@@ -87,6 +88,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     save(); openBag();
   };
   root.querySelector('#bag-btn').onclick = openBag;
+  root.querySelector('#set-btn').onclick = () => openSettings(root.querySelector('#settings'));
   const jobs = createJobs({ root, s, life, say, save, view, clock });
   if (at) window.langta = { s, life, jobs, save }; // test hook, only with ?at=x,z
   root.querySelector('#jobs-btn').onclick = () => jobs.list();

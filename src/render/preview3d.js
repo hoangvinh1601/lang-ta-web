@@ -1,9 +1,10 @@
+import { pixelRatio, shadows } from '../ui/settings.js';
 // Turntable preview for the character creator.
 import { THREE, chibi, animateChibi } from './models.js';
 
 export function createPreview(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(pixelRatio());
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
   camera.position.set(0, 1.6, 5.2); camera.lookAt(0, 1.05, 0);
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb8e0a0, 1.6));

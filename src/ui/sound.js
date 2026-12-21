@@ -11,6 +11,8 @@ const SFX = {
   cloth: ['cloth1'], page: ['bookFlip1'], door: ['doorOpen_1'], close: ['doorClose_1'], chop: ['chop'], pot: ['metalPot1'], drop: ['dropLeather'],
 };
 const music = new Audio(); music.loop = true; music.volume = 0.35;
+let sfxVol = 1;
+export function setVolumes(m, f) { music.volume = m; sfxVol = f * 2; }
 let pick = Number(localStorage.getItem(KEY) ?? 0), started = false;
 const cache = new Map();
 
@@ -32,7 +34,7 @@ export function sound(kind, volume = 0.5) {
   const list = SFX[kind]; if (!list) return;
   const name = list[(Math.random() * list.length) | 0];
   if (!cache.has(name)) cache.set(name, new URL(`sfx/${name}.mp3`, BASE).href);
-  const a = new Audio(cache.get(name)); a.volume = volume; a.play().catch(() => {});
+  const a = new Audio(cache.get(name)); a.volume = Math.min(1, volume * sfxVol); a.play().catch(() => {});
 }
 
 const start = () => { if (!started) { started = true; playTrack(); } };

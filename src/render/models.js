@@ -1,3 +1,4 @@
+import { pixelRatio, shadows } from '../ui/settings.js';
 // Shared cartoon art kit (arena and village use the same look): toon shading in 3 steps,
 // dark-brown outlines, soft shadows, sky dome, drifting clouds. Everything is built from code shapes.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
@@ -157,8 +158,8 @@ export function ripples(r, count = 3) {
 // Renderer, sky, light and shadows shared by every 3D screen.
 export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { // warm: golden afternoon light (the village)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
+  renderer.setPixelRatio(pixelRatio());
+  renderer.shadowMap.enabled = shadows();
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; // richer colours, softer highlights
   const scene = new THREE.Scene();
