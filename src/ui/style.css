@@ -135,3 +135,7 @@ summary { font-weight: 800; cursor: pointer; }
 .tug-mini .knot { position: relative; height: 34px; background: #e8d6b0; border: 2px solid var(--ink); border-radius: 8px; margin: 8px 0; overflow: hidden; }
 .tug-mini .knot i { position: absolute; top: 0; bottom: 0; background: #3fae4f; } .tug-mini .knot b { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: #fff; }
 @media (max-width: 700px) { .tug-ring { left: auto; right: 14px; bottom: 120px; } .tug-brace { left: 14px; bottom: 120px; } .tug-left { bottom: 190px; } .tug-mini { top: auto; bottom: 200px; right: 50%; transform: translateX(50%); } }
+.howto { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, 92vw); z-index: 30; }
+.howto ol { padding-left: 1.2em; line-height: 1.5; } .howto li { margin: .3em 0; }
+.swing.idle { opacity: .35; }
+#turn b { color: var(--red); }

@@ -172,6 +172,8 @@ async function play(session) {
   $('#play').classList.toggle('classic', run.classic);
   run.board3d = run.classic && !run.action && cfg.game !== 'caro' && pick.view3d;
   $('#act-btn').hidden = !run.action; $('#power').hidden = cfg.game !== 'nem-con';
+  run.intro = run.action && !session.room; // a local match waits on the how-to card; online can't pause the room
+  showHowTo(cfg.game, run.action);
   $('#act-btn').disabled = false; $('#act-btn').textContent = { 'keo-co': 'Kéo!', 'nhay-day': 'Nhảy!', 'nem-con': 'Ném!' }[cfg.game] || '';
   if (run.action) {
     const mine = run;
@@ -218,7 +220,7 @@ function tick(now) {
   if (!r) return;
   const dt = Math.min(0.1, (now - r.last) / 1000);
   r.last = now;
-  r.session.update(dt);
+  if (!r.intro) r.session.update(dt);
   const s = r.session.state();
   if (s) {
     const me = s.players.find((p) => p.id === r.session.me);
@@ -259,11 +261,27 @@ function watchMoves(r, s, dt) {
   if (r.queue.length && (r.stepT = (r.stepT || 0) + dt) > STEP_TIME[r.queue[0].k]) { r.queue.shift(); r.stepT = 0; }
   if (r.fx && (r.fx.left -= dt) <= 0) r.fx = null;
 }
+// How to play: a short card before each real-time game; Bắt đầu starts the clock.
+const HOWTO = {
+  'keo-co': ['Kéo co', ['Bấm <b>Kéo!</b> (phím cách) đúng lúc vòng tròn khép lại "Dô!": đúng nhịp là kéo mạnh nhất.', 'Bấm loạn thì mất hơi. Hết hơi là trượt chân: giữ <b>Ghì</b> (Shift) để lấy hơi.', 'Thỉnh thoảng cả hai đội dừng kéo, mỗi người làm một mini game. Làm xong thì đội được thêm sức.', 'Kéo dải đỏ qua vạch 3 m về phía đội mình là thắng.']],
+  'nem-con': ['Ném còn', ['Mỗi người ném 3 lần, lần lượt từng đội. Tên người đang ném hiện to ở trên.', 'Khi tới lượt bạn, kim chạy qua lại trên thanh sức. Bấm <b>Ném!</b> (phím cách) khi kim nằm trong <b>vùng xanh</b>.', 'Quả còn bay lọt vòng đỏ trên ngọn tre là trúng. Đội trúng nhiều hơn thắng.']],
+  'nhay-day': ['Nhảy dây', ['Hai người quay một sợi dây dài, cả hai đội cùng nhảy.', 'Bấm <b>Nhảy!</b> (phím cách) khi dây sắp quét sát đất (nút sáng lên là lúc nhảy).', 'Dây quay nhanh dần. Vấp dây là ra ngoài; đội còn người nhảy lâu hơn thắng.']],
+};
+function showHowTo(game, action) {
+  const box = $('#howto'); if (!box) return;
+  box.hidden = !(action && HOWTO[game]);
+  if (box.hidden) return;
+  const [name, steps] = HOWTO[game];
+  box.innerHTML = `<h3>Cách chơi ${name}</h3><ol>${steps.map((x) => `<li>${x}</li>`).join('')}</ol><button class="big" id="howto-go">Bắt đầu</button>`;
+  $('#howto-go').onclick = () => { box.hidden = true; if (run) { run.intro = false; run.last = performance.now(); } };
+}
+
 // Real-time games: one big button (Space works too). Ném còn: the power needle swings; the
 // button throws with the power it shows.
 let power = 0, powerT = 0;
-function powerMeter(dt) { powerT += dt; power = 0.5 + 0.5 * Math.sin(powerT * 2.6); $('#power b').style.left = `${power * 100}%`; }
+function powerMeter(dt) { powerT += dt; power = 0.5 + 0.5 * Math.sin(powerT * 1.7); $('#power b').style.left = `${power * 100}%`; } // slow enough to aim
 function act() {
+  if (run?.intro) return $('#howto-go')?.click();
   const s = run?.session.state(); if (!run?.action || !s || s.over) return;
   if (run.tug) return run.tug.pull();
   run.session.play(s.game === 'nem-con' ? { power } : { tap: true });
@@ -314,7 +332,9 @@ function hud(s, me) {
     const who = s.current ? s.players.find((p) => p.id === s.current) : null;
     const info = s.game === 'keo-co' ? `Dây căng ${Math.round((s.s.tension || 0) * 100)}%`
       : s.game === 'nhay-day' ? `Vòng ${s.s.jumps}${s.s.out[me?.id] ? ' · bạn bị loại rồi' : ''}`
-      : `Lượt ném: ${who ? escapeHtml(who.name) : ''}${who?.id === me?.id ? ' (bạn)' : ''} · trúng: Xanh ${s.s.throws.filter((x) => x.team === 1 && x.hit).length}, Đỏ ${s.s.throws.filter((x) => x.team === 2 && x.hit).length}`;
+      : `${who?.id === me?.id ? '<b>Lượt của BẠN</b>: bấm Ném khi kim vào vùng xanh' : `Lượt ném: <span class="dot" style="background:${TEAMS[who?.team]?.color}"></span>${who ? escapeHtml(who.name) : ''}`} · lần ${Math.floor(s.s.turn / s.players.length) + 1}/3 · trúng: Xanh ${s.s.throws.filter((x) => x.team === 1 && x.hit).length}, Đỏ ${s.s.throws.filter((x) => x.team === 2 && x.hit).length}`;
+    if (s.game === 'nem-con' && who && who.id !== run.lastThrower) { run.lastThrower = who.id; if (who.id === me?.id) toast('Tới lượt bạn ném!'); }
+    $('#power').classList.toggle('idle', s.game === 'nem-con' && who?.id !== me?.id); if (s.game === 'nem-con') $('#act-btn').disabled = who?.id !== me?.id && !s.over;
     $('#turn').innerHTML = s.over ? '' : info + left;
     $('#carry').textContent = { 'keo-co': '', 'nhay-day': 'Bấm Nhảy! ngay trước khi dây quét sát đất', 'nem-con': 'Bấm Ném! khi kim nằm trong vùng xanh' }[s.game];
     return;

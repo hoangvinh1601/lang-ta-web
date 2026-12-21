@@ -74,7 +74,7 @@ test('kéo co mini games can all be won', () => {
 
 test('ném còn: about 0.55 power goes through the ring; three throws each, most hits wins', () => {
   const R = ACTION['nem-con'];
-  assert.ok(Math.abs(R.height(0.55) - R.H) < 0.55); assert.ok(Math.abs(R.height(0.2) - R.H) > 0.55);
+  assert.ok(Math.abs(R.height(0.55) - R.H) < R.HIT); assert.ok(Math.abs(R.height(0.47) - R.H) < R.HIT); assert.ok(Math.abs(R.height(0.3) - R.H) > R.HIT);
   const g = createGame(makeConfig({ game: 'nem-con', level: 1 }), [{ id: 'me', name: 'A' }], 5);
   run(g, 60, () => ({ me: { move: { power: 0.55 } } }));
   assert.equal(g.over, true); assert.equal(g.s.throws.length, 6);

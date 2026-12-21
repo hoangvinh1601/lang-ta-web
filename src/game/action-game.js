@@ -20,17 +20,17 @@ export const ACTION = {
   // Turns go round the players; a throw's power decides the arc. The ring is 6 m up a pole 7 m
   // away: about 0.6 power goes through. 3 throws each; most hits wins.
   'nem-con': {
-    seconds: 0, THROWS: 3, D: 7, H: 6,
+    seconds: 0, THROWS: 3, D: 7, H: 6, HIT: 0.9, // the ring's paper is big: powers 0.47–0.62 go through
     init: () => ({ turn: 0, throws: [], ball: null }),
     current(g) { const n = g.players.length; const k = g.s.turn % n, team1 = g.players.filter((p) => p.team === 1), team2 = g.players.filter((p) => p.team === 2); return (k % 2 ? team2 : team1)[Math.floor(k / 2) % team1.length]; },
     height(power) { const v = 6 + power * 10, a = 1.0, t = 7 / (v * Math.cos(a)); return 1.5 + v * Math.sin(a) * t - 4.9 * t * t; },
     act(g, p, move) {
       if (g.s.ball || p !== this.current(g) || !(move.power >= 0)) return;
-      const power = Math.min(1, Math.max(0, +move.power)), y = this.height(power), hit = Math.abs(y - this.H) < 0.55;
+      const power = Math.min(1, Math.max(0, +move.power)), y = this.height(power), hit = Math.abs(y - this.H) < this.HIT;
       g.s.ball = { player: p.id, power, y, hit, t: 0 }; g.s.throws.push({ player: p.id, team: p.team, hit });
       if (hit) p.points += 1;
     },
-    bot(g, p, dt) { if (p !== this.current(g) || g.s.ball) return; g.wait = (g.wait || 0) + dt; if (g.wait < 1) return; g.wait = 0; const best = 0.55, noise = g.config.level === 2 ? 0.06 : 0.14; this.act(g, p, { power: best + (g.rng() - 0.5) * 2 * noise }); },
+    bot(g, p, dt) { if (p !== this.current(g) || g.s.ball) return; g.wait = (g.wait || 0) + dt; if (g.wait < 1) return; g.wait = 0; const best = 0.55, noise = g.config.level === 2 ? 0.1 : 0.2; this.act(g, p, { power: best + (g.rng() - 0.5) * 2 * noise }); },
     tick(g, dt) {
       if (g.s.ball && (g.s.ball.t += dt) > 1.6) { g.s.ball = null; g.s.turn++; }
       if (g.s.turn >= g.players.length * this.THROWS && !g.s.ball) { const h = (t) => g.s.throws.filter((x) => x.team === t && x.hit).length; return h(1) === h(2) ? -1 : h(1) > h(2) ? 1 : 2; }
@@ -42,16 +42,16 @@ export const ACTION = {
   // your feet; miss and you are out. Last side with someone still jumping wins.
   'nhay-day': {
     seconds: 60,
-    init: () => ({ phase: 0.3, period: 1.6, jumps: 0, air: {}, out: {} }),
+    init: () => ({ phase: 0.3, period: 2.0, jumps: 0, air: {}, out: {} }), // a calm start: one sweep every 2 s
     low: (s) => { const k = s.phase % 1; return k > 0.82 || k < 0.08; }, // the rope is passing under the feet
-    act(g, p, move) { if (move.tap && !g.s.out[p.id] && !(g.s.air[p.id] > 0)) g.s.air[p.id] = 0.45; },
+    act(g, p, move) { if (move.tap && !g.s.out[p.id] && !(g.s.air[p.id] > 0)) g.s.air[p.id] = 0.55; },
     bot(g, p) { const k = g.s.phase % 1, skill = g.config.level === 2 ? 0.985 : 0.95; if (!g.s.out[p.id] && !(g.s.air[p.id] > 0) && k > 0.8 && k < 0.84) { if (g.rng() < skill) this.act(g, p, { tap: true }); } },
     tick(g, dt) {
       const s = g.s;
       s.phase += dt / s.period;
       for (const id of Object.keys(s.air)) s.air[id] -= dt;
       if (Math.floor(s.phase) > s.jumps) { // the rope sweeps under everyone's feet now
-        s.jumps++; s.period = Math.max(0.75, s.period * 0.97);
+        s.jumps++; s.period = Math.max(1.1, s.period * 0.985); // speeds up gently, never faster than 1.1 s
         for (const p of g.players) if (!s.out[p.id]) { if (s.air[p.id] > 0) p.points += 1; else { s.out[p.id] = true; g.events.push({ type: 'out', player: p.id }); } }
       }
       const alive = (t) => g.players.some((p) => p.team === t && !s.out[p.id]);
