@@ -355,7 +355,7 @@ function build(scene) {
       if (free(x, z)) tufts[pick(KIT.grass, i)].push({ x, z, rot: rnd() * 6, h: 0.45 + rnd() * 0.45 });
     }
     for (const [n, list] of Object.entries(tufts)) { const o = kitInstances(n, list); if (o) scene.add(o); }
-  }).catch(() => {}); // keep the simple shapes if the models cannot load
+  }).catch((e) => console.warn('village models', e)); // keep the simple shapes if the models cannot load
   horizon(scene);
   scene.add(bunting({ x: -9, z: -2 }, { x: 9, z: -2 }, 3.4));
   for (const x of [-9, 9]) { const l = lantern(); l.position.set(x, 0, -2); scene.add(l); }
@@ -387,7 +387,7 @@ const SWAP = {
   bench: () => ['vn/chong-tre', AS_IS], chong: () => ['vn/chong-tre', AS_IS], swing: () => ['vn/xich-du', AS_IS], bell: () => ['vn/gac-chuong', AS_IS],
 };
 function houseExtras(P) { // the yard in front, and the rent sign
-  const g = new THREE.Group(); const y = yard(P); y.position.z += 1.2; g.add(y);
+  const g = new THREE.Group(); g.add(yard(P, true));
   if (P.rent) { g.add(signBoard('CHO THUÊ · 20 XU', 3.4, 0, 2.2, 5.2)); g.add(part(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), 0x7a4b1f, 0, 1.1, 5.1)); }
   return g;
 }
@@ -410,17 +410,17 @@ const SIZE = {
 
 // A house's own plot, as in the old village paintings: a brick or earth yard before the door, a
 // vegetable garden in rows at the side, a banana tree and water jars, a low hedge behind.
-function yard(P) {
-  const g = new THREE.Group(), brick = (Math.abs(P.x * 7 + P.z * 3) | 0) % 2 === 0;
-  const pad = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.05, 3.2), toonTex(brick ? 'stone' : 'dirt', brick ? '#c9785a' : '#d9b57c', 3)); pad.position.set(0, 0.025, 4.0); pad.receiveShadow = true; g.add(pad);
-  const bed = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 3.6), toonTex('dirt', '#8a5a33', 2)); bed.position.set(4.1, 0.06, 0.6); bed.receiveShadow = true; g.add(bed);
-  for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) g.add(part(new THREE.SphereGeometry(0.2, 6, 5), r === 1 ? 0x7fcf4a : 0x4fae3a, 3.35 + r * 0.75, 0.2, -0.95 + k * 0.62, { outline: 0 }));
-  const banana = new THREE.Group(); banana.position.set(-3.6, 0, -1.6);
+function yard(P, kit = false) { // kit: around the walk-in house (6 x 4.4 walls on a 7 x 6.8 plinth)
+  const g = new THREE.Group(), brick = (Math.abs(P.x * 7 + P.z * 3) | 0) % 2 === 0, o = kit ? 1 : 0;
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.05, 3.2), toonTex(brick ? 'stone' : 'dirt', brick ? '#c9785a' : '#d9b57c', 3)); pad.position.set(0, 0.025, 4.0 + o * 1.5); pad.receiveShadow = true; g.add(pad);
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 3.6), toonTex('dirt', '#8a5a33', 2)); bed.position.set(4.1 + o * 0.6, 0.06, 0.6); bed.receiveShadow = true; g.add(bed);
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) g.add(part(new THREE.SphereGeometry(0.2, 6, 5), r === 1 ? 0x7fcf4a : 0x4fae3a, 3.35 + o * 0.6 + r * 0.75, 0.2, -0.95 + k * 0.62, { outline: 0 }));
+  const banana = new THREE.Group(); banana.position.set(-3.6 - o * 0.8, 0, -1.6);
   banana.add(part(new THREE.CylinderGeometry(0.12, 0.17, 2.2, 8), 0x8fa64a, 0, 1.1, 0));
   for (let i = 0; i < 6; i++) { const l = part(new THREE.BoxGeometry(0.42, 0.03, 1.7), i % 2 ? 0x5cbf3a : 0x4aa83a, Math.cos(i) * 0.6, 2.1, Math.sin(i) * 0.6, { outline: 0.04 }); l.rotation.set(-0.5, -i * 1.05, 0, 'YXZ'); banana.add(l); }
   g.add(banana);
-  for (const x of [-1.9, -1.35]) { g.add(part(new THREE.SphereGeometry(0.34, 10, 8), 0x8a4a2a, x, 0.33, 2.55)); g.add(part(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 10), 0x5a2e1a, x, 0.66, 2.55, { outline: 0 })); } // chum: water jars by the door
-  for (let i = 0; i < 6; i++) { const b = part(new THREE.SphereGeometry(0.55, 8, 6), i % 2 ? 0x4f9a3a : 0x5aa844, -2.6 + i * 1.05, 0.4, -3.0, { outline: 0.03 }); b.scale.y = 0.75; g.add(b); } // hedge behind
+  if (!kit) for (const x of [-1.9, -1.35]) { g.add(part(new THREE.SphereGeometry(0.34, 10, 8), 0x8a4a2a, x, 0.33, 2.55)); g.add(part(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 10), 0x5a2e1a, x, 0.66, 2.55, { outline: 0 })); } // chum: water jars by the door
+  for (let i = 0; i < 6; i++) { const b = part(new THREE.SphereGeometry(0.55, 8, 6), i % 2 ? 0x4f9a3a : 0x5aa844, -2.6 + i * 1.05, 0.4, -3.0 - o * 1.2, { outline: 0.03 }); b.scale.y = 0.75; g.add(b); } // hedge behind
   return g;
 }
 
