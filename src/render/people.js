@@ -36,7 +36,7 @@ function makeChibi(l = {}, g = new THREE.Group()) {
   const m = cloneRig(R.scene), tall = { thap: 0.9, cao: 1.1 }[l.height] || 1, wide = { gay: 0.88, tron: 1.15 }[l.build] || 1;
   m.scale.set(CHIBI_H * wide, CHIBI_H * tall, CHIBI_H * wide);
   const map = l.shirt != null ? shirtTexture(kind, l.shirt) : R.map, bones = {};
-  m.traverse((o) => { if (o.isSkinnedMesh) { o.material = new THREE.MeshToonMaterial({ map }); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } if (o.isBone) bones[o.name] = o; });
+  m.traverse((o) => { if (o.isSkinnedMesh) { o.material = new THREE.MeshToonMaterial({ map }); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } if (o.isBone) bones[o.name.replace('.', '')] = o; }); // three.js drops the dot: upperarm.L is upperarmL
   if (kind === 'nu' && ['la', 'quai-thao'].includes(l.hat)) { // her nón lá on the head bone (the boy's is part of his model)
     const hat = new THREE.Group(); hat.position.set(0, 0.44, 0.01); hat.scale.setScalar(0.38); headGear(hat, { hat: l.hat, strap: false }); bones.head.add(hat);
   }
@@ -49,8 +49,8 @@ function makeChibi(l = {}, g = new THREE.Group()) {
   for (const c of R.clips) actions[c.name] = mixer.clipAction(c);
   actions.idle?.play();
   const ud = g.userData;
-  (ud.arms ||= []).splice(0, 2, bones['upperarm.R'], bones['upperarm.L']);
-  (ud.legs ||= []).splice(0, 2, bones['thigh.R'], bones['thigh.L']);
+  (ud.arms ||= []).splice(0, 2, bones.upperarmR, bones.upperarmL);
+  (ud.legs ||= []).splice(0, 2, bones.thighR, bones.thighL);
   Object.assign(ud, { hat: null, head: bones.head, torso: bones.spine, mixer, actions, cur: 'idle', last: null, look: l });
   if (l.scale) g.scale.setScalar(l.scale);
   return g;
