@@ -34,7 +34,7 @@ export function makeConfig({ game = 'caro', style = 'classic', teamSize = 1, pk 
   const size = style === 'team' ? Math.min(4, Math.max(2, teamSize | 0)) : 1;
   return {
     game, style, pk, teamSize: size,
-    level: level === 2 ? 2 : 1,
+    level: level === 3 ? 3 : level === 2 ? 2 : 1, // 3 only for kéo co (Dễ / Vừa / Khó)
     boardSize: Math.min(19, Math.max(9, boardSize | 0)),
     turnSeconds: STYLES[style].arena && GAMES[game].arena ? turnSeconds : 0,
   };

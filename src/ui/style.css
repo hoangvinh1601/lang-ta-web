@@ -102,3 +102,36 @@ summary { font-weight: 800; cursor: pointer; }
 #act-btn.now { background: #7cdb5a; transform: scale(1.08); }
 #settings { z-index: 5; } #settings label { white-space: nowrap; gap: 10px; }
 #settings textarea { width: 100%; font: inherit; border: 2px solid var(--ink); border-radius: 8px; padding: 6px; }
+/* Kéo co: beat ring, breath bar, Ghì, mini game card */
+.tug { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.tug > * { pointer-events: auto; }
+.tug-meter { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: min(360px, 60vw); height: 24px; border: 3px solid var(--ink); border-radius: 8px; background: linear-gradient(90deg, #2f80ed 50%, #eb4b3d 50%); display: flex; justify-content: space-between; color: #fff; font: 800 13px/18px sans-serif; padding: 0 6px; }
+.tug-meter i { position: absolute; top: -5px; bottom: -5px; width: 10px; margin-left: -5px; background: #fff; border: 2px solid var(--ink); border-radius: 4px; transition: left .1s; }
+.tug-how { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); font-size: 13px; white-space: nowrap; max-width: 94vw; overflow: hidden; text-overflow: ellipsis; }
+.tug-pop { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); font-size: 40px; -webkit-text-stroke: 1.5px #fff; paint-order: stroke; pointer-events: none; white-space: nowrap; }
+.tug-feed { position: absolute; top: 92px; left: 50%; transform: translateX(-50%); font-size: 14px; }
+.tug-left { position: absolute; left: 14px; bottom: 24px; display: flex; flex-direction: column; gap: 4px; font-weight: 800; }
+.tug-role { font-size: 13px; }
+.tug-breath { width: 200px; height: 16px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; overflow: hidden; }
+.tug-breath i { display: block; height: 100%; background: #3fae4f; }
+.tug-breath.low i { background: #eb4b3d; }
+.tug-ring { position: absolute; left: calc(50% + 140px); bottom: 34px; width: 64px; height: 64px; display: grid; place-items: center; pointer-events: none; }
+.tug-ring i { position: absolute; inset: 0; border: 5px solid #ffd54a; border-radius: 50%; transform: scale(var(--k, 1)); }
+.tug-ring b { width: 54px; height: 54px; border-radius: 50%; background: #fff; border: 3px solid var(--ink); display: grid; place-items: center; }
+.tug-ring.now b { background: #3fae4f; color: #fff; }
+.tug-brace { position: absolute; left: calc(50% - 230px); bottom: max(18px, env(safe-area-inset-bottom)); width: 100px; height: 60px; touch-action: none; }
+.tug-brace.on { background: var(--sun); }
+.tug-mini { position: absolute; right: 12px; top: 90px; width: 320px; max-width: 92vw; font-size: 14px; }
+.tug-mini h3 { margin: 0 0 4px; } .tug-mini .how { margin: 0 0 6px; font-size: 13px; }
+.tug-mini .time { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; } .tug-mini .time i { display: block; height: 100%; background: #ffd54a; }
+.tug-mini .m3 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.tug-mini .m3 button { padding: 0; height: 48px; font-size: 12px; border-width: 2px; border-radius: 10px; }
+.tug-mini .m3 button.on { outline: 4px solid #fff; transform: scale(.9); }
+.tug-mini .mb { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+.tug-mini .mb button { padding: 0; height: 36px; background: #fff8e1; border-width: 2px; border-radius: 6px; } .tug-mini .mb button.full { background: #b5651d; }
+.tug-mini .pieces { display: flex; gap: 8px; margin-top: 8px; }
+.tug-mini .pieces button { display: grid; gap: 2px; padding: 6px; border-radius: 10px; } .tug-mini .pieces button.on { background: var(--sun); }
+.tug-mini .pieces i { width: 12px; height: 12px; } .tug-mini .pieces i.f { background: #b5651d; }
+.tug-mini .knot { position: relative; height: 34px; background: #e8d6b0; border: 2px solid var(--ink); border-radius: 8px; margin: 8px 0; overflow: hidden; }
+.tug-mini .knot i { position: absolute; top: 0; bottom: 0; background: #3fae4f; } .tug-mini .knot b { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: #fff; }
+@media (max-width: 700px) { .tug-ring { left: auto; right: 14px; bottom: 120px; } .tug-brace { left: 14px; bottom: 120px; } .tug-left { bottom: 190px; } .tug-mini { top: auto; bottom: 200px; right: 50%; transform: translateX(50%); } }

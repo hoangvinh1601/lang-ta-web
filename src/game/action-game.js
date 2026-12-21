@@ -4,16 +4,17 @@
 // { tap: true } (pull / jump) or { power } (0..1, a throw).
 import { makePlayers } from '../core/match.js';
 import { makeRng } from '../core/rng.js';
+import { TUG, tugInit, tugAct, tugBot, tugTick } from './tug.js';
 
 export const ACTION = {
-  // Each tap pulls the rope 0.12 m your way (bots tap 3–5 times a second). First to drag the
-  // marker 3 m wins; after 40 s whoever is ahead wins.
+  // Kéo co v2 (src/game/tug.js): pull on the "Dô ta" beat, hold Ghì to get your breath back,
+  // random mini games add pull power. First to drag the ribbon 3 m wins; after 45 s whoever is ahead.
   'keo-co': {
-    seconds: 40,
-    init: () => ({ rope: 0, taps: {} }),
-    act(g, p, move) { if (!move.tap) return; g.s.rope += p.team === 1 ? -0.12 : 0.12; g.s.taps[p.id] = (g.s.taps[p.id] || 0) + 1; p.points += 1; },
-    bot(g, p, dt) { const rate = g.config.level === 2 ? 5 : 3.4; if (g.rng() < rate * dt) this.act(g, p, { tap: true }); },
-    tick(g) { if (Math.abs(g.s.rope) >= 3) return g.s.rope < 0 ? 1 : 2; return 0; },
+    seconds: TUG.SECONDS,
+    init: tugInit,
+    act(g, p, move) { tugAct(g, p, move); },
+    bot: (g, p, dt) => tugBot(g, p, dt),
+    tick: (g, dt) => tugTick(g, dt),
     timeUp: (g) => (Math.abs(g.s.rope) < 0.05 ? 0 : g.s.rope < 0 ? 1 : 2),
   },
   // Turns go round the players; a throw's power decides the arc. The ring is 6 m up a pole 7 m

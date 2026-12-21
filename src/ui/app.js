@@ -96,7 +96,8 @@ function openSetup(board = false, pvp = false, action = false) {
   $('#online').open = pvp;
   seg('pk', Object.entries(PK));
   seg('teamSize', [[2, '2 vs 2'], [3, '3 vs 3'], [4, '4 vs 4']]);
-  seg('level', [[1, 'Dễ'], [2, 'Khó']]);
+  seg('level', pick.game === 'keo-co' ? [[1, 'Dễ'], [2, 'Vừa'], [3, 'Khó']] : [[1, 'Dễ'], [2, 'Khó']]);
+  if (pick.game !== 'keo-co' && pick.level === 3) pick.level = 2;
   $('#size-field').hidden = pick.style !== 'team';
   $('#setup-form').server.value ||= defaultServer();
   show('setup');
@@ -177,6 +178,7 @@ async function play(session) {
     const { createActionView } = await import('../render/action3d.js');
     if (run !== mine) return;
     run.view = createActionView(canvas, cfg.game, avatar);
+    if (cfg.game === 'keo-co') { const { createTugHud } = await import('./tug-hud.js'); if (run !== mine) return; run.tug = createTugHud($('#play'), session); }
   } else
   $('#play').classList.toggle('board3d', !!run.board3d);
   if (run.board3d) {
@@ -198,7 +200,7 @@ async function play(session) {
 function stop() {
   if (!run) return;
   cancelAnimationFrame(run.frame);
-  run.session.close(); run.view?.dispose();
+  run.session.close(); run.view?.dispose(); run.tug?.dispose();
   run = null;
   show('village');
 }
@@ -220,7 +222,7 @@ function tick(now) {
   const s = r.session.state();
   if (s) {
     const me = s.players.find((p) => p.id === r.session.me);
-    if (r.action) { r.view.draw(s, r.session.me, dt); powerMeter(dt); $('#act-btn').classList.toggle('now', s.game === 'nhay-day' && (s.s.phase % 1) > 0.7); } // glow: jump now
+    if (r.action) { r.view.draw(s, r.session.me, dt); r.tug?.update(s, r.session.me, dt); powerMeter(dt); $('#act-btn').classList.toggle('now', s.game === 'nhay-day' && (s.s.phase % 1) > 0.7); } // glow: jump now
     else if (r.board3d) r.view.draw(s, me?.team, dt, { sel: r.sel });
     else if (r.view) {
       if (!r.me && me) r.view.view.yaw = me.team === 1 ? Math.PI : 0;
@@ -263,6 +265,7 @@ let power = 0, powerT = 0;
 function powerMeter(dt) { powerT += dt; power = 0.5 + 0.5 * Math.sin(powerT * 2.6); $('#power b').style.left = `${power * 100}%`; }
 function act() {
   const s = run?.session.state(); if (!run?.action || !s || s.over) return;
+  if (run.tug) return run.tug.pull();
   run.session.play(s.game === 'nem-con' ? { power } : { tap: true });
 }
 $('#act-btn').onclick = act;
@@ -308,11 +311,11 @@ function hud(s, me) {
   if (s.action) { // real-time games: time, rope, throws, who is still jumping
     const left = s.seconds ? ` · còn ${Math.max(0, Math.ceil(s.seconds - s.time))}s` : '';
     const who = s.current ? s.players.find((p) => p.id === s.current) : null;
-    const info = s.game === 'keo-co' ? `Dây lệch ${Math.abs(s.s.rope).toFixed(1)} m về đội ${s.s.rope <= 0 ? 'Xanh' : 'Đỏ'}`
+    const info = s.game === 'keo-co' ? `Dây căng ${Math.round((s.s.tension || 0) * 100)}%`
       : s.game === 'nhay-day' ? `Vòng ${s.s.jumps}${s.s.out[me?.id] ? ' · bạn bị loại rồi' : ''}`
       : `Lượt ném: ${who ? escapeHtml(who.name) : ''}${who?.id === me?.id ? ' (bạn)' : ''} · trúng: Xanh ${s.s.throws.filter((x) => x.team === 1 && x.hit).length}, Đỏ ${s.s.throws.filter((x) => x.team === 2 && x.hit).length}`;
     $('#turn').innerHTML = s.over ? '' : info + left;
-    $('#carry').textContent = { 'keo-co': 'Bấm Kéo! thật nhanh (hoặc phím cách)', 'nhay-day': 'Bấm Nhảy! ngay trước khi dây quét sát đất', 'nem-con': 'Bấm Ném! khi kim nằm trong vùng xanh' }[s.game];
+    $('#carry').textContent = { 'keo-co': '', 'nhay-day': 'Bấm Nhảy! ngay trước khi dây quét sát đất', 'nem-con': 'Bấm Ném! khi kim nằm trong vùng xanh' }[s.game];
     return;
   }
   const t = TEAMS[s.turn];
@@ -320,7 +323,7 @@ function hud(s, me) {
   const who = s.current ? s.players.find((p) => p.id === s.current) : null; // turn games rotate team members
   const mine = who ? who.id === me?.id : me && me.team === s.turn;
   $('#turn').innerHTML = s.over ? '' : run.classic && !run.board3d && busyReplaying(run) ? 'Đang xem lại nước vừa đi' : `<span class="dot" style="background:${t.color}"></span>Lượt đội ${t.name}${who && !mine ? `: ${escapeHtml(who.name)}` : ''}${mine ? ' (bạn)' : ''}${timer}`;
-  const HOW = { 'o-an-quan': 'Chạm một ô của bạn, rồi chọn Rải trái hoặc Rải phải', 'co-ganh': 'Chạm quân của bạn, rồi chạm điểm vàng để đi', caro: 'Chạm ô trống để đặt quân', 'keo-co': 'Bấm Kéo! thật nhanh (hoặc phím cách)', 'nhay-day': 'Bấm Nhảy! khi dây quét sát đất', 'nem-con': 'Bấm Ném! khi kim nằm trong vùng xanh' };
+  const HOW = { 'o-an-quan': 'Chạm một ô của bạn, rồi chọn Rải trái hoặc Rải phải', 'co-ganh': 'Chạm quân của bạn, rồi chạm điểm vàng để đi', caro: 'Chạm ô trống để đặt quân', 'keo-co': 'Bấm Kéo! đúng nhịp "Dô ta", mệt thì giữ Ghì', 'nhay-day': 'Bấm Nhảy! khi dây quét sát đất', 'nem-con': 'Bấm Ném! khi kim nằm trong vùng xanh' };
   const HOW3D = { 'co-ganh': 'Nhấn giữ quân của bạn, kéo tới điểm trống cạnh đó rồi thả tay', 'o-an-quan': 'Nhấn ô của bạn để bốc sỏi, đưa tay sang trái hoặc phải, rồi rải theo ô sáng' };
   if (me && run.board3d) $('#carry').textContent = busyReplaying(run) ? 'Đối thủ đang đi, chạm để xem nhanh' : HOW3D[s.game];
   else if (me) $('#carry').textContent = run.classic ? (busyReplaying(run) ? (s.game === 'o-an-quan' ? 'Đang rải… chạm để xem nhanh' : 'Đang xem nước vừa đi') : HOW[s.game] || '') : me.carry ? `Đang cầm: ${itemName(me.carry)}` : `Đi tìm đồ màu ${TEAMS[me.team].name}`;
