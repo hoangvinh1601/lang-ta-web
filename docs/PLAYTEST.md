@@ -1,4 +1,4 @@
-# Kiểm thử và góp ý người chơi – 21/12/2026 (cập nhật tối)
+# Kiểm thử và góp ý người chơi – cập nhật 22/12/2026
 
 Kiểm trên Chrome máy tính, hai link công khai. Chưa kiểm trên điện thoại thật.
 
@@ -29,6 +29,21 @@ Kiểm trên Chrome máy tính, hai link công khai. Chưa kiểm trên điện 
 | R6 | Godot thiếu tạo nhân vật, nội thất, góc nhìn thứ nhất, tải 25 giây | Chơi thật trên Chrome: đổi nhân vật rồi về làng mặc đồ mới; phòng 3D có đồ; phím V | Đạt |
 | R7 | Máy chủ 1.000 người đối kháng | docs/LOADTEST.md: đạt 11/11 mục, sửa 3 lỗi | Đạt |
 | R8 | Kiểm trên điện thoại | Không thu nhỏ được cửa sổ Chrome để giả điện thoại; chưa có máy thật | Chưa kiểm |
+
+## 1c. Vòng 13 (22/12 rạng sáng): góp ý của bạn, kiểm lại từng dòng
+| # | Góp ý | Nguyên nhân / cách sửa | Cách kiểm | Kết quả |
+|---|-------|------------------------|-----------|---------|
+| V1 | Godot vào là đứng máy | Cả làng gộp thành vài khối to phủ cả đảo nên không bao giờ bị bỏ qua khi khuất, bóng vẽ lại tất cả (1,86 triệu tam giác). Sửa: gộp theo ô 46 m, cây cỏ theo ô 32 m, ẩn ngoài 110 m, bóng chỉ 32 m quanh người chơi, mỗi màu một vật liệu. Còn khoảng 260 nghìn tam giác, 734 vật cần vẽ (trước 1.337: trên Intel UHD trình duyệt bỏ trống cả làng) | Chrome của bạn, Intel UHD: làng hiện đủ, 25–50 khung hình/giây | Đạt |
+| V2 | Tay bàn cờ 3D bản web lơ lửng | Tay bạn nối tay áo từ dưới màn hình; tay đối thủ nối từ vai xương của nhân vật ngồi đối diện, tay thật của nhân vật đó thu lại để không thành hai tay | Chơi Ô ăn quan 3D trên Chrome, nhìn lúc bốc và rải | Đạt |
+| V3 | Kéo co: khi chơi mini game hai đội phải đứng giữ dây | Mọi người cùng dừng, dây đứng yên, không ai kéo được tới khi xong; lúc dừng nay theo hạt giống của trận | Test tự động: dây không nhúc nhích lúc dừng; đồng đội khác kiểu mini game | Đạt |
+| V4 | Nhảy dây chưa mượt và nhanh quá | Dây quay chậm hơn, tăng dần, đường quay mượt | Chơi thật cả hai bản | Đạt |
+| V5 | Ném còn khó, thiếu hướng dẫn, lượt không rõ | Thẻ cách chơi trước trận, vòng còn to hơn, bảng "Lượt của …" | Chơi thật cả hai bản | Đạt |
+| V6 | Cập nhật ASSETS.md theo cách dùng | Ghi mô hình nào dùng ở đâu, rig, bộ nhà làng | Đọc lại file | Đạt |
+| V7 | Nhân vật xấu hơn bản gốc | Rig hai chibi Tripo bằng Blender (miễn phí, chạy không giao diện): 11 xương, 11 động tác (đứng, đi, chạy, kéo, ngồi, vẫy, leo…), áo đổi màu, nón lá | Ảnh chụp nhiều góc, chơi trên hai bản | Đạt |
+| V8 | Map giả, khối hộp | docs/LEVEL_DESIGN.md; 18 mô hình làng mới (nhà ngói, nhà tranh, đình, cổng làng, giếng, sạp chợ, gác chuông, xích đu, miếu…) dán vân Poly Haven; ánh sáng nắng chiều | Ảnh chụp: cổng, chợ, trong nhà, đình, ao, vườn | Đạt |
+| V9 | Vào nhà, tương tác môi trường | Vào nhà qua cửa (không xuyên tường, mái ẩn khi ở trong), ngồi chõng và giường, đánh đu, đánh chuông, mở cổng vườn, lội ao, leo cây hái quả | Test tự động hai bản; chơi thật web; Godot chạy thử trên máy | Đạt |
+| V10 | Dùng skill test, kiểm toàn bộ | Web 70/70, Godot 26 test + 2 bài chạy thử làng và trò chơi, 1.000 người chơi: 0 lỗi, 0 rớt, độ trễ p95 72 ms | Chạy lại sau mỗi lần sửa | Đạt |
+| V11 | Điện thoại thật | Không có máy thật | | Chưa kiểm |
 
 ## 2. Người chơi – góp ý (đối chiếu dữ liệu thị trường)
 | # | Góp ý | Dựa vào | Ưu tiên |
