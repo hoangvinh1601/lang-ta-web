@@ -88,7 +88,7 @@ export function createVillageView(canvas) {
     } else {
       cam.yaw += angleDiff(view.yaw, cam.yaw) * Math.min(1, dt * 10); // drag turns ease in
       const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), p = player.position;
-      player.visible = !view.firstPerson && cam.d > 1.9; // squeezed right up behind you: see past your head
+      player.visible = !view.firstPerson; if (player.userData.hat) player.userData.hat.visible = cam.d > 4; // close behind you: the nón lá would fill the view
       if (view.firstPerson) {
         camera.position.set(p.x + fx * 0.3, 1.7, p.z + fz * 0.3);
         camera.lookAt(p.x + fx * 6, 1.4, p.z + fz * 6);

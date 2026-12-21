@@ -7,7 +7,8 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/
 import { clone as cloneRig } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/SkeletonUtils.js';
 
 const BASE = new URL('../../assets/models/people/', import.meta.url);
-const MALE = ['male-a', 'male-b', 'male-c', 'male-d', 'male-e', 'male-f', 'male-g'];
+const MALE = ['male-a', 'male-c', 'male-d', 'male-e', 'male-f'];
+const BEARD = ['male-b', 'male-g']; // these two have a full beard in their hair: only for villagers with a beard
 const FEMALE = ['female-a', 'female-b', 'female-c', 'female-d', 'female-e', 'female-f'];
 const SIZE = 3;                        // Kenney characters are 0.67 tall; ours are 2
 const HEAD = { y: 0.164, z: -0.01, k: 0.42 }; // where the drawn head (radius 0.5) sits on the head bone
@@ -22,7 +23,7 @@ function colours(l) {
   const outfit = l.outfit || 'ba-ba', shirt = l.shirt ?? 0x2f80ed;
   const top = outfit === 'hoc-tro' ? 0xf7f7f7 : outfit === 'ba-lo' ? 0xf7f7f7 : shirt;
   const legs = outfit === 'ao-dai' ? 0xffffff : outfit === 'ba-lo' ? shirt : outfit === 'hoc-tro' ? 0x1f4fa8 : outfit === 'tu-than' ? 0x2b2b2b : l.pants ?? 0x2b2b3a;
-  return [null, top, legs, 0x5a3b22, l.skin ?? 0xffd2a8, l.hair ?? 0x3b2a1e].map((h) => h === null ? null : new THREE.Color(h));
+  return [null, top, legs, 0x5a3b22, l.skin ?? 0xffd2a8, l.beard || l.hair || 0x3b2a1e].map((h) => h === null ? null : new THREE.Color(h));
 }
 
 function dress(mesh, l) { // a copy of the geometry with this villager's colours
@@ -51,7 +52,7 @@ function outfitPieces(bones, l) { // clothes the model does not have: áo dài f
 
 // A villager with this look, or null before the files have loaded.
 function make(l = {}, g = new THREE.Group()) {
-  const list = isFemale(l) ? FEMALE : MALE;
+  const list = l.beard ? BEARD : isFemale(l) ? FEMALE : MALE;
   const name = list[(l.variant ?? hash(`${l.face}${l.eyes}${l.shirt}${l.hair}${l.hat}${l.outfit}`)) % list.length];
   const src = lib.get(name);
   if (!src) return null;
@@ -59,10 +60,11 @@ function make(l = {}, g = new THREE.Group()) {
   const bones = {};
   m.traverse((o) => { if (o.isSkinnedMesh) dress(o, l); if (o.isBone) bones[o.name] = o; });
   const gear = new THREE.Group(); gear.position.set(0, HEAD.y, HEAD.z); gear.scale.setScalar(HEAD.k);
+  const hat = gear.clone(); // the hat on its own, so the camera can hide it when it comes close
   faceParts(gear, l);
-  headGear(gear, { hat: l.hat ?? 'la', hair: l.hair, beard: l.beard, strap: false });
-  gear.traverse((o) => { o.castShadow = false; }); // no hat shadow over the face
-  bones.head.add(gear); outfitPieces(bones, l);
+  headGear(hat, { hat: l.hat ?? 'la', hair: l.hair, strap: false }); // the model's own beard, in the beard colour
+  hat.traverse((o) => { o.castShadow = false; }); // no hat shadow over the face
+  bones.head.add(gear, hat); outfitPieces(bones, l);
   g.add(m);
   if (l.ring != null) {
     const r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 28), new THREE.MeshBasicMaterial({ color: l.ring, side: THREE.DoubleSide }));
@@ -75,7 +77,7 @@ function make(l = {}, g = new THREE.Group()) {
   // the same arrays the drawn chibi had, so code that holds them (rope holders, readers) keeps working
   (ud.arms ||= []).splice(0, 2, bones['arm-right'], bones['arm-left']);
   (ud.legs ||= []).splice(0, 2, bones['leg-right'], bones['leg-left']);
-  Object.assign(ud, { head: bones.head, torso: bones.torso, mixer, actions, cur: 'idle', last: null, look: l });
+  Object.assign(ud, { hat, head: bones.head, torso: bones.torso, mixer, actions, cur: 'idle', last: null, look: l });
   if (l.scale) g.scale.setScalar(l.scale);
   return g;
 }
@@ -138,12 +140,12 @@ let loading = null;
 export function readyPeople() {
   if (loading) return loading;
   const loader = new GLTFLoader(), file = (n) => loader.loadAsync(new URL(`${n}.glb`, BASE).href);
-  loading = Promise.all([file('anims'), loader.loadAsync(new URL('../animals/trau.glb', BASE).href), ...[...MALE, ...FEMALE].map(file)]).then(([a, c, ...models]) => {
+  loading = Promise.all([file('anims'), loader.loadAsync(new URL('../animals/trau.glb', BASE).href), ...[...MALE, ...BEARD, ...FEMALE].map(file)]).then(([a, c, ...models]) => {
     clips = a.animations; cow = c;
     people.buffalo = () => makeBuffalo();
     for (const g of people.herd) { for (const p of g.userData.parts) g.remove(p); makeBuffalo(g); }
     people.herd.clear();
-    [...MALE, ...FEMALE].forEach((n, i) => lib.set(n, models[i].scene));
+    [...MALE, ...BEARD, ...FEMALE].forEach((n, i) => lib.set(n, models[i].scene));
     people.make = (l) => make(l); people.animate = animate;
     for (const g of people.waiting) upgrade(g);
     people.waiting.clear();
