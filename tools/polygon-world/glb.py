@@ -3,7 +3,7 @@ d=pickle.load(open('/tmp/pw/mesh.pkl','rb')); V,F,col,comp=d['V'],d['F'],d['col'
 groups=json.load(open('/tmp/pw/groups.json'))
 out=sys.argv[1]; os.makedirs(out,exist_ok=True)
 names={'pagoda':'chua-mot-cot','terrace':'ruong-bac-thang','palmA':'palm','treeL':'tree-round','treeL2':'tree-tall','bush':'bush'}
-for g,name in names.items():
+for g,name in (names.items() if len(sys.argv)<3 else [(sys.argv[2],names[sys.argv[2]])]):
     m=np.isin(comp,groups[g]); f=F[m][:,:,0]-1; c=col[m]
     key={}; pos=[]; cols=[]; idx=[]
     for t in range(len(f)):
@@ -13,7 +13,9 @@ for g,name in names.items():
             if k not in key: key[k]=len(pos); pos.append(V[vi]); cols.append(cc+(255,))
             idx.append(key[k])
     pos=np.array(pos,np.float32); lo,hi=pos.min(0),pos.max(0)
-    pos[:,0]-=(lo[0]+hi[0])/2; pos[:,2]-=(lo[2]+hi[2])/2; pos[:,1]-=lo[1]
+    ORIGIN={'pagoda':(-1.05,9.5,19.15)}  # the pagoda stands on its pillar at water level (the base goes under the pond)
+    if g in ORIGIN: ox,oy,oz=ORIGIN[g]; pos-=np.array([ox,oy,oz],np.float32)
+    else: pos[:,0]-=(lo[0]+hi[0])/2; pos[:,2]-=(lo[2]+hi[2])/2; pos[:,1]-=lo[1]
     cols=np.array(cols,np.uint8); idx=np.array(idx,np.uint16 if len(pos)<65535 else np.uint32)
     b_pos=pos.tobytes(); b_col=cols.tobytes(); b_idx=idx.tobytes()
     pad=lambda b:b+b'\0'*((4-len(b)%4)%4)

@@ -2,7 +2,7 @@
 // one colour and one region per vertex (shirt, trousers, shoes, skin, hair). Each villager gets the
 // colours of their look, a nón lá or khăn from headGear on the head bone, and real walk/idle clips.
 // Until the files load, chibi() draws the simple shapes; then every chibi already made is upgraded in place.
-import { THREE, people, headGear, toonVC } from './models.js';
+import { THREE, people, headGear, faceParts, toonVC } from './models.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneRig } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/SkeletonUtils.js';
 
@@ -22,11 +22,12 @@ function colours(l) {
   const outfit = l.outfit || 'ba-ba', shirt = l.shirt ?? 0x2f80ed;
   const top = outfit === 'hoc-tro' ? 0xf7f7f7 : outfit === 'ba-lo' ? 0xf7f7f7 : shirt;
   const legs = outfit === 'ao-dai' ? 0xffffff : outfit === 'ba-lo' ? shirt : outfit === 'hoc-tro' ? 0x1f4fa8 : outfit === 'tu-than' ? 0x2b2b2b : l.pants ?? 0x2b2b3a;
-  return [null, top, legs, 0x5a3b22, l.skin ?? 0xffdcc0, l.hair ?? 0x3b2a1e].map((h) => h === null ? null : new THREE.Color(h));
+  return [null, top, legs, 0x5a3b22, l.skin ?? 0xffd2a8, l.hair ?? 0x3b2a1e].map((h) => h === null ? null : new THREE.Color(h));
 }
 
 function dress(mesh, l) { // a copy of the geometry with this villager's colours
   const g = mesh.geometry.clone(), base = g.attributes.color, reg = g.attributes._region, set = colours(l);
+  if (mesh.name === 'head-mesh') set[0] = set[4]; // the model's own eyes and mouth become skin: we draw our face on top
   const out = new Float32Array(base.count * 3), c = new THREE.Color();
   for (let i = 0; i < base.count; i++) {
     const r = set[reg.getX(i)];
@@ -58,7 +59,9 @@ function make(l = {}, g = new THREE.Group()) {
   const bones = {};
   m.traverse((o) => { if (o.isSkinnedMesh) dress(o, l); if (o.isBone) bones[o.name] = o; });
   const gear = new THREE.Group(); gear.position.set(0, HEAD.y, HEAD.z); gear.scale.setScalar(HEAD.k);
-  headGear(gear, { hat: l.hat ?? 'la', hair: l.hair, beard: l.beard });
+  faceParts(gear, l);
+  headGear(gear, { hat: l.hat ?? 'la', hair: l.hair, beard: l.beard, strap: false });
+  gear.traverse((o) => { o.castShadow = false; }); // no hat shadow over the face
   bones.head.add(gear); outfitPieces(bones, l);
   g.add(m);
   if (l.ring != null) {

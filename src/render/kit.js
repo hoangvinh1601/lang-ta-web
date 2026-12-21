@@ -45,12 +45,12 @@ function loadKit(names) {
 
 // A copy of a loaded model, scaled so its height is h (or its width is w), standing on y = 0.
 // thin < 1 squeezes it sideways (bamboo stems).
-export function kitPiece(name, { h, w, thin = 1 } = {}) {
+export function kitPiece(name, { h, w, thin = 1, origin = false } = {}) { // origin: keep the model's own ground level
   const p = loaded.get(name);
   if (!p) return null;
   const k = h ? h / p.size.y : w / Math.max(p.size.x, p.size.z);
   const g = new THREE.Group(), c = p.scene.clone(true);
-  c.scale.set(k * thin, k, k * thin); c.position.y = -p.minY * k; g.add(c);
+  c.scale.set(k * thin, k, k * thin); c.position.y = origin ? 0 : -p.minY * k; g.add(c);
   return g;
 }
 

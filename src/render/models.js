@@ -466,6 +466,21 @@ function drawnChibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, hat 
   if (hairStyle === 'bui') head.add(part(sph(0.2, 12, 10), hair, 0, 0.35, -0.4));
   if (hairStyle === 'bim') for (const x of [-0.45, 0.45]) { const b = part(cap(0.11, 0.3), hair, x, -0.3, -0.12); b.rotation.z = x > 0 ? 0.2 : -0.2; head.add(b); head.add(part(sph(0.06, 6, 4), 0xda251d, x * 0.97, -0.08, -0.12, { outline: 0 })); }
   if (hairStyle === 'dai') { const l = part(new THREE.BoxGeometry(0.8, 0.9, 0.12), hair, 0, -0.45, -0.38); head.add(l); }
+  faceParts(head, { eyes, brows, mouth, blush, lips, mood, hair });
+  if (old) for (const y of [0.24, 0.29]) head.add(part(new THREE.BoxGeometry(0.2, 0.012, 0.01), 0xc79a7a, 0, y, 0.455 - (y - 0.24) * 0.4, { outline: 0 })); // forehead lines
+  headGear(head, { hat, hair, hairStyle, beard });
+  if (ring !== null) {
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 28), new THREE.MeshBasicMaterial({ color: ring, side: THREE.DoubleSide }));
+    r.rotation.x = -Math.PI / 2; r.position.y = 0.04; g.add(r);
+  }
+  g.userData = { arms, legs, head, torso };
+  g.scale.setScalar(scale);
+  return g;
+}
+
+// Eyes with a highlight, brows, blush and mouth on a head centred at the origin (front at z = 0.46).
+// Shared by the drawn chibi and the animated characters, so every face in the game is the same cute one.
+export function faceParts(head, { eyes = 'tron', brows = 'cong', mouth = 'cuoi', blush = true, lips = 0x8a2f2f, mood = 'happy', hair = 0x3b2a1e } = {}) {
   for (const x of [-0.18, 0.18]) {
     if (eyes === 'cuoi') {
       const e = part(new THREE.TorusGeometry(0.06, 0.018, 6, 12, Math.PI), 0x1d1d1d, x, -0.03, 0.46, { outline: 0 }); head.add(e);
@@ -485,20 +500,11 @@ function drawnChibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, hat 
   else if (mouth === 'mim') m = part(new THREE.BoxGeometry(0.1, 0.018, 0.02), lips, 0, -0.17, 0.47, { outline: 0 });
   else { m = part(new THREE.TorusGeometry(0.055, 0.016, 6, 12, Math.PI), lips, 0, -0.17, 0.46, { outline: 0 }); m.rotation.z = mood === 'fierce' ? 0 : Math.PI; }
   head.add(m);
-  if (old) for (const y of [0.24, 0.29]) head.add(part(new THREE.BoxGeometry(0.2, 0.012, 0.01), 0xc79a7a, 0, y, 0.455 - (y - 0.24) * 0.4, { outline: 0 })); // forehead lines
-  headGear(head, { hat, hair, hairStyle, beard });
-  if (ring !== null) {
-    const r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 28), new THREE.MeshBasicMaterial({ color: ring, side: THREE.DoubleSide }));
-    r.rotation.x = -Math.PI / 2; r.position.y = 0.04; g.add(r);
-  }
-  g.userData = { arms, legs, head, torso };
-  g.scale.setScalar(scale);
-  return g;
 }
 
 // Hats and beards on a head centred at the origin with radius 0.5. Shared by the drawn chibi and the
 // animated characters (people.js), which hang the same pieces on their head bone.
-export function headGear(head, { hat = 'none', hair = 0x3b2a1e, hairStyle, beard = 0 } = {}) {
+export function headGear(head, { hat = 'none', hair = 0x3b2a1e, hairStyle, beard = 0, strap = true } = {}) {
   if (beard) { // moustache and a goatee for the old men
     for (const x of [-1, 1]) { const mo = part(new THREE.CapsuleGeometry(0.03, 0.12, 4, 8), beard, x * 0.08, -0.11, 0.47, { outline: 0.02 }); mo.rotation.z = x * 1.25; head.add(mo); }
     const goatee = part(new THREE.ConeGeometry(0.1, 0.3, 10), beard, 0, -0.42, 0.36, { outline: 0.03 }); goatee.rotation.x = Math.PI + 0.35; head.add(goatee);
@@ -507,7 +513,7 @@ export function headGear(head, { hat = 'none', hair = 0x3b2a1e, hairStyle, beard
     const cone = tpart(new THREE.ConeGeometry(1.0, 0.7, 36, 1, true), 'straw', '#f3d27a', 0, 0.55, 0);
     const rim = part(new THREE.TorusGeometry(0.99, 0.025, 6, 36), 0xd9a441, 0, 0.21, 0, { outline: 0 }); rim.rotation.x = Math.PI / 2; head.add(rim);
     cone.material = cone.material.clone(); cone.material.side = THREE.DoubleSide; head.add(cone);
-    const strap = part(new THREE.TorusGeometry(0.47, 0.015, 6, 24, Math.PI), 0xe8432f, 0, 0, 0.05, { outline: 0 }); strap.rotation.set(0, Math.PI / 2, Math.PI); head.add(strap);
+    if (strap) { const s = part(new THREE.TorusGeometry(0.47, 0.015, 6, 24, Math.PI), 0xe8432f, 0, 0, 0.05, { outline: 0 }); s.rotation.set(0, Math.PI / 2, Math.PI); head.add(s); }
   } else if (hat === 'coi') {
     head.add(part(new THREE.SphereGeometry(0.6, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x6b8e3a, 0, 0.12, 0));
     head.add(part(cyl(0.74, 0.74, 0.05, 24), 0x6b8e3a, 0, 0.12, 0));

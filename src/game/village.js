@@ -208,7 +208,7 @@ export const COLLIDERS = [
 // Third-person camera that never ends up inside a tree, wall or roof: it slides in along its line
 // towards the player, stopping in front of the first obstacle, and lowers with the distance
 // (it never pops up overhead).
-export const CAM = { back: 8.5, min: 1.0 };
+export const CAM = { back: 8.5, min: 2.2 }; // never closer than this: the face must not fill the screen
 export const camHeight = (d) => 1.5 + d * 0.55;
 const camR = (o) => o.cam || CANOPY[o.kind] || o.r + 0.4;
 const CAM_ONLY = gate ? [{ x: gate.x, z: gate.z, cam: 3.6 }] : []; // the gate roof: walk under it, but the camera must not sit in it

@@ -40,7 +40,7 @@ export function createVillageView(canvas) {
       const big = p.heap.children.length < 3;
       for (const c of [...p.heap.children]) if (c !== p.mark) p.heap.remove(c);
       if (big) { const o = kitPiece('nature/Rock_Medium_1', { w: 1 }); if (o) p.heap.add(o); continue; }
-      for (let k = 0; k < 9; k++) { const o = kitPiece(KIT.stones[3 + (k % 4)], { w: 0.28 }); if (!o) break; o.position.set(Math.cos(k * 2.4) * (0.15 + k * 0.04), 0, Math.sin(k * 2.4) * (0.15 + k * 0.04)); o.rotation.y = k; p.heap.add(o); }
+      for (let k = 0; k < 11; k++) { const top = k >= 7, r = top ? 0.12 : 0.18 + k * 0.05, o = kitPiece(KIT.stones[3 + (k % 4)], { w: 0.36 }); if (!o) break; o.position.set(Math.cos(k * 2.4) * r, top ? 0.07 : 0, Math.sin(k * 2.4) * r); o.rotation.set(top ? 0.3 : 0, k, 0); p.heap.add(o); } // a small heap, not a flat patch
     }
   }).catch(() => {});
 
@@ -279,8 +279,8 @@ function build(scene) {
       const old = scene.children.find((c) => c.userData.prop === P); if (old) { old.clear(); old.add(o); }
     }
     for (const P of PROPS) {
-      const sw = SWAP[P.kind], o = sw && kitPiece(...sw); if (!o) continue;
-      const old = scene.children.find((c) => c.userData.prop === P); if (old) { old.clear(); old.add(o); }
+      const sw = SWAP[P.kind], o = sw && kitPiece(sw[0], sw[1]); if (!o) continue;
+      const old = scene.children.find((c) => c.userData.prop === P); if (old) { old.clear(); old.add(o); if (sw[2]) old.add(sw[2]()); }
     }
     for (let i = 0, n = 13; i < n; i++) { // stepping stones from the đình yard to Chùa Một Cột
       const f = i / (n - 1), o = kitPiece(KIT.stones[i % 3], { w: 0.9 + (i % 2) * 0.2 }); if (!o) break;
@@ -317,7 +317,16 @@ const KIT = {
   stones: ['nature/RockPath_Round_Small_1', 'nature/RockPath_Round_Small_2', 'nature/RockPath_Round_Small_3', 'nature/Pebble_Round_1', 'nature/Pebble_Round_2', 'nature/Pebble_Round_3', 'nature/Pebble_Round_4', 'nature/Rock_Medium_1'],
 };
 // props whose simple shape is swapped for a Polygon World model once it loads
-const SWAP = { chua: ['pw/chua-mot-cot', { w: 10 }], terrace: ['pw/ruong-bac-thang', { w: 17 }] };
+const SWAP = { chua: ['pw/chua-mot-cot', { h: 9.3, origin: true }, () => pondOf(4.6, 0.9)], terrace: ['pw/ruong-bac-thang', { w: 17 }] };
+// Round water with a sandy bank, flowing ripples (the đình pond, the pagoda's pond).
+function pondOf(r, bank = 0.8) {
+  const g = new THREE.Group();
+  const w = new THREE.Mesh(new THREE.CircleGeometry(r, 40), waterMat(3, [0.01, 0.006])); w.rotation.x = -Math.PI / 2; w.position.y = 0.05; g.add(w);
+  const shore = new THREE.Mesh(new THREE.RingGeometry(r, r + bank, 40), toonTex('dirt', '#d9c08a', 2)); shore.rotation.x = -Math.PI / 2; shore.position.y = 0.04; shore.receiveShadow = true; g.add(shore);
+  for (let i = 0; i < 14; i++) { const a = i * 0.45, o = part(new THREE.DodecahedronGeometry(0.22 + (i % 3) * 0.06), 0x9a948a, Math.cos(a) * (r + 0.1), 0.06, Math.sin(a) * (r + 0.1), { outline: 0 }); o.scale.y = 0.5; g.add(o); } // stones along the rim
+  g.add(ripples(r));
+  return g;
+}
 const SIZE = {
   palm: (n) => ({ h: 6.5 * n.scale }),
   bush: (n) => ({ w: 2 * n.cam }),
@@ -400,10 +409,7 @@ const PROP = {
     return g;
   },
   pond() {
-    const g = new THREE.Group();
-    const w = new THREE.Mesh(new THREE.CircleGeometry(5.5, 36), waterMat(3, [0.01, 0.006])); w.rotation.x = -Math.PI / 2; w.position.y = 0.05; g.add(w);
-    const shore = new THREE.Mesh(new THREE.RingGeometry(5.5, 6.3, 36), toonTex('dirt', '#d9c08a', 2)); shore.rotation.x = -Math.PI / 2; shore.position.y = 0.04; g.add(shore);
-    g.add(ripples(5.5));
+    const g = pondOf(5.5);
     for (let i = 0; i < 8; i++) { const a = i * 0.8, r = 1.5 + (i % 3); g.add(part(new THREE.CylinderGeometry(0.45, 0.45, 0.03, 12), 0x4fbf55, Math.cos(a) * r, 0.08, Math.sin(a) * r, { outline: 0 })); if (i % 2) g.add(part(new THREE.ConeGeometry(0.18, 0.35, 6), 0xff8fb1, Math.cos(a) * r, 0.3, Math.sin(a) * r)); }
     return g;
   },
