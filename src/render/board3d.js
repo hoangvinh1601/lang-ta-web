@@ -164,7 +164,7 @@ function oaqBoard(scene, TOP) {
   const m4 = new THREE.Matrix4(), glow = new THREE.Group(); scene.add(glow);
   let shown = null, seen = -1, steps = [], stepT = 0, play = null, mine = 0;
   // play (your move by hand): { pit, dir?, log, k, hand } – k = next step of the log to do
-  const at = (x, z) => { for (let i = 0; i < 12; i++) { const p = pitPos(i), q = OAQ.isQuan(i); if (q ? Math.hypot(p.x - x, p.z - z) < 1 && (i === 0 ? x < p.x + 0.2 : x > p.x - 0.2) : Math.abs(p.x - x) < 0.7 && Math.abs(p.z - z) < 0.78) return i; } return -1; };
+  const at = (x, z) => { for (let i = 0; i < 12; i++) { const p = pitPos(i), q = OAQ.isQuan(i); if (q ? Math.hypot(p.x + (i ? 0.4 : -0.4) - x, p.z - z) < 1.15 : Math.abs(p.x - x) < 0.72 && Math.abs(p.z - z) < 0.8) return i; } return -1; };
   function lay(b) {
     let k = 0;
     for (let i = 0; i < 12; i++) {
@@ -175,7 +175,7 @@ function oaqBoard(scene, TOP) {
     [0, 6].forEach((q, j) => { bigs[j].visible = !!b.big[q]; const p = pitPos(q); bigs[j].position.set(p.x + (q === 0 ? -0.45 : 0.45), TOP + 0.3, p.z); });
     for (const t of [1, 2]) scores[t].set(b.score[t]);
   }
-  const square = (i, col, size = 0.85) => { const p = pitPos(i), r = new THREE.Mesh(new THREE.RingGeometry(size * 0.82, size, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 })); r.rotation.x = -Math.PI / 2; r.position.set(p.x, TOP + 0.1, p.z); glow.add(r); };
+  const square = (i, col, size = 0.85) => { const p = { ...pitPos(i) }; if (OAQ.isQuan(i)) p.x += i ? 0.45 : -0.45; const r = new THREE.Mesh(new THREE.RingGeometry(size * 0.82, size, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 })); r.rotation.x = -Math.PI / 2; r.position.set(p.x, TOP + 0.1, p.z); glow.add(r); };
   const nextStep = () => play?.log[play.k];
   function advance(ctx) { // a step of your move is done: show the board after it, go on, or finish
     const e = nextStep(); shown = e.s; lay(shown); play.k++;
@@ -247,7 +247,7 @@ function makeHand(skin = SKIN) {
     g.add(pivot); g.fingers.push(pivot);
   }
   const th = part(new THREE.CapsuleGeometry(0.075, 0.26, 4, 8), skin, 0.38, -0.02, -0.1); th.rotation.set(0, 0.6, 1.2); g.add(th);
-  g.grip = 0; g.scale.setScalar(1.05);
+  g.grip = 0; g.scale.setScalar(0.8);
   return g;
 }
 
