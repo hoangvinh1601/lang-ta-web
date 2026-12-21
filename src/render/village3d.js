@@ -199,6 +199,7 @@ function build(scene) {
   }
   // nature everywhere else, kept off roads and buildings
   const free = (x, z) => !PROPS.some((p) => p.r && Math.hypot(p.x - x, p.z - z) < p.r + 3)
+    && !SPOTS.some((p) => Math.hypot(p.x - x, p.z - z) < 4)
     && !ROADS.some(([x1, z1, x2, z2, w]) => distSeg(x, z, x1, z1, x2, z2) < w + 2)
     && Math.abs(Math.hypot(x - RING.x, z - RING.z) - RING.r) > 3 && !(x > RIVER.x0 - 2 && x < RIVER.x1 + 2)
     && !(x < -33 && x > -55 && z > -32 && z < 20);
