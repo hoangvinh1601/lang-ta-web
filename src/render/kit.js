@@ -1,4 +1,5 @@
-// Ready-made models (Kenney Nature Kit, CC0; Polygon World - Vietnam, names starting pw/) loaded once, recoloured with our toon shading,
+// Ready-made models (Kenney Nature Kit, CC0; Quaternius Stylized Nature MegaKit, CC0, names starting nature/;
+// Polygon World - Vietnam, names starting pw/) loaded once, recoloured with our toon shading,
 // and handed out as clones sized to a target height so they match the collision data.
 import { THREE, toonOf, toonVC } from './models.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
@@ -25,7 +26,10 @@ function prepare(scene) {
       o.material = toonVC(); o.castShadow = true; o.receiveShadow = true; return;
     }
     const list = Array.isArray(o.material) ? o.material : [o.material];
-    const mats = list.map((m) => toonOf(warm(m.color)));
+    const mats = list.map((m) => { // Quaternius MegaKit leaves and bark keep their painted textures
+      if (!m.map) return toonOf(warm(m.color));
+      const t = toonOf(m.color).clone(); t.map = m.map; t.alphaTest = m.alphaTest || 0; t.side = m.side; return t;
+    });
     o.material = Array.isArray(o.material) ? mats : mats[0];
     o.castShadow = true; o.receiveShadow = true;
   });

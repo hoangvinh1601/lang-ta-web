@@ -34,6 +34,15 @@ export function createVillageView(canvas) {
   const cam = { yaw: Math.PI, d: 8.5, face: 0 }; // what the screen shows, eased towards view and the player
   const ray = new THREE.Raycaster(), v = new THREE.Vector3();
   const plots = buildSpots(scene);
+  ready(KIT.stones).then(() => { // Quaternius pebbles in place of the drawn ones on each Ô ăn quan pile
+    for (const p of plots.values()) {
+      if (!p.heap) continue;
+      const big = p.heap.children.length < 3;
+      for (const c of [...p.heap.children]) if (c !== p.mark) p.heap.remove(c);
+      if (big) { const o = kitPiece('nature/Rock_Medium_1', { w: 1 }); if (o) p.heap.add(o); continue; }
+      for (let k = 0; k < 9; k++) { const o = kitPiece(KIT.stones[3 + (k % 4)], { w: 0.28 }); if (!o) break; o.position.set(Math.cos(k * 2.4) * (0.15 + k * 0.04), 0, Math.sin(k * 2.4) * (0.15 + k * 0.04)); o.rotation.y = k; p.heap.add(o); }
+    }
+  }).catch(() => {});
 
   // Show each garden plot as empty soil, a sprout that grows, or a ripe crop.
   function updatePlots(stateOf) {
@@ -273,6 +282,10 @@ function build(scene) {
       const sw = SWAP[P.kind], o = sw && kitPiece(...sw); if (!o) continue;
       const old = scene.children.find((c) => c.userData.prop === P); if (old) { old.clear(); old.add(o); }
     }
+    for (let i = 0, n = 13; i < n; i++) { // stepping stones from the đình yard to Chùa Một Cột
+      const f = i / (n - 1), o = kitPiece(KIT.stones[i % 3], { w: 0.9 + (i % 2) * 0.2 }); if (!o) break;
+      o.position.set(6 + f * 13 + Math.sin(i * 1.7) * 0.3, 0.01, -20 - f * 14); o.rotation.y = i * 1.3; scene.add(o);
+    }
     // grass tufts and mushrooms on open ground
     const tufts = Object.fromEntries(KIT.grass.map((n) => [n, []]));
     for (let i = 0; i < 900; i++) { // drawn as instances: hundreds of tufts in a handful of draw calls
@@ -296,11 +309,12 @@ const JOB_SIGN = { plough: 'CÀY RUỘNG', transplant: 'CẤY LÚA', ride: 'CƯ�
 const KIT = {
   palm: ['pw/palm', 'tree_palmDetailedTall', 'tree_palmTall', 'pw/palm', 'tree_palmBend'],
   bamboo: ['crops_bambooStageB', 'crops_bambooStageA'],
-  bush: ['pw/bush', 'plant_bushDetailed', 'plant_bushLarge', 'pw/bush', 'plant_bush'],
+  bush: ['nature/Bush_Common', 'pw/bush', 'nature/Bush_Common_Flowers', 'plant_bushDetailed', 'nature/Fern_1'],
   rock: ['rock_largeA', 'rock_largeC', 'rock_largeE'],
-  fruit: ['pw/tree-round', 'tree_oak', 'pw/tree-tall', 'tree_default'],
+  fruit: ['pw/tree-round', 'nature/CommonTree_1', 'pw/tree-tall', 'nature/CommonTree_5'],
   props: ['pw/chua-mot-cot', 'pw/ruong-bac-thang'],
-  grass: ['grass_large', 'grass_leafsLarge', 'grass', 'flower_redA', 'flower_yellowA', 'flower_purpleA', 'mushroom_redGroup'],
+  grass: ['nature/Grass_Common_Short', 'nature/Plant_1', 'nature/Clover_1', 'nature/Grass_Wispy_Short', 'nature/Flower_3_Group', 'flower_redA', 'flower_yellowA', 'nature/Clover_2', 'nature/Mushroom_Common'],
+  stones: ['nature/RockPath_Round_Small_1', 'nature/RockPath_Round_Small_2', 'nature/RockPath_Round_Small_3', 'nature/Pebble_Round_1', 'nature/Pebble_Round_2', 'nature/Pebble_Round_3', 'nature/Pebble_Round_4', 'nature/Rock_Medium_1'],
 };
 // props whose simple shape is swapped for a Polygon World model once it loads
 const SWAP = { chua: ['pw/chua-mot-cot', { w: 10 }], terrace: ['pw/ruong-bac-thang', { w: 17 }] };
