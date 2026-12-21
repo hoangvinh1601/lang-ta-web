@@ -25,9 +25,21 @@ test('the player never overlaps a villager or a prop', () => {
     const q = npcPos(n, 0), p = walkTo({ x: q.x, z: q.z + 6, face: 0 }, q.x, q.z, 0, 200);
     assert.ok(Math.hypot(p.x - q.x, p.z - q.z) >= BODY * 2 - 1e-6, n.id);
   }
-  const house = PROPS.find((o) => o.kind === 'house');
-  const p = walkTo({ x: house.x, z: house.z + 8, face: 0 }, house.x, house.z, 0, 200);
-  assert.ok(Math.hypot(p.x - house.x, p.z - house.z) >= house.r);
+});
+
+test('houses: walk in through the door, but never through a wall', async () => {
+  const { insideOf, WALLED } = await import('../src/game/village.js');
+  for (const house of PROPS.filter((o) => WALLED[o.kind])) {
+    const W = WALLED[house.kind], c = Math.cos(house.rot || 0), s = Math.sin(house.rot || 0);
+    const at = (lx, lz) => ({ x: house.x + lx * c + lz * s, z: house.z - lx * s + lz * c });
+    const door = at(0, W.d / 2 + 2.5), mid = at(0, 0);
+    let p = { ...door, face: 0 };
+    for (let i = 0; i < 200; i++) { const dx = mid.x - p.x, dz = mid.z - p.z, d = Math.hypot(dx, dz); if (d < 0.1) break; p = stepPlayer(p, dx / d, dz / d, 1 / 30, 0).p; }
+    assert.equal(insideOf(p.x, p.z), house, `in through the door of ${house.kind} at ${house.x},${house.z}`);
+    const side = at(W.w / 2 + 2.5, 0); p = { ...side, face: 0 };
+    for (let i = 0; i < 200; i++) { const dx = mid.x - p.x, dz = mid.z - p.z, d = Math.hypot(dx, dz); p = stepPlayer(p, dx / d, dz / d, 1 / 30, 0).p; }
+    assert.equal(insideOf(p.x, p.z), null, `not through the side wall of ${house.kind} at ${house.x},${house.z}`);
+  }
 });
 
 test('walking into the turning rope knocks you back; during the break you can walk in', () => {
@@ -66,7 +78,7 @@ test('player cannot walk into any solid thing (props, gate, trees, bushes, rocks
       const dx = Math.cos(a * Math.PI / 4), dz = Math.sin(a * Math.PI / 4);
       let p = { x: o.x + dx * (o.r + 3), z: o.z + dz * (o.r + 3), face: 0 };
       for (let i = 0; i < 90; i++) p = stepPlayer(p, -dx, -dz, 1 / 30, 0).p;
-      const near = COLLIDERS.filter((c) => Math.hypot(c.x - p.x, c.z - p.z) < c.r + 0.95);
+      const near = COLLIDERS.filter((c) => Math.hypot(c.x - p.x, c.z - p.z) < c.r + (c.thin ? 0.35 : 0.95));
       assert.equal(near.length, 0, `player inside ${o.kind || 'gate post'} at ${o.x.toFixed(1)},${o.z.toFixed(1)}`);
     }
   }

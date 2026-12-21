@@ -32,7 +32,7 @@ export const PROPS = [
   { kind: 'flag', x: -22, z: 38, r: 0.4 },
   { kind: 'chua', x: 22, z: -40, r: 5.8, rot: 1.07 }, // One Pillar Pagoda, stairs toward the village
   { kind: 'terrace', x: -78, z: 14, r: 8.5, rot: 0.2 }, // rice terraces on the west hill
-  { kind: 'pond', x: 4, z: -44, r: 5.5 },
+  { kind: 'pond', x: 4, z: -44, r: 0, water: 5.5 }, // shallow: wade in up to the knees
   { kind: 'river', x: 41, z: 0, r: 0 },
   { kind: 'bridge', x: 41, z: 0, r: 0 },
   { kind: 'field', x: -44, z: -6, r: 0, w: 22, d: 52 },
@@ -41,7 +41,7 @@ export const PROPS = [
     [30, 34, -0.8, 'tile'], [-30, 6, 1.5, 'tile'], [12, -50, 0.6, 'thatch'], [52, -20, -1.4, 'tile'], [-10, -44, 0.3, 'tile']]
     .map(([x, z, rot, roof]) => ({ kind: 'house', x, z, rot, roof, r: 3.4 })),
   ...[[-20, 44], [18, 52], [-37, 36], [34, 4], [-5, 28], [8, 30], [-6, -34], [30, -24]].map(([x, z]) => ({ kind: 'haystack', x, z, r: 1.3 })),
-  ...[[48, -22], [52, 26], [60, 22], [54, -32], [48, 34], [-26, -40], [-34, 40], [72, 24], [76, -24]].map(([x, z]) => ({ kind: 'fruit-tree', x, z, r: 0.9 })),
+  ...[[46, -24.5], [52, 26], [60, 22], [54, -32], [48, 34], [-26, -40], [-34, 40], [72, 24], [76, -24]].map(([x, z]) => ({ kind: 'fruit-tree', x, z, r: 0.9 })),
   // Đường làng nghề across the bridge: try a craft at each station
   { kind: 'sign', x: 47, z: -3.5, r: 0.4, text: 'ĐƯỜNG LÀNG NGHỀ' },
   { kind: 'kiln', x: 55, z: -10, r: 2.2 }, { kind: 'pots', x: 50, z: -5.5, r: 1.2 },
@@ -60,7 +60,46 @@ export const PROPS = [
   { kind: 'sign', x: 40, z: 64, r: 0.4, text: 'XÓM CHÀI' },
   ...[[48, 72, 0.5], [54, 64, 1.1], [42, 78, -0.4]].map(([x, z, rot]) => ({ kind: 'boat', x, z, rot, r: 2 })),
   ...[[31.5, 72, 0.9, 'thatch'], [25, 64, 1.4, 'thatch']].map(([x, z, rot, roof]) => ({ kind: 'house', x, z, rot, roof, r: 3.4 })),
+  // things to use: a swing, the pagoda's bell, bamboo beds to sit on, a bamboo fence round the vegetable garden
+  { kind: 'swing', x: -13, z: -21, rot: 0.3, r: 0 },
+  { kind: 'bell', x: 31, z: -33, rot: 1.07, r: 1.4 },
+  ...[[-10.5, 51, 0.2], [20.5, -12, -0.5], [-3, 33, 1.5]].map(([x, z, rot]) => ({ kind: 'chong', x, z, rot, r: 0 })),
+  { kind: 'fence', x: -22.75, z: 15.25, w: 6.5, d: 6.5, gap: 'n', r: 0 },
 ];
+
+// Buildings you can walk into: wall size (outside), door width in the front wall (+z before turning).
+// Their walls collide as a row of thin posts, so the door stays open; the roof hides while you are inside.
+export const WALLED = { house: { w: 6.0, d: 4.4, door: 1.6 }, school: { w: 12.0, d: 5.0, door: 1.8 }, dinh: { w: 11.0, d: 7.0, door: 3.2 } };
+export const POST = 0.18;   // radius of one wall post
+export const WALL_GAP = 0.4; // how close a body comes to a wall post (the slim chibi, not the hat brim)
+const local = (p, x, z) => { const c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0), dx = x - p.x, dz = z - p.z; return { x: dx * c - dz * s, z: dx * s + dz * c }; };
+const world = (p, lx, lz) => { const c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0); return { x: p.x + lx * c + lz * s, z: p.z - lx * s + lz * c }; };
+// posts every 0.4 m along a wall from (ax, az) to (bx, bz) in the building's own frame
+function postsAlong(p, ax, az, bx, bz, out) {
+  const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 0.4));
+  for (let i = 0; i <= n; i++) {
+    const w = world(p, ax + (bx - ax) * i / n, az + (bz - az) * i / n);
+    if (!out.some((o) => Math.hypot(o.x - w.x, o.z - w.z) < 0.05)) out.push({ kind: 'wall', x: w.x, z: w.z, r: POST, thin: true }); // corners once
+  }
+}
+export function wallPosts(p) {
+  const out = [];
+  if (p.kind === 'fence') { // four sides of a w x d square, with a gate gap on one side
+    const hw = p.w / 2, hd = p.d / 2;
+    postsAlong(p, -hw, -hd, hw, -hd, out); postsAlong(p, -hw, -hd, -hw, hd, out); postsAlong(p, hw, -hd, hw, hd, out);
+    postsAlong(p, -hw, hd, -0.9, hd, out); postsAlong(p, 0.9, hd, hw, hd, out); return out;
+  }
+  const W = WALLED[p.kind]; if (!W) return out;
+  const hw = W.w / 2 - 0.1, hd = W.d / 2 - 0.1, door = W.door / 2 + 0.05;
+  postsAlong(p, -hw, -hd, hw, -hd, out);                                  // back
+  postsAlong(p, -hw, -hd, -hw, hd, out); postsAlong(p, hw, -hd, hw, hd, out); // sides
+  postsAlong(p, -hw, hd, -door, hd, out); postsAlong(p, door, hd, hw, hd, out); // front, either side of the door
+  return out;
+}
+// the walled building the point is inside, if any (a little inside the walls)
+export function insideOf(x, z) {
+  return PROPS.find((p) => { const W = WALLED[p.kind]; if (!W) return false; const q = local(p, x, z); return Math.abs(q.x) < W.w / 2 - 0.25 && Math.abs(q.z) < W.d / 2 - 0.25; }) || null;
+}
 
 // Villagers. activity: busy seconds, free seconds; they only chat when free. game: opens that game's modes.
 export const NPCS = [
@@ -180,7 +219,7 @@ export const distSeg = (px, pz, x1, z1, x2, z2) => {
   const dx = x2 - x1, dz = z2 - z1, k = Math.max(0, Math.min(1, ((px - x1) * dx + (pz - z1) * dz) / (dx * dx + dz * dz)));
   return Math.hypot(px - x1 - dx * k, pz - z1 - dz * k);
 };
-export const isFree = (x, z) => !PROPS.some((p) => p.r && Math.hypot(p.x - x, p.z - z) < p.r + 3)
+export const isFree = (x, z) => !PROPS.some((p) => (p.r || p.water) && Math.hypot(p.x - x, p.z - z) < (p.r || p.water) + 3)
   && !SPOTS.some((p) => Math.hypot(p.x - x, p.z - z) < 4)
   && !ROADS.some(([x1, z1, x2, z2, w]) => distSeg(x, z, x1, z1, x2, z2) < w + 2)
   && !(x > RIVER.x0 - 2 && x < RIVER.x1 + 2)
@@ -205,7 +244,7 @@ export const NATURE = (() => {
     const n = Math.floor((2 * Math.PI * rr) / 3.4);
     for (let i = 0; i < n; i++) {
       const a = ((i + off) / n) * Math.PI * 2, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-      if (!isFree(x, z) || PROPS.some((p) => p.r && Math.hypot(p.x - x, p.z - z) < p.r + 6) || out.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2.9)) continue;
+      if (!isFree(x, z) || PROPS.some((p) => (p.r || p.water) && Math.hypot(p.x - x, p.z - z) < (p.r || p.water) + 6) || out.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2.9)) continue;
       const scale = 0.9 + rnd() * 0.3;
       out.push({ kind: 'bamboo', x, z, rot: rnd() * 6, scale, r: NATURE_R.bamboo * scale, cam: CANOPY.bamboo * scale, grove: true });
     }
@@ -215,7 +254,8 @@ export const NATURE = (() => {
 // Everything solid: props with a radius, the two gate pillars, and nature.
 const gate = PROPS.find((p) => p.kind === 'gate');
 export const COLLIDERS = [
-  ...PROPS.filter((o) => o.r),
+  ...PROPS.filter((o) => o.r && !WALLED[o.kind]),
+  ...PROPS.flatMap(wallPosts),
   ...(gate ? [-2.6, 2.6].map((dx) => ({ x: gate.x + dx, z: gate.z, r: 0.55 })) : []),
   ...NATURE,
 ];
@@ -246,12 +286,12 @@ export function stepPlayer(p, mx, mz, dt, t = 0) {
   const len = Math.hypot(mx, mz);
   if (len > 1) { mx /= len; mz /= len; }
   if (len > 0.05) q.face = Math.atan2(mx, mz);
-  const speed = SPEED * (p.swim ? 0.55 : p.ride ? 1.5 : 1); // swimming is slow, the buffalo is quick
+  const speed = SPEED * (p.swim || p.wade ? 0.55 : p.ride ? 1.5 : 1); // swimming and wading are slow, the buffalo is quick
   q.x += (mx * speed + (q.kx || 0)) * dt; q.z += (mz * speed + (q.kz || 0)) * dt;
   q.kx = (q.kx || 0) * Math.max(0, 1 - dt * 5); q.kz = (q.kz || 0) * Math.max(0, 1 - dt * 5);
   const d0 = Math.hypot(q.x, q.z);
   if (d0 > RADIUS) { q.x *= RADIUS / d0; q.z *= RADIUS / d0; } // the shore first, so the bamboo ring can still push you off it
-  for (const o of COLLIDERS) pushOut(q, o.x, o.z, o.r + HAT); // hat brim is ~1 wide, keep it clear of trunks and walls
+  for (const o of COLLIDERS) pushOut(q, o.x, o.z, o.r + (o.thin ? WALL_GAP : HAT)); // hat brim is ~1 wide, keep it clear of trunks; walls with doors only push the body
   for (const n of NPCS) {
     const s = npcPos(n, t);
     if (n.jump && activity(n, t).busy && Math.hypot(q.x - s.x, q.z - s.z) < ROPE) {
@@ -265,6 +305,7 @@ export function stepPlayer(p, mx, mz, dt, t = 0) {
   }
   // river: walk over the bridge, or swim across anywhere else (a buffalo will not go in)
   q.swim = q.x > RIVER.x0 && q.x < RIVER.x1 && Math.abs(q.z) > RIVER.bridge;
+  q.wade = PROPS.some((o) => o.water && Math.hypot(q.x - o.x, q.z - o.z) < o.water - 0.6);
   if (q.swim && q.ride) { q.x = p.x; q.z = p.z; q.swim = false; }
   const d = Math.hypot(q.x, q.z);
   if (d > RADIUS) { q.x *= RADIUS / d; q.z *= RADIUS / d; }
