@@ -20,7 +20,7 @@ const rnd = (g, a, b) => a + g.rng() * (b - a);
 const lv = (g) => TUG.LEVELS[g.config.level] || TUG.LEVELS[2];
 
 // pause: seconds left of a mini game stop (0 = pulling); pulled: pulling time so far; next: when the next stop comes
-export function tugInit() { return { rope: 0, beat: 0.25, F: { 1: 0, 2: 0 }, tension: 0, p: {}, pause: 0, pulled: 0, next: 7 + Math.random() * 5 }; }
+export function tugInit(rng = Math.random) { return { rope: 0, beat: 0.25, F: { 1: 0, 2: 0 }, tension: 0, p: {}, pause: 0, pulled: 0, next: 7 + rng() * 5 }; }
 export const tugPaused = (g) => g.s.pause > 0;
 export const tugLeft = (g) => Math.max(0, TUG.SECONDS - g.s.pulled);
 

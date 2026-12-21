@@ -45,8 +45,9 @@ test('kéo co: mini games stop everyone at random times; teammates get different
   }
   assert.deepEqual([...kinds].sort(), ['ghep', 'nut', 'xep']); assert.ok(starts.size > 4);
   const h = createGame(makeConfig({ game: 'keo-co' }), [{ id: 'me', name: 'A' }], 1);
-  run(h, 30); // reaches the first stop
-  assert.ok(h.s.pause > 0 || h.over);
+  let stopped = false; // the first stop comes within the first half minute
+  run(h, 30, () => { stopped ||= h.s.pause > 0; return {}; });
+  assert.ok(stopped || h.over);
 });
 
 test('kéo co mini games can all be won', () => {

@@ -64,7 +64,8 @@ export const ACTION = {
 
 export function createActionGame(config, humans, seed = Date.now()) {
   const rules = ACTION[config.game];
-  return { actionGame: true, config, rules, s: rules.init(), players: makePlayers(config, humans), time: 0, over: false, winner: 0, events: [], rng: makeRng(seed) };
+  const rng = makeRng(seed);
+  return { actionGame: true, config, rules, s: rules.init(rng), players: makePlayers(config, humans), time: 0, over: false, winner: 0, events: [], rng };
 }
 
 export function stepActionGame(g, dt, inputs = {}) {
