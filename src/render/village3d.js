@@ -246,7 +246,7 @@ function build(scene) {
   }).catch(() => {}); // keep the simple shapes if the models cannot load
   function bambooClump(i) { // a few stems together, like a real bamboo thicket
     const g = new THREE.Group();
-    for (let k = 0; k < 4; k++) { const o = kitPiece(KIT.bamboo[(i + k) % 2], { h: 4.5 + ((i * 7 + k * 3) % 5) * 0.5 }); if (!o) return null; o.position.set(Math.cos(k * 1.6) * 0.35, 0, Math.sin(k * 1.6) * 0.35); g.add(o); }
+    for (let k = 0; k < 4; k++) { const o = kitPiece(KIT.bamboo[(i + k) % 2], { h: 4.5 + ((i * 7 + k * 3) % 5) * 0.5, thin: 0.3 }); if (!o) return null; o.position.set(Math.cos(k * 1.6) * 0.35, 0, Math.sin(k * 1.6) * 0.35); g.add(o); }
     return g;
   }
   scene.add(bunting({ x: -9, z: -2 }, { x: 9, z: -2 }, 3.4));

@@ -6,11 +6,19 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/
 const BASE = new URL('../../assets/models/kenney/', import.meta.url);
 const cache = new Map(), loaded = new Map();
 
+// Kenney greens lean blue-teal; turn them into the warm leaf green of a Vietnamese village.
+const hsl = {};
+function warm(c) {
+  c = c.clone(); c.getHSL(hsl);
+  if (hsl.h > 0.36 && hsl.h < 0.52) c.setHSL(0.27 + (hsl.h - 0.36) * 0.3, Math.min(1, hsl.s * 0.9), hsl.l * 0.95);
+  return c;
+}
+
 function prepare(scene) {
   scene.traverse((o) => {
     if (!o.isMesh) return;
     const list = Array.isArray(o.material) ? o.material : [o.material];
-    const mats = list.map((m) => toonOf(m.color));
+    const mats = list.map((m) => toonOf(warm(m.color)));
     o.material = Array.isArray(o.material) ? mats : mats[0];
     o.castShadow = true; o.receiveShadow = true;
   });
@@ -24,12 +32,13 @@ function loadKit(names) {
 }
 
 // A copy of a loaded model, scaled so its height is h (or its width is w), standing on y = 0.
-export function kitPiece(name, { h, w } = {}) {
+// thin < 1 squeezes it sideways (bamboo stems).
+export function kitPiece(name, { h, w, thin = 1 } = {}) {
   const p = loaded.get(name);
   if (!p) return null;
   const k = h ? h / p.size.y : w / Math.max(p.size.x, p.size.z);
   const g = new THREE.Group(), c = p.scene.clone(true);
-  c.scale.setScalar(k); c.position.y = -p.minY * k; g.add(c);
+  c.scale.set(k * thin, k, k * thin); c.position.y = -p.minY * k; g.add(c);
   return g;
 }
 
