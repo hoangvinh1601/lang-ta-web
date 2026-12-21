@@ -61,7 +61,7 @@ export async function ready(names) {
 }
 
 // Many copies of one model in a few draw calls (grass, flowers): one InstancedMesh per part.
-// list: [{ x, z, rot, h }] with h the height of each copy.
+// list: [{ x, z, rot, h, thin }] with h the height of each copy (thin < 1 squeezes it sideways).
 export function kitInstances(name, list) {
   const p = loaded.get(name);
   if (!p || !list.length) return null;
@@ -71,8 +71,8 @@ export function kitInstances(name, list) {
     if (!o.isMesh) return;
     const inst = new THREE.InstancedMesh(o.geometry, o.material, list.length);
     list.forEach((c, i) => {
-      const k = c.h / p.size.y;
-      m4.compose(new THREE.Vector3(c.x, -p.minY * k, c.z), q.setFromAxisAngle(up, c.rot), new THREE.Vector3(k, k, k)).multiply(o.matrixWorld);
+      const k = c.h / p.size.y, th = c.thin || 1;
+      m4.compose(new THREE.Vector3(c.x, -p.minY * k, c.z), q.setFromAxisAngle(up, c.rot), new THREE.Vector3(k * th, k, k * th)).multiply(o.matrixWorld);
       inst.setMatrixAt(i, m4);
     });
     inst.receiveShadow = true; g.add(inst);

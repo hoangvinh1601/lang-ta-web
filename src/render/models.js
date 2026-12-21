@@ -155,23 +155,24 @@ export function ripples(r, count = 3) {
 }
 
 // Renderer, sky, light and shadows shared by every 3D screen.
-export function createStage(canvas, { shadowSpan = 24 } = {}) {
+export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { // warm: golden afternoon light (the village)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; // richer colours, softer highlights
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xbfe9ff, 60, 140);
+  scene.fog = new THREE.Fog(warm ? 0xf4e3c4 : 0xbfe9ff, 60, 140);
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 24, 12), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: 'varying float h; void main(){ vec3 top=vec3(.32,.66,.98), mid=vec3(.62,.86,1.), low=vec3(.93,.97,1.); gl_FragColor=vec4(mix(mix(low,mid,smoothstep(0.,.25,h)),top,smoothstep(.25,.9,h)),1.); }',
+    fragmentShader: 'varying float h; void main(){ vec3 top=vec3(.32,.66,.98), mid=vec3(.62,.86,1.), low=WARM; gl_FragColor=vec4(mix(mix(low,mid,smoothstep(0.,.25,h)),top,smoothstep(.25,.9,h)),1.); }',
   }));
+  sky.material.fragmentShader = sky.material.fragmentShader.replace('WARM', warm ? 'vec3(.99,.9,.74)' : 'vec3(.93,.97,1.)');
   scene.add(sky);
-  scene.add(new THREE.HemisphereLight(0xdff4ff, 0x8fcf6a, 1.4));
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
+  scene.add(new THREE.HemisphereLight(warm ? 0xfff0d6 : 0xdff4ff, warm ? 0x9fc85e : 0x8fcf6a, 1.4));
+  const sun = new THREE.DirectionalLight(warm ? 0xffdca8 : 0xfff1d6, warm ? 2.5 : 2.2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -shadowSpan, right: shadowSpan, top: shadowSpan, bottom: -shadowSpan, near: 1, far: 120 });

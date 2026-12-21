@@ -7,7 +7,7 @@ import { NPCS, PROPS, ROADS, RIVER, RADIUS, NATURE, isFree, cameraSpot, camHeigh
 import { SPOTS, CROPS } from '../game/life.js';
 
 export function createVillageView(canvas) {
-  const stage = createStage(canvas, { shadowSpan: 30 });
+  const stage = createStage(canvas, { shadowSpan: 30, warm: true });
   const { scene, camera } = stage;
   build(scene);
   const npcs = new Map();
@@ -248,6 +248,15 @@ function build(scene) {
     road.position.set((x1 + x2) / 2, 0.03, (z1 + z2) / 2); road.rotation.y = Math.atan2(x2 - x1, z2 - z1); road.receiveShadow = true;
     scene.add(road);
   }
+  // footpaths: from each house door to the nearest road
+  for (const P of PROPS.filter((p) => p.kind === 'house')) {
+    const fx = P.x + Math.sin(P.rot || 0) * 5.6, fz = P.z + Math.cos(P.rot || 0) * 5.6;
+    let best = null;
+    for (const [x1, z1, x2, z2] of ROADS) { const dx = x2 - x1, dz = z2 - z1, k = Math.max(0, Math.min(1, ((fx - x1) * dx + (fz - z1) * dz) / (dx * dx + dz * dz))), px = x1 + dx * k, pz = z1 + dz * k, d = Math.hypot(px - fx, pz - fz); if (!best || d < best.d) best = { px, pz, d }; }
+    if (!best || best.d > 18) continue;
+    const len = best.d + 1, path = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, len), dirt);
+    path.position.set((fx + best.px) / 2, 0.026, (fz + best.pz) / 2); path.rotation.y = Math.atan2(best.px - fx, best.pz - fz); path.receiveShadow = true; scene.add(path);
+  }
   // river with a bamboo bridge
   // the river flows south; sandy banks on both sides
   const water = new THREE.Mesh(new THREE.PlaneGeometry(RIVER.x1 - RIVER.x0, RADIUS * 2.2), waterMat(1, [0, -0.25]));
@@ -262,7 +271,7 @@ function build(scene) {
   // nature everywhere else (same data the player collides with)
   // drawn with our simple shapes first, swapped for the Kenney models once they load
   const NAT = { palm, bamboo, bush, rock };
-  const spots = NATURE.map((n) => { const g = new THREE.Group(); g.position.set(n.x, 0, n.z); g.rotation.y = n.rot; const o = NAT[n.kind](); o.scale.multiplyScalar(n.scale); g.add(o); scene.add(g); return { g, n }; });
+  const spots = NATURE.filter((n) => n.kind !== 'bamboo').map((n) => { const g = new THREE.Group(); g.position.set(n.x, 0, n.z); g.rotation.y = n.rot; const o = NAT[n.kind](); o.scale.multiplyScalar(n.scale); g.add(o); scene.add(g); return { g, n }; });
   const fruit = PROPS.filter((p) => p.kind === 'fruit-tree');
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const free = (x, z) => isFree(x, z) && !NATURE.some((n) => Math.hypot(n.x - x, n.z - z) < n.r + 0.3);
@@ -270,7 +279,7 @@ function build(scene) {
   ready(Object.values(KIT).flat()).then(() => {
     const pick = (list, i) => list[i % list.length];
     spots.forEach(({ g, n }, i) => {
-      const k = KIT[n.kind], o = n.kind === 'bamboo' ? bambooClump(i) : kitPiece(pick(k, i), SIZE[n.kind](n));
+      const k = KIT[n.kind], o = kitPiece(pick(k, i), SIZE[n.kind](n));
       if (!o) return;
       g.clear(); g.add(o);
     });
@@ -286,6 +295,12 @@ function build(scene) {
       const f = i / (n - 1), o = kitPiece(KIT.stones[i % 3], { w: 0.9 + (i % 2) * 0.2 }); if (!o) break;
       o.position.set(6 + f * 13 + Math.sin(i * 1.7) * 0.3, 0.01, -20 - f * 14); o.rotation.y = i * 1.3; scene.add(o);
     }
+    // lũy tre: every bamboo clump as 6 stems, all drawn as instances
+    const stems = KIT.bamboo.map(() => []);
+    NATURE.filter((n) => n.kind === 'bamboo').forEach((n, i) => {
+      for (let k = 0; k < 6; k++) { const a = k * 1.05 + n.rot, r = 0.25 + (k % 3) * 0.2; stems[k % 2].push({ x: n.x + Math.cos(a) * r, z: n.z + Math.sin(a) * r, rot: a, h: (5 + ((i * 7 + k * 3) % 5) * 0.6) * n.scale, thin: 0.3 }); }
+    });
+    stems.forEach((list, k) => { const o = kitInstances(KIT.bamboo[k], list); if (o) scene.add(o); });
     // grass tufts and mushrooms on open ground
     const tufts = Object.fromEntries(KIT.grass.map((n) => [n, []]));
     for (let i = 0; i < 900; i++) { // drawn as instances: hundreds of tufts in a handful of draw calls
@@ -294,11 +309,7 @@ function build(scene) {
     }
     for (const [n, list] of Object.entries(tufts)) { const o = kitInstances(n, list); if (o) scene.add(o); }
   }).catch(() => {}); // keep the simple shapes if the models cannot load
-  function bambooClump(i) { // a few stems together, like a real bamboo thicket
-    const g = new THREE.Group();
-    for (let k = 0; k < 4; k++) { const o = kitPiece(KIT.bamboo[(i + k) % 2], { h: 4.5 + ((i * 7 + k * 3) % 5) * 0.5, thin: 0.3 }); if (!o) return null; o.position.set(Math.cos(k * 1.6) * 0.35, 0, Math.sin(k * 1.6) * 0.35); g.add(o); }
-    return g;
-  }
+  horizon(scene);
   scene.add(bunting({ x: -9, z: -2 }, { x: 9, z: -2 }, 3.4));
   for (const x of [-9, 9]) { const l = lantern(); l.position.set(x, 0, -2); scene.add(l); }
 }
@@ -332,6 +343,40 @@ const SIZE = {
   bush: (n) => ({ w: 2 * n.cam }),
   rock: (n) => ({ w: 2 * n.cam }),
 };
+
+// A house's own plot, as in the old village paintings: a brick or earth yard before the door, a
+// vegetable garden in rows at the side, a banana tree and water jars, a low hedge behind.
+function yard(P) {
+  const g = new THREE.Group(), brick = (Math.abs(P.x * 7 + P.z * 3) | 0) % 2 === 0;
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.05, 3.2), toonTex(brick ? 'stone' : 'dirt', brick ? '#c9785a' : '#d9b57c', 3)); pad.position.set(0, 0.025, 4.0); pad.receiveShadow = true; g.add(pad);
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 3.6), toonTex('dirt', '#8a5a33', 2)); bed.position.set(4.1, 0.06, 0.6); bed.receiveShadow = true; g.add(bed);
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) g.add(part(new THREE.SphereGeometry(0.2, 6, 5), r === 1 ? 0x7fcf4a : 0x4fae3a, 3.35 + r * 0.75, 0.2, -0.95 + k * 0.62, { outline: 0 }));
+  const banana = new THREE.Group(); banana.position.set(-3.6, 0, -1.6);
+  banana.add(part(new THREE.CylinderGeometry(0.12, 0.17, 2.2, 8), 0x8fa64a, 0, 1.1, 0));
+  for (let i = 0; i < 6; i++) { const l = part(new THREE.BoxGeometry(0.42, 0.03, 1.7), i % 2 ? 0x5cbf3a : 0x4aa83a, Math.cos(i) * 0.6, 2.1, Math.sin(i) * 0.6, { outline: 0.04 }); l.rotation.set(-0.5, -i * 1.05, 0, 'YXZ'); banana.add(l); }
+  g.add(banana);
+  for (const x of [-1.9, -1.35]) { g.add(part(new THREE.SphereGeometry(0.34, 10, 8), 0x8a4a2a, x, 0.33, 2.55)); g.add(part(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 10), 0x5a2e1a, x, 0.66, 2.55, { outline: 0 })); } // chum: water jars by the door
+  for (let i = 0; i < 6; i++) { const b = part(new THREE.SphereGeometry(0.55, 8, 6), i % 2 ? 0x4f9a3a : 0x5aa844, -2.6 + i * 1.05, 0.4, -3.0, { outline: 0.03 }); b.scale.y = 0.75; g.add(b); } // hedge behind
+  return g;
+}
+
+function duck(x, z, rot) { // vịt: white body, yellow beak, bobbing with the water's ripples
+  const d = new THREE.Group(); d.position.set(x, 0.12, z); d.rotation.y = rot;
+  const body = part(new THREE.SphereGeometry(0.26, 12, 8), 0xffffff, 0, 0, 0); body.scale.set(0.8, 0.6, 1.2); d.add(body);
+  d.add(part(new THREE.SphereGeometry(0.14, 10, 8), 0xffffff, 0, 0.22, 0.26));
+  d.add(part(new THREE.ConeGeometry(0.06, 0.16, 6), 0xffb02e, 0, 0.2, 0.42, { outline: 0 })).children;
+  d.children[d.children.length - 1].rotation.x = Math.PI / 2;
+  return d;
+}
+
+// Soft hills and tree lines far away, so the view ends in country, not open sea.
+function horizon(scene) {
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2 + (i % 3) * 0.05, r = 122 + (i % 4) * 6;
+    const h = part(new THREE.SphereGeometry(1, 16, 10), i % 2 ? 0x8fbf6a : 0x7aae5c, Math.cos(a) * r, -2, Math.sin(a) * r, { outline: 0, shadow: false });
+    h.scale.set(16 + (i % 5) * 5, 7 + (i % 3) * 4, 12); h.rotation.y = -a; scene.add(h);
+  }
+}
 
 const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
@@ -410,6 +455,7 @@ const PROP = {
   },
   pond() {
     const g = pondOf(5.5);
+    for (const [x, z, r] of [[-2.2, 1.4, 0.5], [-1.4, 2.4, 1.3], [2.6, -1.8, 2.8]]) g.add(duck(x, z, r));
     for (let i = 0; i < 8; i++) { const a = i * 0.8, r = 1.5 + (i % 3); g.add(part(new THREE.CylinderGeometry(0.45, 0.45, 0.03, 12), 0x4fbf55, Math.cos(a) * r, 0.08, Math.sin(a) * r, { outline: 0 })); if (i % 2) g.add(part(new THREE.ConeGeometry(0.18, 0.35, 6), 0xff8fb1, Math.cos(a) * r, 0.3, Math.sin(a) * r)); }
     return g;
   },
@@ -421,14 +467,26 @@ const PROP = {
   },
   river: () => null,
   terrace: () => new THREE.Group(), // rice terraces: only the Polygon World model
-  field(P) {
-    const g = new THREE.Group();
+  field(P) { // paddies between earth dikes (bờ ruộng), ripe gold to the north, young green to the south, a canal on the west
+    const g = new THREE.Group(), dike = 0x9b7a4a, rows = Math.round(P.d / 6.5), step = P.d / rows;
     const water = new THREE.Mesh(new THREE.BoxGeometry(P.w, 0.06, P.d), toon(0x8fd0bf)); water.position.y = 0.02; g.add(water);
-    for (const x of [-P.w / 2, P.w / 2]) g.add(part(new THREE.BoxGeometry(0.6, 0.3, P.d), 0x9b7a4a, x, 0.15, 0, { outline: 0 }));
-    const n = Math.floor(P.w / 0.9) * Math.floor(P.d / 1.0), tuft = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 0.65, 5), toon(0x9ad94a), n), m4 = new THREE.Matrix4();
-    let k = 0;
-    for (let x = -P.w / 2 + 0.6; x < P.w / 2 - 0.4 && k < n; x += 0.9) for (let z = -P.d / 2 + 0.5; z < P.d / 2 && k < n; z += 1) { m4.setPosition(x, 0.33, z); tuft.setMatrixAt(k++, m4); }
-    tuft.count = k; tuft.castShadow = true; g.add(tuft);
+    for (const x of [-P.w / 2, P.w / 2]) g.add(part(new THREE.BoxGeometry(0.6, 0.3, P.d), dike, x, 0.15, 0, { outline: 0 }));
+    for (let i = 0; i <= rows; i++) g.add(part(new THREE.BoxGeometry(P.w, 0.26, 0.5), dike, 0, 0.13, -P.d / 2 + i * step, { outline: 0 }));
+    g.add(part(new THREE.BoxGeometry(0.45, 0.24, P.d), dike, 0, 0.12, 0, { outline: 0 }));
+    const m4 = new THREE.Matrix4(), geo = new THREE.ConeGeometry(0.16, 0.65, 5);
+    const crops = [toon(0xe8c547), toon(0x9ad94a)].map((mat) => new THREE.InstancedMesh(geo, mat, Math.ceil(P.w / 0.9) * Math.ceil(P.d / 1.0)));
+    const used = [0, 0];
+    for (let x = -P.w / 2 + 0.6; x < P.w / 2 - 0.4; x += 0.9) for (let z = -P.d / 2 + 0.5; z < P.d / 2; z += 1) {
+      const fromDike = Math.abs(((z + P.d / 2) % step) - 0), nearDike = fromDike < 0.6 || step - fromDike < 0.6 || Math.abs(x) < 0.5;
+      if (nearDike) continue;
+      const k = z < 0 ? 0 : 1; m4.setPosition(x, 0.33, z); crops[k].setMatrixAt(used[k]++, m4);
+    }
+    crops.forEach((c, k) => { c.count = used[k]; c.castShadow = true; g.add(c); });
+    // irrigation canal with banks, and a plank bridge where the path crosses it
+    const cx = -P.w / 2 - 1.8, canal = new THREE.Mesh(new THREE.PlaneGeometry(1.8, P.d + 2), waterMat(1, [0, -0.15]));
+    canal.material.map.repeat.set(1, 12); canal.rotation.x = -Math.PI / 2; canal.position.set(cx, 0.05, 0); g.add(canal);
+    for (const dx of [-1.15, 1.15]) { const bank = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, P.d + 2), toonTex('dirt', '#c9ab72', 4)); bank.position.set(cx + dx, 0.05, 0); bank.receiveShadow = true; g.add(bank); }
+    g.add(tpart(new THREE.BoxGeometry(2.8, 0.14, 1.4), 'planks', '#a36f3c', cx, 0.24, 0));
     return g;
   },
   stall() {
@@ -442,6 +500,7 @@ const PROP = {
   },
   house(P) {
     const g = house({ roof: P.roof === 'thatch' ? 0xc9a04a : 0xc4522f, thatch: P.roof === 'thatch' });
+    g.add(yard(P));
     if (P.rent) { g.add(signBoard('CHO THUÊ · 20 XU', 3.4, 0, 2.2, 4.6)); g.add(part(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), 0x7a4b1f, 0, 1.1, 4.5)); }
     return g;
   },

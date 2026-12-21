@@ -23,6 +23,7 @@ export const PROPS = [
   { kind: 'caro-table', x: -4, z: -6.5, r: 0.9 },
   { kind: 'bench', x: 9, z: -6, r: 1.1, rot: -0.6 },
   { kind: 'banyan', x: 24, z: -14, r: 2.4 },
+  { kind: 'banyan', x: -13, z: 47, r: 2.4 }, // cây đa đầu làng, just inside the gate
   { kind: 'oaq-board', x: 24, z: -10.5, r: 0.8 },
   { kind: 'loa', x: LOA.x, z: LOA.z, r: 0.5 },
   { kind: 'well', x: -8, z: 10, r: 1.4 },
@@ -183,17 +184,31 @@ export const isFree = (x, z) => !PROPS.some((p) => p.r && Math.hypot(p.x - x, p.
   && !SPOTS.some((p) => Math.hypot(p.x - x, p.z - z) < 4)
   && !ROADS.some(([x1, z1, x2, z2, w]) => distSeg(x, z, x1, z1, x2, z2) < w + 2)
   && !(x > RIVER.x0 - 2 && x < RIVER.x1 + 2)
-  && !(x < -33 && x > -55 && z > -32 && z < 20);
+  && !(x < -33 && x > -60 && z > -33 && z < 21); // the rice field and its canal
 const NATURE_R = { palm: 0.35, bamboo: 0.45, bush: 0.75, rock: 0.75 }; // trunk / base radius at scale 1
 const CANOPY = { palm: 2.4, bamboo: 1.3, bush: 1.0, rock: 0.9, banyan: 5, 'fruit-tree': 2 }; // how wide it looks, for the camera
+// near a villager's daily walk (nothing may grow there)
+const onPath = (x, z) => NPCS.some(({ move: m }) => m.type === 'line' ? distSeg(x, z, m.ax, m.az, m.bx, m.bz) < 2.5
+  : m.type === 'loop' ? Math.abs(Math.hypot(x - m.cx, z - m.cz) - m.r) < 2.5 : Math.hypot(x - m.x, z - m.z) < 2.5);
 export const NATURE = (() => {
   const out = []; let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 260; i++) {
-    const a = rnd() * Math.PI * 2, r = 8 + Math.sqrt(rnd()) * (RADIUS - 12), x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (!isFree(x, z) || out.some((n) => Math.hypot(n.x - x, n.z - z) < n.r + 3)) continue;
-    const k = rnd(), kind = k < 0.3 ? 'palm' : k < 0.5 ? 'bamboo' : k < 0.8 ? 'bush' : 'rock';
+    const a = rnd() * Math.PI * 2, r = 8 + Math.sqrt(rnd()) * (RADIUS - 22), x = Math.cos(a) * r, z = Math.sin(a) * r; // inside the bamboo ring
+    if (!isFree(x, z) || onPath(x, z) || out.some((n) => Math.hypot(n.x - x, n.z - z) < n.r + 3)) continue;
+    const k = rnd(), kind = k < 0.35 ? 'palm' : k < 0.85 ? 'bush' : 'rock'; // bamboo grows only in the groves below
     const rot = rnd() * 6, scale = 0.8 + rnd() * 0.5;
     out.push({ kind, x, z, rot, scale, r: NATURE_R[kind] * scale, cam: CANOPY[kind] * scale });
+  }
+  // lũy tre: two staggered rows of bamboo clumps ringing the island, open where roads and the river leave
+  // (clumps 3.4 apart: you can slip between two, but never get squeezed into one)
+  for (const [rr, off] of [[RADIUS - 4, 0], [RADIUS - 7.5, 0.5]]) {
+    const n = Math.floor((2 * Math.PI * rr) / 3.4);
+    for (let i = 0; i < n; i++) {
+      const a = ((i + off) / n) * Math.PI * 2, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+      if (!isFree(x, z) || PROPS.some((p) => p.r && Math.hypot(p.x - x, p.z - z) < p.r + 6) || out.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2.9)) continue;
+      const scale = 0.9 + rnd() * 0.3;
+      out.push({ kind: 'bamboo', x, z, rot: rnd() * 6, scale, r: NATURE_R.bamboo * scale, cam: CANOPY.bamboo * scale, grove: true });
+    }
   }
   return out;
 })();
@@ -234,6 +249,8 @@ export function stepPlayer(p, mx, mz, dt, t = 0) {
   const speed = SPEED * (p.swim ? 0.55 : p.ride ? 1.5 : 1); // swimming is slow, the buffalo is quick
   q.x += (mx * speed + (q.kx || 0)) * dt; q.z += (mz * speed + (q.kz || 0)) * dt;
   q.kx = (q.kx || 0) * Math.max(0, 1 - dt * 5); q.kz = (q.kz || 0) * Math.max(0, 1 - dt * 5);
+  const d0 = Math.hypot(q.x, q.z);
+  if (d0 > RADIUS) { q.x *= RADIUS / d0; q.z *= RADIUS / d0; } // the shore first, so the bamboo ring can still push you off it
   for (const o of COLLIDERS) pushOut(q, o.x, o.z, o.r + HAT); // hat brim is ~1 wide, keep it clear of trunks and walls
   for (const n of NPCS) {
     const s = npcPos(n, t);
