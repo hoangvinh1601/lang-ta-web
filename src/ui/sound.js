@@ -9,6 +9,7 @@ const KEY = 'langta.music';
 const SFX = {
   step: ['footstep00', 'footstep02', 'footstep04', 'footstep06'], coin: ['handleCoins', 'handleCoins2'],
   cloth: ['cloth1'], page: ['bookFlip1'], door: ['doorOpen_1'], close: ['doorClose_1'], chop: ['chop'], pot: ['metalPot1'], drop: ['dropLeather'],
+  bell: ['bell'], splash: ['splash'], // made from sums of sines and filtered noise (lang-ta-godot)
 };
 const music = new Audio(); music.loop = true; music.volume = 0.35;
 let sfxVol = 1;

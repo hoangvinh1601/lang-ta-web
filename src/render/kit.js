@@ -5,7 +5,7 @@ import { THREE, toonOf, toonVC } from './models.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 
 const BASE = new URL('../../assets/models/', import.meta.url);
-const file = (n) => `${n.includes('/') ? n : 'kenney/' + n}.glb`;
+const file = (n) => n.startsWith('vn/') ? `${n}.gltf` : `${n.includes('/') ? n : 'kenney/' + n}.glb`; // vn/: our village kit (tools in lang-ta-godot), metres, shared textures
 const cache = new Map(), loaded = new Map();
 
 // Kenney greens lean blue-teal; turn them into the warm leaf green of a Vietnamese village.
@@ -45,10 +45,10 @@ function loadKit(names) {
 
 // A copy of a loaded model, scaled so its height is h (or its width is w), standing on y = 0.
 // thin < 1 squeezes it sideways (bamboo stems).
-export function kitPiece(name, { h, w, thin = 1, origin = false } = {}) { // origin: keep the model's own ground level
+export function kitPiece(name, { h, w, thin = 1, origin = false, k: k0 } = {}) { // origin: keep the model's own ground level; k: scale as is
   const p = loaded.get(name);
   if (!p) return null;
-  const k = h ? h / p.size.y : w / Math.max(p.size.x, p.size.z);
+  const k = k0 || (h ? h / p.size.y : w / Math.max(p.size.x, p.size.z));
   const g = new THREE.Group(), c = p.scene.clone(true);
   c.scale.set(k * thin, k, k * thin); c.position.y = origin ? 0 : -p.minY * k; g.add(c);
   return g;

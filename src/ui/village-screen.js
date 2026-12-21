@@ -143,6 +143,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     if (Math.hypot(q.x - s.player.x, q.z - s.player.z) < 6) interact(n); else say(n.id, 'Lại đây chơi nè!', 2.5);
   });
 
+  let splashT = 0;
   function tick(now) {
     if (!running) return;
     const dt = Math.min(0.1, (now - last) / 1000 || 0);
@@ -154,8 +155,9 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       s.vel.x += (mx - s.vel.x) * k; s.vel.z += (mz - s.vel.z) * k;
       s.moving = Math.hypot(s.vel.x, s.vel.z) > 0.08;
       if (s.moving && !s.player.swim && !s.player.ride && (stepT -= dt) <= 0) { sound('step', 0.25); stepT = 0.36; }
-      const step = stepPlayer(s.player, s.vel.x, s.vel.z, dt, s.t);
+      const step = stepPlayer(s.player, s.seat ? 0 : s.vel.x, s.seat ? 0 : s.vel.z, dt, s.t); // seated: the action button gets you up
       s.player = step.p;
+      if (s.player.wade && s.moving && (splashT -= dt) <= 0) { sound('splash', 0.35); splashT = 0.5; }
       if (step.event?.type === 'rope') { say(step.event.npc, 'Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!', 2.5); say('me', 'Bị dây quất văng ra!', 1.5); view.shake(0.35); }
     }
     chatter();

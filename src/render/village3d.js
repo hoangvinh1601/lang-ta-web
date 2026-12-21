@@ -2,8 +2,9 @@
 // Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
 import { THREE, part, tpart, toon, toonTex, waterMat, ripples, createStage, island, palm, bamboo, bush, house, dinh, banyan, haystack, buffalo, dog, bicycle, lantern, bunting, chibi, animateChibi } from './models.js';
 import { ready, kitPiece, kitInstances } from './kit.js';
+import { sound } from '../ui/sound.js';
 import { animateBuffalo, tickHerd } from './people.js';
-import { NPCS, PROPS, ROADS, RIVER, RADIUS, NATURE, isFree, cameraSpot, camHeight, npcPos, activity, isMoving } from '../game/village.js';
+import { NPCS, PROPS, ROADS, RIVER, RADIUS, NATURE, WALLED, isFree, insideOf, groundY, cameraSpot, camHeight, npcPos, activity, isMoving } from '../game/village.js';
 import { SPOTS, CROPS } from '../game/life.js';
 
 export function createVillageView(canvas) {
@@ -58,6 +59,28 @@ export function createVillageView(canvas) {
     }
   }
 
+  let feet = 0, indoors = null;
+  // the building whose walls and roof cover (x, z), grown by the roof's overhang
+  function nearBuilding(x, z) {
+    for (const P of live.roofs.keys()) { const W = WALLED[P.kind], c = Math.cos(P.rot || 0), sn = Math.sin(P.rot || 0), dx = x - P.x, dz = z - P.z; if (Math.abs(dx * c - dz * sn) < W.w / 2 + 1.6 && Math.abs(dx * sn + dz * c) < W.d / 2 + 2.6) return P; }
+    return null;
+  }
+  // the swing, the bell and the garden gate move; a seated player rides the swing
+  function use(s, dt) {
+    const was = indoors; indoors = insideOf(s.player.x, s.player.z);
+    if (indoors !== was && indoors) sound('door', 0.25);
+    for (const w of live.swings) {
+      const on = s.seat?.P === w.P && s.seat.kind === 'swing';
+      if (on && !w.pushed) { w.v = 1.4; w.pushed = true; } if (!on) w.pushed = false;
+      w.v += -9.8 / 1.95 * Math.sin(w.a) * dt; if (on && Math.abs(w.a) < 0.05 && Math.abs(w.v) < 1.2) w.v += Math.sign(w.v || 1) * 8 * dt;
+      w.v *= 1 - dt * (on ? 0.15 : 0.6); w.a += w.v * dt; w.seat.rotation.x = w.a;
+      if (on) { const r = w.P.rot || 0; s.player.x = w.P.x + Math.sin(r) * Math.sin(w.a) * 1.95; s.player.z = w.P.z + Math.cos(r) * Math.sin(w.a) * 1.95; s.seatY = 0.65 + (1 - Math.cos(w.a)) * 1.95; }
+    }
+    if (s.seat?.kind === 'bed') s.seatY = 0.08;
+    if (!s.seat) s.seatY = null;
+    for (const b of live.bells) { if (b.ring) { b.v = 2.2; b.ring = false; } b.v += -9.8 * Math.sin(b.a) * dt; b.v *= 1 - dt * 0.8; b.a += b.v * dt; b.bell.rotation.x = b.a; }
+    for (const g of live.gates) { const near = Math.hypot(s.player.x - g.x, s.player.z - g.z) < 2.4; g.a += ((near ? 1.6 : 0) - g.a) * Math.min(1, dt * 4); g.hinge.rotation.y = g.a; }
+  }
   function draw(s, dt) {
     const t = s.t;
     for (const n of NPCS) {
@@ -65,7 +88,7 @@ export function createVillageView(canvas) {
       // only draw villagers near the player: the map is large
       g.visible = Math.hypot(q.x - s.player.x, q.z - s.player.z) < 70;
       if (!g.visible) continue;
-      g.position.set(q.x, 0, q.z);
+      g.position.set(q.x, groundY(q.x, q.z), q.z);
       const near = !busy && Math.hypot(s.player.x - q.x, s.player.z - q.z) < 6;
       g.rotation.y = moving ? q.face : near ? Math.atan2(s.player.x - q.x, s.player.z - q.z) : q.face;
       animateChibi(g.userData.body, t, moving && !n.bicycle, n.bicycle || n.paper ? 'sit' : busy && (n.cooking || n.craft) ? 'interact-right' : n.fishing ? 'holding-right' : null);
@@ -74,9 +97,12 @@ export function createVillageView(canvas) {
     for (const p of plots.values()) if (p.mark) { p.mark.rotation.y = t * 2; p.mark.position.y = 1.4 + Math.sin(t * 3) * 0.12; }
     cam.face += angleDiff(s.player.face, cam.face) * Math.min(1, dt * 12); // turn smoothly
     // swimming sits low in the water, riding sits on the buffalo, climbing lifts you up the trunk
-    const y = s.player.swim ? -0.95 + Math.sin(t * 4) * 0.06 : s.player.ride ? 0.95 : s.lift || 0;
+    use(s, dt);
+    const floor = groundY(s.player.x, s.player.z); feet += (floor - feet) * Math.min(1, dt * 10); // step up onto a plinth, not a jump
+    const y = s.player.swim ? -0.95 + Math.sin(t * 4) * 0.06 : s.player.ride ? 0.95 : s.player.wade ? -0.45 : s.seatY ?? (s.lift || 0) + feet;
+    if (s.seat?.face != null) cam.face = s.seat.face;
     player.position.set(s.player.x, y, s.player.z); player.rotation.y = cam.face;
-    animateChibi(player, t, s.moving, s.working ? 'interact-right' : s.player.ride ? 'sit' : null);
+    animateChibi(player, t, s.moving && !s.seat, s.working ? 'interact-right' : s.player.ride || s.seat ? 'sit' : null);
     mount.visible = !!s.player.ride; mount.position.set(s.player.x, 0, s.player.z); mount.rotation.y = cam.face;
     animateBuffalo(mount, s.moving); tickHerd(t);
     for (const b of targets) { b.rotation.y = t * 2; b.position.y = 7 + Math.sin(t * 3) * 0.3; }
@@ -92,6 +118,9 @@ export function createVillageView(canvas) {
       if (view.firstPerson) {
         camera.position.set(p.x + fx * 0.3, 1.7, p.z + fz * 0.3);
         camera.lookAt(p.x + fx * 6, 1.4, p.z + fz * 6);
+      } else if (indoors) { // the roof lifts away and the camera looks down into the room
+        camera.position.set(p.x - fx * 3.4, p.y + 5.2, p.z - fz * 3.4);
+        camera.lookAt(p.x, p.y + 0.9, p.z);
       } else {
         // slide in fast when something is behind, back out slowly: no popping
         const want = cameraSpot(p.x, p.z, cam.yaw).d;
@@ -102,6 +131,10 @@ export function createVillageView(canvas) {
         camera.lookAt(p.x + fx * 2.5, 1.2 + up, p.z + fz * 2.5);
       }
       stage.follow(p.x, p.z, dt);
+      // roofs: the one you are under, and any between the camera and you, lift away
+      const hide = new Set(); if (indoors) hide.add(indoors);
+      for (let i = 0; i < 6 && !view.firstPerson; i++) { const k = i / 6, b = nearBuilding(camera.position.x + (p.x - camera.position.x) * k, camera.position.z + (p.z - camera.position.z) * k); if (b && camera.position.y + (p.y - camera.position.y) * k < 6.5) hide.add(b); }
+      for (const [P, roof] of live.roofs) roof.visible = !hide.has(P);
     }
     stage.renderer.render(scene, camera);
   }
@@ -238,6 +271,7 @@ function buildSpots(scene) {
 
 // ---------- world ----------
 function build(scene) {
+  live.roofs.clear(); live.swings.length = live.bells.length = live.gates.length = 0; stalls = 0;
   const ground = new THREE.Mesh(new THREE.CircleGeometry(RADIUS + 4, 72), toonTex('meadow', '#80cf62', 24));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
   const beach = part(new THREE.CylinderGeometry(RADIUS + 6, RADIUS + 9, 1, 72), 0xf7e0a3, 0, -0.55, 0, { outline: 0, shadow: false });
@@ -276,7 +310,7 @@ function build(scene) {
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const free = (x, z) => isFree(x, z) && !NATURE.some((n) => Math.hypot(n.x - x, n.z - z) < n.r + 0.3);
   flowers(scene, free, rnd);
-  ready(Object.values(KIT).flat()).then(() => {
+  ready([...Object.values(KIT).flat(), ...VN]).then(() => {
     const pick = (list, i) => list[i % list.length];
     spots.forEach(({ g, n }, i) => {
       const k = KIT[n.kind], o = kitPiece(pick(k, i), SIZE[n.kind](n));
@@ -288,8 +322,21 @@ function build(scene) {
       const old = scene.children.find((c) => c.userData.prop === P); if (old) { old.clear(); old.add(o); }
     }
     for (const P of PROPS) {
-      const sw = SWAP[P.kind], o = sw && kitPiece(sw[0], sw[1]); if (!o) continue;
-      const old = scene.children.find((c) => c.userData.prop === P); if (old) { old.clear(); old.add(o); if (sw[2]) old.add(sw[2]()); }
+      const sw = SWAP[P.kind]?.(P), o = sw && kitPiece(sw[0], sw[1]); if (!o) continue;
+      const old = scene.children.find((c) => c.userData.prop === P); if (!old) continue;
+      old.clear(); old.add(o); if (sw[2]) old.add(sw[2]());
+      const roof = o.getObjectByName('roof'), seat = o.getObjectByName('seat'), bell = o.getObjectByName('bell');
+      if (roof && WALLED[P.kind]) live.roofs.set(P, roof);
+      if (seat) live.swings.push({ P, seat, a: 0, v: 0 });
+      if (bell) live.bells.push({ P, bell, a: 0, v: 0 });
+    }
+    for (const P of PROPS.filter((p) => p.kind === 'fence')) { // bamboo fence round the garden, its gate opens as you come near
+      const g = scene.children.find((c) => c.userData.prop === P), hw = P.w / 2, hd = P.d / 2;
+      for (const [x, z, rot, len] of [[0, -hd, 0, P.w], [-hw, 0, Math.PI / 2, P.d], [hw, 0, Math.PI / 2, P.d], [-(hw + 0.9) / 2, hd, 0, hw - 0.9], [(hw + 0.9) / 2, hd, 0, hw - 0.9]]) {
+        const f = kitPiece('vn/hang-rao', AS_IS); if (!f) break; f.position.set(x, 0, z); f.rotation.y = rot; f.scale.x = len / 4; g.add(f);
+      }
+      const hinge = new THREE.Group(); hinge.position.set(-0.9, 0, hd); const leaf = kitPiece('vn/hang-rao', AS_IS);
+      if (leaf) { leaf.scale.x = 0.45; leaf.position.x = 0.9; hinge.add(leaf); g.add(hinge); live.gates.push({ x: P.x, z: P.z + hd, hinge, a: 0 }); }
     }
     for (let i = 0, n = 13; i < n; i++) { // stepping stones from the đình yard to Chùa Một Cột
       const f = i / (n - 1), o = kitPiece(KIT.stones[i % 3], { w: 0.9 + (i % 2) * 0.2 }); if (!o) break;
@@ -327,8 +374,24 @@ const KIT = {
   grass: ['nature/Grass_Common_Short', 'nature/Plant_1', 'nature/Clover_1', 'nature/Grass_Wispy_Short', 'nature/Flower_3_Group', 'flower_redA', 'flower_yellowA', 'nature/Clover_2', 'nature/Mushroom_Common'],
   stones: ['nature/RockPath_Round_Small_1', 'nature/RockPath_Round_Small_2', 'nature/RockPath_Round_Small_3', 'nature/Pebble_Round_1', 'nature/Pebble_Round_2', 'nature/Pebble_Round_3', 'nature/Pebble_Round_4', 'nature/Rock_Medium_1'],
 };
-// props whose simple shape is swapped for a Polygon World model once it loads
-const SWAP = { chua: ['pw/chua-mot-cot', { h: 9.3, origin: true }, () => pondOf(4.6, 0.9)], terrace: ['pw/ruong-bac-thang', { w: 17 }] };
+// props whose simple shape is swapped for a model once it loads: Polygon World, or our village kit (vn/, in metres)
+const AS_IS = { k: 1, origin: true };
+let stalls = 0;
+const SWAP = {
+  chua: () => ['pw/chua-mot-cot', { h: 9.3, origin: true }, () => pondOf(4.6, 0.9)], terrace: () => ['pw/ruong-bac-thang', { w: 17 }],
+  house: (P) => [P.roof === 'thatch' ? 'vn/nha-tranh' : 'vn/nha-ngoi', AS_IS, () => houseExtras(P)],
+  dinh: () => ['vn/dinh', AS_IS], school: () => ['vn/truong', AS_IS, () => signBoard('TRƯỜNG LÀNG', 3, 0, 3.4, 2.75)],
+  gate: () => ['vn/cong-lang', AS_IS, () => signBoard('LÀNG TA', 2.4, 0, 4.6, 0.72)], well: () => ['vn/gieng', AS_IS],
+  stall: () => [`vn/sap-cho-${stalls++ % 4}`, AS_IS], stage: () => ['vn/san-khau', AS_IS, () => signBoard('QUAN HỌ', 2.4, 0, 4.25, -2.2)],
+  kiln: () => ['vn/lo-gom', AS_IS], mieu: () => ['vn/mieu', AS_IS], haystack: () => ['vn/cay-rom', AS_IS],
+  bench: () => ['vn/chong-tre', AS_IS], chong: () => ['vn/chong-tre', AS_IS], swing: () => ['vn/xich-du', AS_IS], bell: () => ['vn/gac-chuong', AS_IS],
+};
+function houseExtras(P) { // the yard in front, and the rent sign
+  const g = new THREE.Group(); const y = yard(P); y.position.z += 1.2; g.add(y);
+  if (P.rent) { g.add(signBoard('CHO THUÊ · 20 XU', 3.4, 0, 2.2, 5.2)); g.add(part(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), 0x7a4b1f, 0, 1.1, 5.1)); }
+  return g;
+}
+export const live = { roofs: new Map(), swings: [], bells: [], gates: [] }; // parts that move or hide, found once the kit loads
 // Round water with a sandy bank, flowing ripples (the đình pond, the pagoda's pond).
 function pondOf(r, bank = 0.8) {
   const g = new THREE.Group();
@@ -338,6 +401,7 @@ function pondOf(r, bank = 0.8) {
   g.add(ripples(r));
   return g;
 }
+const VN = ['nha-ngoi', 'nha-tranh', 'dinh', 'truong', 'cong-lang', 'gieng', 'sap-cho-0', 'sap-cho-1', 'sap-cho-2', 'sap-cho-3', 'san-khau', 'lo-gom', 'mieu', 'cay-rom', 'chong-tre', 'xich-du', 'gac-chuong', 'hang-rao'].map((n) => 'vn/' + n);
 const SIZE = {
   palm: (n) => ({ h: 6.5 * n.scale }),
   bush: (n) => ({ w: 2 * n.cam }),
@@ -406,6 +470,7 @@ function flowers(scene, free, rnd) {
 
 const wood = '#b7793f';
 const PROP = {
+  swing: () => new THREE.Group(), bell: () => new THREE.Group(), chong: () => new THREE.Group(), fence: () => new THREE.Group(),
   gate() {
     const g = new THREE.Group();
     for (const x of [-2.6, 2.6]) { g.add(tpart(new THREE.BoxGeometry(0.8, 4.4, 0.8), 'plaster', '#f0e2c0', x, 2.2, 0)); g.add(part(new THREE.ConeGeometry(0.5, 0.6, 4), 0xc0392b, x, 4.7, 0)); }

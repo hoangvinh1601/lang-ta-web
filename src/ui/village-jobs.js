@@ -6,6 +6,8 @@ import { ITEMS, SPOTS, SPOT_NAME, DECOR_SLOTS } from '../game/life.js';
 import * as J from '../game/jobs.js';
 import { createInterior } from '../render/interior3d.js';
 import { sound } from './sound.js';
+import { PROPS } from '../game/village.js';
+import { live } from '../render/village3d.js';
 
 const JOB_KINDS = new Set(['plough', 'transplant', 'dance', 'ride', 'paper', 'catch', 'rent', 'build']);
 
@@ -58,6 +60,13 @@ export function createJobs({ root, s, life, say, save, view, clock }) {
   // Things that are not spots: a fruit tree to climb, a house on the paper round.
   function free() {
     const p = s.player;
+    if (s.seat) return { label: 'Đứng dậy', run: () => { s.seat = null; } };
+    for (const P of PROPS) {
+      const d = Math.hypot(P.x - p.x, P.z - p.z);
+      if (P.kind === 'bell' && d < 2.6) return { label: 'Đánh chuông', run: () => { const b = live.bells.find((x) => x.P === P); if (b) b.ring = true; sound('bell', 0.6); say('me', 'Boong… boong…', 2); } };
+      if (P.kind === 'swing' && d < 2) return { label: 'Đánh đu', run: () => { s.seat = { kind: 'swing', P, face: (P.rot || 0) + Math.PI }; say('me', 'Đu cao nào!', 2); } };
+      if ((P.kind === 'chong' || P.kind === 'bench') && d < 1.9) return { label: 'Ngồi nghỉ', run: () => { const r = P.rot || 0; s.seat = { kind: 'bed', P, face: r + Math.PI }; s.player = { ...p, x: P.x, z: P.z }; } };
+    }
     if (life.route) for (const h of J.HOUSES) if (life.route.left.includes(h.id) && Math.hypot(h.x - p.x, h.z - p.z) < J.DOOR_RANGE) {
       return { label: 'Bỏ báo vào nhà này', run: () => { const r = J.deliver(life, h.id); save(); targets(); say('me', r.finished ? `Giao xong cả 3 tờ! Được thêm ${r.xu} xu.` : `Giao rồi, +${r.xu} xu. Còn ${life.route.left.length} nhà.`, 3); } };
     }

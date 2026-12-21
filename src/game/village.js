@@ -96,6 +96,12 @@ export function wallPosts(p) {
   postsAlong(p, -hw, hd, -door, hd, out); postsAlong(p, door, hd, hw, hd, out); // front, either side of the door
   return out;
 }
+// height of the floor under a point: house plinths and porches, the đình's terrace, the school's (you step up onto them)
+export const FLOOR_Y = { house: 0.35, dinh: 0.73, school: 0.5 };
+export function groundY(x, z) {
+  for (const p of PROPS) { const W = WALLED[p.kind]; if (!W) continue; const q = local(p, x, z); if (Math.abs(q.x) < W.w / 2 + 0.5 && Math.abs(q.z) < W.d / 2 + 1.2) return FLOOR_Y[p.kind]; }
+  return 0;
+}
 // the walled building the point is inside, if any (a little inside the walls)
 export function insideOf(x, z) {
   return PROPS.find((p) => { const W = WALLED[p.kind]; if (!W) return false; const q = local(p, x, z); return Math.abs(q.x) < W.w / 2 - 0.25 && Math.abs(q.z) < W.d / 2 - 0.25; }) || null;
