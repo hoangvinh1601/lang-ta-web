@@ -8,7 +8,7 @@ Trạng thái: **Xong** (đã kiểm) · **Một phần** · **Chưa**
 ## A. Nền tảng và cách làm
 | # | Góp ý | Trạng thái | Kiểm tra |
 |---|---|---|---|
-| A1 | Hai bản: web để giới thiệu, Godot để làm app thương mại | Một phần | Bản Godot mới có Caro; đã xuất được bản web một luồng (gh-pages), chờ bật GitHub Pages |
+| A1 | Hai bản: web để giới thiệu, Godot để làm app thương mại | Một phần | Bản Godot mới có Caro; có link chơi trên web |
 | A2 | Code rõ ràng, chia thư mục, dễ test, có test, chạy demo được | Xong | `npm test`, CI trên GitHub |
 | A3 | Máy chủ thử tải nhiều người | Xong | `npm run loadtest` (400 người, 50 phòng) |
 | A4 | Đưa lên GitHub để gửi bạn bè chơi thử | Xong | Link GitHub Pages |
@@ -94,4 +94,4 @@ Trạng thái: **Xong** (đã kiểm) · **Một phần** · **Chưa**
 | G3 | Hồ vuông dán trên cỏ, cầu thang chùa không khớp mặt đất | Một phần | Bỏ tấm nước vuông, chùa đứng trên cột giữa hồ tròn có bờ đá; test mô hình đứng trên mặt đất. Chưa chụp lại được |
 | G4 | Bố cục chưa cân đối, làm theo tranh làng quê | Một phần | Lũy tre quanh làng, sân gạch/sân đất, vườn rau, chuối, chum trước mỗi nhà, đường đất nối nhà ra đường, ruộng chia bờ có kênh và cầu ván, cây đa đầu làng, vịt trong ao, đồi xa thay biển, nắng chiều. Chưa chụp lại được |
 | G5 | Nhạc nền có chỗ chọn bài | Xong | Nút "Nhạc" trên thanh trên cùng: 6 bài và tắt |
-| G6 | Bản Godot có link chơi thử | Một phần | Xuất web được, đã đẩy lên nhánh gh-pages; cần bật GitHub Pages một lần trong Settings |
+| G6 | Bản Godot có link chơi thử | Một phần | https://hoangvinh1601.github.io/lang-ta-godot/ đã chạy (bản một luồng, không cần header đặc biệt); mới có Caro như trước, chưa có làng |
