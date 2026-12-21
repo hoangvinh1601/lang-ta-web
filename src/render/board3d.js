@@ -239,7 +239,7 @@ function oaqBoard(scene, TOP) {
 function makeHand(skin = SKIN) {
   const g = new THREE.Group();
   g.add(part(new THREE.BoxGeometry(0.62, 0.2, 0.7), skin, 0, 0, 0));
-  g.add(part(new THREE.CylinderGeometry(0.3, 0.33, 0.5, 12), 0xf7f2e4, 0, 0.05, 0.6, { outline: 0.03 })).children.at(-1).rotation.x = Math.PI / 2; // áo sleeve
+  g.add(part(new THREE.CylinderGeometry(0.2, 0.22, 0.28, 12), 0xf7f2e4, 0, 0.02, 0.48, { outline: 0.02 })).children.at(-1).rotation.x = Math.PI / 2; // a short sleeve cuff, so the hand stays the main thing
   g.fingers = [];
   for (let i = 0; i < 4; i++) {
     const pivot = new THREE.Group(); pivot.position.set(-0.23 + i * 0.155, 0, -0.33);
