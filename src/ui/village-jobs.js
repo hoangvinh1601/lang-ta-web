@@ -1,3 +1,4 @@
+import { dailyGoals } from '../game/daily.js';
 // Village jobs and pastimes on the village screen: what the action button does near a job spot,
 // a fruit tree or a house on your paper round; quizzes for singing and poetry; the hand-fishing
 // swing; your house (rent, build, go in, decorate); and the "Việc làng" list of everything to do.
@@ -138,8 +139,8 @@ export function createJobs({ root, s, life, say, save, view, clock }) {
   function list() {
     const rows = [
       ['Nói chuyện với dân làng', 'Lại gần ai đó. Người đang bận (nhảy dây, đọc báo, nấu cơm…) phải đợi xong việc.'],
-      ['Chơi Caro, Ô ăn quan, Cờ gánh', 'Tí Lém ở sân đình, Bà Năm dưới gốc đa, Ông Tư ở sân đình. Ô ăn quan cần nhặt đủ sỏi trước.'],
-      ['Nhặt sỏi, đá quan', 'Các đống sỏi có dấu vàng gần Bà Năm và bờ sông.'],
+      ['Chơi Caro, Ô ăn quan, Cờ gánh', 'Tí Lém ở sân đình, Bà Năm dưới gốc đa, Ông Tư ở sân đình. Chưa có sỏi thì chơi bằng bộ mượn của Bà Năm.'],
+      ['Nhặt sỏi, đá quan', 'Các đống sỏi có dấu vàng gần Bà Năm và bờ sông. Đủ bộ riêng được thưởng 10 xu.'],
       ['Trồng rau, thu hoạch', 'Vườn rau cạnh nhà Bà Ba. Hạt giống mua ở chợ Cô Lan.'],
       ['Câu cá, bắt cá bằng tay', 'Bến câu bên sông và bờ ao chùa; bắt cá ở bờ ao phía tây.'],
       ['Bơi', 'Đi thẳng xuống sông là bơi. Qua cầu thì khỏi ướt.'],
@@ -153,7 +154,8 @@ export function createJobs({ root, s, life, say, save, view, clock }) {
       ['Thuê nhà, xây nhà, trang trí', `Nhà cho thuê (${J.RENT} xu) gần giữa làng; đất xây nhà (${J.BUILD} xu) cạnh cánh đồng. Đồ đạc mua ở chợ.`],
       ['Bán, mua, tặng quà', 'Túi đồ: bán và mua ở chợ Cô Lan, tặng quà cho người đang nói chuyện.'],
     ];
-    open(`<h3>Việc làng</h3>${rows.map(([a, b]) => `<div class="job"><b>${a}</b><span>${b}</span></div>`).join('')}`);
+    const goals = dailyGoals(life).map((g) => `<div class="job"><b>${g.have >= g.need ? '✓ ' : ''}${g.text}</b><span>${g.have}/${g.need} · 5 xu</span></div>`).join('');
+    open(`<h3>Việc hôm nay</h3>${goals}<p class="hint-small">Xong cả ba được thêm 5 xu. Mai có việc mới.</p><h3>Việc làng</h3>${rows.map(([a, b]) => `<div class="job"><b>${a}</b><span>${b}</span></div>`).join('')}`);
   }
 
   homeView(); targets();

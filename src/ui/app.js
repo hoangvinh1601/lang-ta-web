@@ -48,7 +48,7 @@ village.setAvatar(avatar);
 // The same three modes for every game; the 3D field is built game by game.
 // Board-only games (Ô ăn quan, Cờ gánh) are one on one: against the computer or PK with another player.
 function openModes(game) {
-  if (game === 'o-an-quan' && !village.hasOaqSet()) { show('village'); village.say('me', `Phải đi nhặt đủ bộ sỏi đã (${village.oaqNeed()}). Sỏi ở mấy đống có dấu vàng gần chỗ Bà Năm và bờ sông.`, 6); return; }
+  if (game === 'o-an-quan' && !village.hasOaqSet()) toast(`Chơi bằng bộ sỏi mượn của Bà Năm. Nhặt đủ bộ của riêng mình (${village.oaqNeed()}) để được thưởng 10 xu.`);
   pick.game = game;
   $('#home h2').textContent = GAME_INFO[game].name;
   $('#modes').innerHTML = '';
@@ -333,6 +333,7 @@ function result(s, me) {
     .map((p) => `<tr><td><span class="dot" style="background:${TEAMS[p.team].color}"></span>${escapeHtml(p.name)}${p.bot ? ' (máy)' : ''}</td><td>${p.points} điểm</td></tr>`).join('');
   const won = me && s.winner === me.team;
   if (won) village.reward(5); // winning a match earns xu to spend in the village
+  village.goal('game');
   box.innerHTML = `<h3>${title}</h3>${won ? '<p>Bạn được thưởng 5 xu!</p>' : ''}<table>${rows}</table><div class="row"><button class="big" id="again">Chơi lại</button><button id="home-btn">Về làng</button></div>`;
   box.hidden = false;
   $('#again').onclick = () => { if (run.session.room) stop(); else play(localSession(config(), playerName())); };

@@ -79,6 +79,8 @@ function make(l = {}, g = new THREE.Group()) {
   (ud.legs ||= []).splice(0, 2, bones['leg-right'], bones['leg-left']);
   Object.assign(ud, { hat, head: bones.head, torso: bones.torso, mixer, actions, cur: 'idle', last: null, look: l });
   if (l.scale) g.scale.setScalar(l.scale);
+  const tall = { thap: 0.9, cao: 1.1 }[l.height] || 1, wide = { gay: 0.88, tron: 1.15 }[l.build] || 1;
+  m.scale.set(SIZE * wide, SIZE * tall, SIZE * wide);
   return g;
 }
 

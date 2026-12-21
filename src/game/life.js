@@ -1,3 +1,4 @@
+import { normalizeDaily } from './daily.js';
 // Village life: money (xu), a bag of items, garden plots, fishing, selling at the market, gifts.
 // Pure data so it is testable; the screen saves it on this device.
 export const ITEMS = {
@@ -45,6 +46,7 @@ export const newLife = () => ({ xu: 10, bag: { 'hat-rau': 2 }, plots: {}, friend
 export function normalizeLife(l) {
   const out = newLife();
   if (!l || typeof l !== 'object') return out;
+  const d = normalizeDaily(l.daily); if (d) out.daily = d;
   if (Number.isFinite(l.xu) && l.xu >= 0) out.xu = Math.floor(l.xu);
   out.bag = {};
   for (const [k, v] of Object.entries(l.bag || {})) if (ITEMS[k] && Number.isInteger(v) && v > 0) out.bag[k] = v;

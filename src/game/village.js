@@ -2,7 +2,7 @@ import { SPOTS } from './life.js';
 // Village map (1975–2000 countryside): layout, villagers, their daily activities, collisions.
 // Pure data + maths so it runs in tests and in every client. World units are metres; x east, z south.
 export const RADIUS = 92;            // walkable island
-export const SPAWN = { x: 0, z: 46, face: Math.PI };
+export const SPAWN = { x: 0, z: 41, face: Math.PI }; // far enough inside the gate that the camera starts at full distance
 export const TALK_RANGE = 4;
 export const SPEED = 6;
 export const BODY = 0.7;             // radius of a person
