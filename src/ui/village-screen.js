@@ -92,6 +92,10 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     if (r && !r.ok) say('me', r.reason, 2.5);
     save(); openBag();
   };
+  // one panel at a time: any top button or Escape closes the open ones first
+  const closePanels = () => root.querySelectorAll('#bag, #settings, .jobbox').forEach((el) => { el.hidden = true; });
+  root.querySelector('.row').addEventListener('click', closePanels, true);
+  addEventListener('keydown', (e) => { if (e.code === 'Escape') closePanels(); });
   root.querySelector('#bag-btn').onclick = openBag;
   root.querySelector('#set-btn').onclick = () => openSettings(root.querySelector('#settings'));
   const jobs = createJobs({ root, s, life, say, save, view, clock });
