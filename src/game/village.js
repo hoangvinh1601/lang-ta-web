@@ -1,69 +1,201 @@
-// Village map (1975–2000 countryside): who stands where, how they move, what they say, what they open.
-// Pure data + maths so it runs in tests and in both clients. World units are metres.
-export const RADIUS = 30;          // walkable island
-export const SPAWN = { x: 0, z: 18, face: Math.PI }; // inside the gate, so the camera is not behind it
+// Village map (1975–2000 countryside): layout, villagers, their daily activities, collisions.
+// Pure data + maths so it runs in tests and in every client. World units are metres; x east, z south.
+export const RADIUS = 92;            // walkable island
+export const SPAWN = { x: 0, z: 46, face: Math.PI };
 export const TALK_RANGE = 4;
-export const SPEED = 5;
+export const SPEED = 6;
+export const BODY = 0.7;             // radius of a person
+export const RIVER = { x0: 38, x1: 44, bridge: 2.2 }; // river band, bridge at z in [-bridge, bridge]
 
-// move: still | line (a <-> b) | loop (circle). action: caro opens the game menu.
+// Roads as straight segments [x1, z1, x2, z2, width]; the ring road is drawn separately.
+export const ROADS = [
+  [0, 58, 0, -20, 3.5], [0, 0, 38, 0, 3], [44, 0, 88, 0, 3.5], [0, 58, -52, 50, 3], [14, 40, 42, 70, 3], [-36, 0, -10, 0, 2.5],
+];
+export const RING = { x: 0, z: 4, r: 36 };
+export const LOA = { x: -6, z: -18 };
+
+// Everything that stands in the village. r = collision radius (0 = walk over it).
+// Box obstacles use w/d instead of r. The renderer builds each kind; collisions read the same list.
+export const PROPS = [
+  { kind: 'gate', x: 0, z: 54, r: 0 },
+  { kind: 'dinh', x: 0, z: -26, r: 6.5 },
+  { kind: 'yard', x: 0, z: -10, r: 0, size: 11 },
+  { kind: 'caro-table', x: -4, z: -6.5, r: 0.9 },
+  { kind: 'bench', x: 9, z: -6, r: 1.1, rot: -0.6 },
+  { kind: 'banyan', x: 24, z: -14, r: 2.4 },
+  { kind: 'oaq-board', x: 24, z: -10.5, r: 0.8 },
+  { kind: 'loa', x: LOA.x, z: LOA.z, r: 0.5 },
+  { kind: 'well', x: -8, z: 10, r: 1.4 },
+  { kind: 'stove', x: -8.5, z: 19, r: 0.8 },
+  { kind: 'school', x: -30, z: 30, r: 5.5, rot: 0.5 },
+  { kind: 'flag', x: -22, z: 38, r: 0.4 },
+  { kind: 'chua', x: 22, z: -40, r: 5.5 },
+  { kind: 'pond', x: 4, z: -44, r: 5.5 },
+  { kind: 'river', x: 41, z: 0, r: 0 },
+  { kind: 'bridge', x: 41, z: 0, r: 0 },
+  { kind: 'field', x: -44, z: -6, r: 0, w: 22, d: 52 },
+  ...[[22, 16, 0], [26, 22, 1.6], [30, 16, 3.1], [26, 11, 4.7]].map(([x, z, rot]) => ({ kind: 'stall', x, z, rot, r: 1.6 })),
+  ...[[-6, 40, 0.2, 'thatch'], [12, 40, -0.3, 'tile'], [-14, 14, 1.4, 'tile'], [14, 4, -1.6, 'thatch'], [-18, -6, 1.2, 'thatch'],
+    [30, 34, -0.8, 'tile'], [-30, 6, 1.5, 'tile'], [12, -50, 0.6, 'thatch'], [52, -20, -1.4, 'tile'], [-10, -44, 0.3, 'tile']]
+    .map(([x, z, rot, roof]) => ({ kind: 'house', x, z, rot, roof, r: 3.4 })),
+  ...[[-20, 44], [20, 46], [-32, 30], [34, 4], [-2, 28], [8, 30], [-6, -34], [30, -24]].map(([x, z]) => ({ kind: 'haystack', x, z, r: 1.3 })),
+  ...[[48, -22], [52, 26], [60, 22], [54, -32], [48, 34], [-26, -40], [-34, 40], [72, 24], [76, -24]].map(([x, z]) => ({ kind: 'fruit-tree', x, z, r: 0.9 })),
+  // Đường làng nghề across the bridge: try a craft at each station
+  { kind: 'sign', x: 47, z: -3.5, r: 0.4, text: 'ĐƯỜNG LÀNG NGHỀ' },
+  { kind: 'kiln', x: 55, z: -10, r: 2.2 }, { kind: 'pots', x: 51, z: -7, r: 1.2 },
+  { kind: 'stage', x: 55, z: 10, r: 3.2 },
+  { kind: 'calligraphy', x: 68, z: -8, r: 1.6 },
+  { kind: 'code-stall', x: 68, z: 8, r: 1.6 },
+  { kind: 'hat-rack', x: 80, z: -8, r: 1.4 },
+  { kind: 'painting-stall', x: 80, z: 8, r: 1.6 },
+  // Làng Bên to the south-west and Xóm Chài on the beach
+  { kind: 'sign', x: -46, z: 46, r: 0.4, text: 'LÀNG BÊN' },
+  ...[[-58, 40, 0.4, 'tile'], [-66, 52, 1.2, 'thatch'], [-50, 62, -0.6, 'tile'], [-62, 66, 0.9, 'thatch'], [-72, 38, 1.6, 'tile']]
+    .map(([x, z, rot, roof]) => ({ kind: 'house', x, z, rot, roof, r: 3.4 })),
+  { kind: 'mieu', x: -58, z: 52, r: 2.6 },
+  { kind: 'sign', x: 40, z: 64, r: 0.4, text: 'XÓM CHÀI' },
+  ...[[48, 72, 0.5], [54, 64, 1.1], [42, 78, -0.4]].map(([x, z, rot]) => ({ kind: 'boat', x, z, rot, r: 2 })),
+  ...[[34, 72, 0.9, 'thatch'], [30, 62, 1.4, 'thatch']].map(([x, z, rot, roof]) => ({ kind: 'house', x, z, rot, roof, r: 3.4 })),
+];
+
+// Villagers. activity: busy seconds, free seconds; they only chat when free. action 'caro' opens the game menu.
 export const NPCS = [
-  { id: 'ti-lem', name: 'Tí Lém', look: { shirt: 0x3fae4f, hat: 'none' }, move: { type: 'still', x: -4, z: -6 }, action: 'caro',
+  { id: 'ti-lem', name: 'Tí Lém', look: { outfit: 'ba-lo', shirt: 0x3fae4f, hat: 'none' }, move: { type: 'still', x: -4, z: -8.5 }, action: 'caro',
     lines: ['Ê, làm ván caro không? Chơi bàn giấy hay ra sân đối kháng đều được!'] },
-  { id: 'ba-nam', name: 'Bà Năm', look: { shirt: 0x8e5aa8, hair: 0xdddddd }, move: { type: 'still', x: 15, z: -9 }, action: 'soon',
+  { id: 'ba-nam', name: 'Bà Năm', look: { outfit: 'ba-ba', shirt: 0x8e5aa8, hair: 0xdddddd }, move: { type: 'still', x: 24, z: -9 }, action: 'soon',
     lines: ['Ô ăn quan dưới gốc đa nè cháu. Bà đang dọn sân, mai mốt chơi nghen.'] },
-  { id: 'ong-bay', name: 'Ông Bảy', look: { shirt: 0x6d5a3d, hat: 'la' }, move: { type: 'line', ax: -22, az: -12, bx: -22, bz: 10, speed: 0.9 }, buffalo: true,
-    lines: ['Trâu ơi ta bảo trâu này, trâu ra ngoài ruộng trâu cày với ta.', 'Mùa này lúa trổ đều lắm con.'] },
-  { id: 'be-sen', name: 'Bé Sen', look: { shirt: 0xff8fb1, hat: 'none' }, move: { type: 'still', x: -6, z: 6 }, jump: true,
+  { id: 'be-sen', name: 'Bé Sen', look: { outfit: 'ao-dai', shirt: 0xff8fb1, hat: 'none' }, move: { type: 'still', x: -16, z: 44 }, jump: true,
+    activity: { name: 'nhảy dây', busy: 14, free: 9 }, wait: 'Đợi tụi em nhảy xong lượt này đã nha!',
     lines: ['Nhảy dây với tụi em hông? Tới số mười là thắng!'] },
-  { id: 'cu-teo', name: 'Cu Tèo', look: { shirt: 0xffd54a, hat: 'none' }, move: { type: 'still', x: 7, z: 8 }, kite: true,
+  { id: 'ong-tu', name: 'Ông Tư', look: { outfit: 'ba-ba', shirt: 0xf2f2f2, pants: 0x3a3a3a, hat: 'none', hair: 0xcccccc }, move: { type: 'still', x: 9, z: -7.3 }, paper: true,
+    activity: { name: 'đọc báo', busy: 12, free: 10, offset: 5 }, wait: 'Ông đọc hết trang này đã nghen.',
+    lines: ['Báo nói năm nay được mùa, bà con vui lắm.', 'Cháu biết làm thơ hông? Bữa nào thi đối với ông.'] },
+  { id: 'ba-ba', name: 'Bà Ba', look: { outfit: 'ba-ba', shirt: 0x4f8f5a, hat: 'khan' }, move: { type: 'still', x: -8.5, z: 20.5 }, cooking: true,
+    activity: { name: 'nấu cơm', busy: 16, free: 10, offset: 3 }, wait: 'Nồi cơm sắp chín rồi, đợi bà chút xíu.',
+    lines: ['Cơm chín rồi nè, ở lại ăn với bà không con?'] },
+  { id: 'ong-bay', name: 'Ông Bảy', look: { outfit: 'ba-ba', shirt: 0x6d5a3d, pants: 0x2b2b2b, hat: 'la' }, move: { type: 'line', ax: -42, az: -24, bx: -42, bz: 18, speed: 1 }, buffalo: true,
+    activity: { name: 'cày ruộng', busy: 30, free: 12 }, wait: 'Cày xong luống này đã con.',
+    lines: ['Trâu ơi ta bảo trâu này, trâu ra ngoài ruộng trâu cày với ta.', 'Mùa này lúa trổ đều lắm con.'] },
+  { id: 'cu-teo', name: 'Cu Tèo', look: { outfit: 'ba-lo', shirt: 0xffd54a, hat: 'none' }, move: { type: 'still', x: -26, z: -36 }, kite: true,
     lines: ['Diều em bay cao chưa nè! Gió chiều nay mát rượi.'] },
-  { id: 'be-na', name: 'Bé Na', look: { shirt: 0x4cc3e8, hat: 'la' }, move: { type: 'still', x: 13.5, z: 13 }, fishing: true,
-    lines: ['Suỵt, nói nhỏ thôi, cá sắp cắn câu rồi.'] },
-  { id: 'co-hai', name: 'Cô Hai', look: { shirt: 0xf2f2f2, pants: 0x222222, hat: 'la' }, move: { type: 'line', ax: 2, az: 20, bx: 2, bz: -2, speed: 1.1 }, carryPole: true,
+  { id: 'be-na', name: 'Bé Na', look: { outfit: 'ba-ba', shirt: 0x4cc3e8, hat: 'la' }, move: { type: 'still', x: 35.8, z: 12, face: Math.PI / 2 }, fishing: true,
+    activity: { name: 'câu cá', busy: 15, free: 8, offset: 7 }, wait: 'Suỵt, cá sắp cắn câu rồi, đợi chút.',
+    lines: ['Câu được con cá rô to chưa nè!'] },
+  { id: 'co-hai', name: 'Cô Hai', look: { outfit: 'ba-ba', shirt: 0xf2f2f2, pants: 0x222222, hat: 'la' }, move: { type: 'line', ax: 2.5, az: 44, bx: 2.5, bz: 8, speed: 1.2 }, carryPole: true,
+    activity: { name: 'gánh hàng', busy: 25, free: 8 }, wait: 'Cô đang gánh nặng, đợi cô để gánh xuống đã.',
     lines: ['Ai mua bánh bò, bánh da lợn hông? Ngọt lắm nè!'] },
-  { id: 'chu-tu', name: 'Chú Tư', look: { shirt: 0x2f6f9e, hat: 'coi' }, move: { type: 'loop', cx: 0, cz: 0, r: 26, speed: 3 }, bicycle: true,
-    lines: ['Kính coong! Tránh đường cho chú qua nha!'] },
-  { id: 'tun', name: 'Tũn', look: { shirt: 0xeb4b3d, hat: 'none', scale: 0.85 }, move: { type: 'loop', cx: 5, cz: -1, r: 3, speed: 2.6 }, dogChase: true,
+  { id: 'chu-tu', name: 'Chú Tư', look: { outfit: 'ba-ba', shirt: 0x2f6f9e, hat: 'coi' }, move: { type: 'loop', cx: 0, cz: 4, r: 36, speed: 4 }, bicycle: true,
+    activity: { name: 'giao báo', busy: 40, free: 8 }, wait: 'Chú đang giao báo, chạy xong vòng này nha!',
+    lines: ['Báo đây báo đây! Kính coong!'] },
+  { id: 'tun', name: 'Tũn', look: { outfit: 'ba-lo', shirt: 0xeb4b3d, hat: 'none', scale: 0.85 }, move: { type: 'loop', cx: 6, cz: 22, r: 3, speed: 2.6 }, dogChase: true,
     lines: ['Đuổi bắt nè! Chạy lẹ lên!'] },
+  // craft villages
+  { id: 'bac-gom', name: 'Bác Gốm', look: { outfit: 'ba-ba', shirt: 0xb5652e, hat: 'khan' }, move: { type: 'still', x: 52, z: -10.5, face: Math.PI / 2 }, craft: 'pottery',
+    activity: { name: 'nặn gốm', busy: 14, free: 10 }, wait: 'Bàn xoay đang chạy, đợi bác nặn xong cái bình đã.',
+    lines: ['Đất sét sông Hồng dẻo lắm. Lại đây bác chỉ cách nặn bình nè!'] },
+  { id: 'lien-anh', name: 'Liền anh', look: { outfit: 'ao-dai', shirt: 0x2b2b3a, hat: 'khan' }, move: { type: 'still', x: 53.5, z: 7.5 }, singing: true,
+    activity: { name: 'hát quan họ', busy: 16, free: 9, offset: 4 }, wait: 'Đang hát dở câu, nghe hết bài rồi mình nói chuyện nha.',
+    lines: ['Quan họ là hát đối đáp: liền anh hát một câu, liền chị đáp một câu.'] },
+  { id: 'lien-chi', name: 'Liền chị', look: { outfit: 'ao-dai', shirt: 0xd9534f, hat: 'la' }, move: { type: 'still', x: 56.5, z: 7.5 }, singing: true,
+    activity: { name: 'hát quan họ', busy: 16, free: 9, offset: 4 }, wait: 'Chị đang đáp câu hát, đợi chị chút nghen.',
+    lines: ['Người ơi người ở đừng về… à, câu này để lần sau chị dạy em hát nha!'] },
+  { id: 'ong-do', name: 'Ông Đồ', look: { outfit: 'ao-dai', shirt: 0x6d4c8a, hat: 'khan', hair: 0xdddddd }, move: { type: 'still', x: 68, z: -5.5 }, craft: 'calligraphy',
+    activity: { name: 'viết thư pháp', busy: 12, free: 10, offset: 2 }, wait: 'Nét chữ phải liền một hơi, đợi ông viết xong chữ này.',
+    lines: ['Cháu muốn xin chữ gì? Chữ Phúc, chữ Lộc hay chữ Nhẫn?'] },
+  { id: 'anh-code', name: 'Anh Tèo Code', look: { outfit: 'ba-lo', shirt: 0x2f80ed, hat: 'none' }, move: { type: 'still', x: 68, z: 5.5 }, craft: 'code',
+    activity: { name: 'gõ code', busy: 10, free: 10, offset: 6 }, wait: 'Đang chạy test, xanh hết rồi anh nói chuyện!',
+    lines: ['Làng code truyền thống: viết bằng bút lông, chạy bằng cơm nắm, lỗi thì sửa bằng nước chè!', 'Ha ha, code nào cũng phải có test nha em.'] },
+  { id: 'co-non', name: 'Cô Nón', look: { outfit: 'ba-ba', shirt: 0xf3d27a, hat: 'la' }, move: { type: 'still', x: 80, z: -5.5 }, craft: 'hat',
+    activity: { name: 'chằm nón', busy: 12, free: 10, offset: 3 }, wait: 'Cô đang khâu vành nón, đợi cô xíu.',
+    lines: ['Một chiếc nón lá phải qua mười mấy công đoạn đó con.'] },
+  { id: 'chu-tranh', name: 'Chú Tranh', look: { outfit: 'ba-ba', shirt: 0xe8432f, hat: 'none' }, move: { type: 'still', x: 80, z: 5.5 }, craft: 'painting',
+    activity: { name: 'in tranh', busy: 12, free: 10, offset: 8 }, wait: 'Đợi chú ép xong tờ tranh này đã.',
+    lines: ['Tranh dân gian in bằng ván gỗ, màu từ lá, từ sỏi, từ vỏ sò đó.'] },
+  { id: 'bac-chai', name: 'Bác Chài', look: { outfit: 'ba-ba', shirt: 0x4f6f8f, hat: 'la' }, move: { type: 'still', x: 46, z: 68 },
+    activity: { name: 'vá lưới', busy: 14, free: 10 }, wait: 'Bác vá xong mắt lưới này đã nha.',
+    lines: ['Sáng mai bác ra khơi, con muốn theo bác đi đánh cá hông?'] },
+  { id: 'ba-sau', name: 'Bà Sáu', look: { outfit: 'ba-ba', shirt: 0x8a5a2b, hat: 'khan', hair: 0xdddddd }, move: { type: 'still', x: -56, z: 47 },
+    lines: ['Làng Bên chào cháu! Miếu làng này có từ hồi bà còn nhỏ xíu.'] },
+  { id: 'co-lan', name: 'Cô Lan', look: { outfit: 'ao-dai', shirt: 0xffffff, hat: 'la' }, move: { type: 'still', x: 26, z: 18 }, seller: true,
+    lines: ['Chợ quê có đủ thứ nè: rau, cá, bánh tráng, kẹo kéo!'] },
 ];
 
 export const ANNOUNCEMENTS = [
   'A lô a lô! Chiều nay bà con ra sân đình xem đấu caro nghen!',
-  'Loa phường thông báo: tối nay có chiếu phim ngoài sân kho.',
+  'Loa xã thông báo: tối nay có chiếu phim ngoài sân kho.',
   'Bà con nhớ tưới rau, phơi lúa cho kịp nắng nghen!',
+  'Chợ phiên sáng mai có kẹo kéo, bánh ít, bà con nhớ ghé!',
 ];
-export const LOA = { x: -6, z: -14 };
 
-// Round obstacles the player walks around: houses, đình, banyan, pond, loa pole.
-export const OBSTACLES = [
-  { x: 0, z: -18, r: 5 }, { x: 15, z: -11, r: 2.2 }, { x: 14, z: 16, r: 4.2 }, { x: LOA.x, z: LOA.z, r: 0.5 },
-  { x: -12, z: 16, r: 2.6 }, { x: 12, z: 2, r: 2.6 }, { x: -12, z: -2, r: 2.6 }, { x: 20, z: -2, r: 2.6 },
-];
+// Busy/free cycle. Returns { busy, left } where left is seconds until free.
+export function activity(npc, t) {
+  const a = npc.activity;
+  if (!a) return { busy: false, left: 0 };
+  const c = (t + (a.offset || 0)) % (a.busy + a.free);
+  return c < a.busy ? { busy: true, left: a.busy - c } : { busy: false, left: 0 };
+}
+
+// Moving villagers only move while busy; on their break they stop where they are.
+function workTime(npc, t) {
+  const a = npc.activity;
+  if (!a) return t;
+  const cyc = a.busy + a.free, k = t + (a.offset || 0), n = Math.floor(k / cyc);
+  return n * a.busy + Math.min(k - n * cyc, a.busy);
+}
 
 export function npcPos(npc, t) {
   const m = npc.move;
-  if (m.type === 'still') return { x: m.x, z: m.z, face: 0 };
+  if (m.type === 'still') return { x: m.x, z: m.z, face: m.face || 0 };
+  const w = workTime(npc, t);
   if (m.type === 'loop') {
-    const a = (t * m.speed) / m.r;
+    const a = (w * m.speed) / m.r;
     return { x: m.cx + Math.cos(a) * m.r, z: m.cz + Math.sin(a) * m.r, face: Math.atan2(-Math.sin(a), Math.cos(a)) };
   }
-  const len = Math.hypot(m.bx - m.ax, m.bz - m.az), d = (t * m.speed) % (2 * len), k = d < len ? d / len : 2 - d / len;
+  const len = Math.hypot(m.bx - m.ax, m.bz - m.az), d = (w * m.speed) % (2 * len), k = d < len ? d / len : 2 - d / len;
   const dir = d < len ? 1 : -1;
   return { x: m.ax + (m.bx - m.ax) * k, z: m.az + (m.bz - m.az) * k, face: Math.atan2((m.bx - m.ax) * dir, (m.bz - m.az) * dir) };
 }
 
-export function stepPlayer(p, mx, mz, dt) {
+export const isMoving = (npc, t) => npc.move.type !== 'still' && (!npc.activity || activity(npc, t).busy);
+
+const ROPE = 2.6; // radius of the turning rope around the jumper
+function pushOut(p, x, z, min) {
+  const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
+  if (d >= min) return false;
+  const k = d > 1e-6 ? min / d : 1;
+  p.x = x + (d > 1e-6 ? dx * k : min); p.z = z + (d > 1e-6 ? dz * k : 0);
+  return true;
+}
+
+// Move the player one step: walls, props, people, river, the island's edge, and the jump rope.
+// p: { x, z, face, kx?, kz? } (kx/kz = knock-back velocity). Returns the new p and an event, if any.
+export function stepPlayer(p, mx, mz, dt, t = 0) {
+  const q = { ...p };
+  let event = null;
   const len = Math.hypot(mx, mz);
-  if (len < 0.05) return p;
   if (len > 1) { mx /= len; mz /= len; }
-  let x = p.x + mx * SPEED * dt, z = p.z + mz * SPEED * dt;
-  for (const o of OBSTACLES) {
-    const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), min = o.r + 0.4;
-    if (d < min && d > 0) { x = o.x + (dx / d) * min; z = o.z + (dz / d) * min; }
+  if (len > 0.05) q.face = Math.atan2(mx, mz);
+  q.x += (mx * SPEED + (q.kx || 0)) * dt; q.z += (mz * SPEED + (q.kz || 0)) * dt;
+  q.kx = (q.kx || 0) * Math.max(0, 1 - dt * 5); q.kz = (q.kz || 0) * Math.max(0, 1 - dt * 5);
+  for (const o of PROPS) if (o.r) pushOut(q, o.x, o.z, o.r + BODY * 0.6);
+  for (const n of NPCS) {
+    const s = npcPos(n, t);
+    if (n.jump && activity(n, t).busy && Math.hypot(q.x - s.x, q.z - s.z) < ROPE) {
+      const dx = q.x - s.x, dz = q.z - s.z, d = Math.hypot(dx, dz) || 1;
+      pushOut(q, s.x, s.z, ROPE);
+      q.kx = (dx / d) * 9; q.kz = (dz / d) * 9;
+      event = { type: 'rope', npc: n.id };
+      continue;
+    }
+    pushOut(q, s.x, s.z, BODY * 2);
   }
-  const d = Math.hypot(x, z);
-  if (d > RADIUS) { x *= RADIUS / d; z *= RADIUS / d; }
-  return { x, z, face: Math.atan2(mx, mz) };
+  // river: only the bridge crosses it
+  if (q.x > RIVER.x0 - BODY && q.x < RIVER.x1 + BODY && Math.abs(q.z) > RIVER.bridge - BODY * 0.5) {
+    q.x = p.x <= (RIVER.x0 + RIVER.x1) / 2 ? RIVER.x0 - BODY : RIVER.x1 + BODY;
+  }
+  const d = Math.hypot(q.x, q.z);
+  if (d > RADIUS) { q.x *= RADIUS / d; q.z *= RADIUS / d; }
+  return { p: q, event };
 }
 
 export function nearestNpc(p, t) {

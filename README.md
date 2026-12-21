@@ -32,7 +32,7 @@ src/ui/       màn hình, điều khiển, giao diện
 server/       rooms.js (logic phòng, test được) + server.js (WebSocket)
 tests/        node:test cho luật, trận, sân, máy chủ
 tools/        loadtest, serve
-docs/         PROTOCOL.md: giao thức dùng chung với bản Godot
+docs/         PROTOCOL.md (giao thức dùng chung với bản Godot), ROADMAP.md (lộ trình)
 ```
 Bản Godot (app thương mại): https://github.com/hoangvinh1601/lang-ta-godot
 

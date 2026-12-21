@@ -1,6 +1,6 @@
 // First screen: walk around the village, talk to villagers, Tí Lém opens Caro.
 import { createVillageView } from '../render/village3d.js';
-import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, stepPlayer, nearestNpc } from '../game/village.js';
+import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, stepPlayer, nearestNpc, activity } from '../game/village.js';
 import { keys, makeStick, steer, dragToTurn } from './input.js';
 
 const pickLine = (n) => n.lines[Math.floor(Math.random() * n.lines.length)];
@@ -20,7 +20,10 @@ export function createVillage({ onCaro, onMenu }) {
     b.el.textContent = text; b.until = s.t + secs; b.el.hidden = false;
   }
 
+  // Busy villagers finish their work first (jump rope, newspaper, cooking…).
   function interact(n) {
+    const a = activity(n, s.t);
+    if (a.busy) { say(n.id, `${n.wait} (còn ${Math.ceil(a.left)} giây)`, 3); return; }
     say(n.id, pickLine(n), 5);
     if (n.action === 'caro') setTimeout(() => running && onCaro(), 1200);
   }
@@ -44,8 +47,9 @@ export function createVillage({ onCaro, onMenu }) {
     if (!s.intro && active) {
       const [mx, mz] = steer(view.view, stick, dt);
       s.moving = Math.hypot(mx, mz) > 0.05;
-      s.player = stepPlayer(s.player, mx, mz, dt);
-      if (!s.moving) s.player.face = s.player.face ?? SPAWN.face;
+      const step = stepPlayer(s.player, mx, mz, dt, s.t);
+      s.player = step.p;
+      if (step.event?.type === 'rope') say(step.event.npc, 'Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!', 2.5);
     }
     chatter();
     view.draw(s, dt);
@@ -58,15 +62,21 @@ export function createVillage({ onCaro, onMenu }) {
 
   // Villagers chat on their own and the loa xã makes announcements, so the village feels alive.
   function chatter() {
-    if (s.t > nextChat) { const n = NPCS[Math.floor(Math.random() * NPCS.length)]; say(n.id, pickLine(n), 3.5); nextChat = s.t + 3 + Math.random() * 2; }
-    if (s.t > nextLoa) { say('loa', ANNOUNCEMENTS[Math.floor(Math.random() * ANNOUNCEMENTS.length)], 6); nextLoa = s.t + 22; }
+    if (s.t > nextChat) {
+      // someone near the player says something
+      const near = NPCS.filter((n) => { const q = npcPos(n, s.t); return Math.hypot(q.x - s.player.x, q.z - s.player.z) < 30; });
+      const n = near[Math.floor(Math.random() * near.length)];
+      if (n) say(n.id, activity(n, s.t).busy ? `Đang ${n.activity.name}…` : pickLine(n), 3.5);
+      nextChat = s.t + 3 + Math.random() * 2;
+    }
+    if (s.t > nextLoa && Math.hypot(LOA.x - s.player.x, LOA.z - s.player.z) < 45) { say('loa', ANNOUNCEMENTS[Math.floor(Math.random() * ANNOUNCEMENTS.length)], 6); nextLoa = s.t + 22; }
   }
 
   function placeBubbles() {
     for (const [id, b] of bubbles) {
       if (s.t > b.until) { b.el.hidden = true; continue; }
       const n = NPCS.find((x) => x.id === id), q = n ? npcPos(n, s.t) : LOA;
-      const p = view.screenPos(q.x, n ? (n.bicycle ? 3.2 : 2.7) : 6.6, q.z);
+      const p = view.screenPos(q.x, n ? (n.bicycle ? 3.4 : 2.9) : 6.6, q.z);
       b.el.hidden = !p.visible;
       b.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
     }

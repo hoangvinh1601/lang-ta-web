@@ -18,6 +18,83 @@ export function toon(color) {
 }
 const OUTLINE = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 
+// Patterns painted on a small canvas (no image files): fabric, straw, roof tiles, wood, grass.
+const texCache = new Map();
+export function pattern(name, base = '#ffffff', repeat = 1) {
+  const key = `${name}|${base}|${repeat}`;
+  if (texCache.has(key)) return texCache.get(key);
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = base; x.fillRect(0, 0, 128, 128);
+  PAINT[name](x);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); t.colorSpace = THREE.SRGBColorSpace;
+  texCache.set(key, t);
+  return t;
+}
+const PAINT = {
+  flowers(x) { // áo dài: small five-petal flowers
+    for (let i = 0; i < 14; i++) {
+      const cx = (i * 37) % 128, cy = (i * 53) % 128;
+      x.fillStyle = i % 2 ? '#ffffffcc' : '#ffd54acc';
+      for (let k = 0; k < 5; k++) { x.beginPath(); x.arc(cx + Math.cos(k * 1.26) * 5, cy + Math.sin(k * 1.26) * 5, 3.5, 0, 7); x.fill(); }
+      x.fillStyle = '#e8432f'; x.beginPath(); x.arc(cx, cy, 2.2, 0, 7); x.fill();
+    }
+  },
+  checks(x) { // khăn rằn
+    x.fillStyle = '#1d1d1d';
+    for (let i = 0; i < 8; i++) { x.fillRect(i * 16, 0, 7, 128); x.fillRect(0, i * 16, 128, 7); }
+  },
+  straw(x) { // nón lá rings and ribs
+    x.strokeStyle = '#c99a3a'; x.lineWidth = 2;
+    for (let i = 8; i < 128; i += 12) { x.beginPath(); x.moveTo(0, i); x.lineTo(128, i); x.stroke(); }
+    x.strokeStyle = '#e8c070'; x.lineWidth = 1;
+    for (let i = 0; i < 128; i += 6) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 128); x.stroke(); }
+  },
+  thatch(x) {
+    for (let i = 0; i < 400; i++) { x.strokeStyle = i % 3 ? '#b88a3a' : '#9a6f2a'; x.beginPath(); const px = (i * 29) % 128, py = (i * 71) % 128; x.moveTo(px, py); x.lineTo(px + 2, py + 14); x.stroke(); }
+  },
+  tiles(x) {
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+      x.fillStyle = (r + c) % 3 ? '#c4522f' : '#b04428';
+      x.beginPath(); x.arc(c * 16 + (r % 2) * 8, r * 16 + 14, 9, Math.PI, 0); x.fill();
+    }
+  },
+  planks(x) {
+    x.strokeStyle = '#00000033'; x.lineWidth = 2;
+    for (let i = 0; i < 128; i += 16) { x.beginPath(); x.moveTo(0, i); x.lineTo(128, i); x.stroke(); }
+    for (let i = 0; i < 40; i++) { x.fillStyle = '#ffffff14'; x.fillRect((i * 41) % 128, (i * 23) % 128, 20, 2); }
+  },
+  plaster(x) {
+    for (let i = 0; i < 160; i++) { x.fillStyle = i % 2 ? '#00000010' : '#ffffff22'; x.fillRect((i * 37) % 128, (i * 59) % 128, 6, 3); }
+    x.fillStyle = '#00000018'; x.fillRect(0, 110, 128, 18);
+  },
+  grass(x) {
+    for (let i = 0; i < 700; i++) { x.fillStyle = ['#79c95c', '#8fd96c', '#6cbf52', '#9be07a'][i % 4]; x.fillRect((i * 53) % 128, (i * 97) % 128, 2, 4); }
+  },
+  dirt(x) {
+    for (let i = 0; i < 300; i++) { x.fillStyle = i % 2 ? '#c99a5c' : '#e8c48a'; x.fillRect((i * 31) % 128, (i * 67) % 128, 3, 2); }
+  },
+  stripes(x) { // market awning
+    x.fillStyle = '#ffffff'; for (let i = 0; i < 128; i += 32) x.fillRect(i, 0, 16, 128);
+  },
+  stone(x) {
+    x.strokeStyle = '#00000030'; x.lineWidth = 2;
+    for (let r = 0; r < 128; r += 21) { x.beginPath(); x.moveTo(0, r); x.lineTo(128, r); x.stroke(); for (let c = (r / 21) % 2 * 16; c < 128; c += 32) { x.beginPath(); x.moveTo(c, r); x.lineTo(c, r + 21); x.stroke(); } }
+  },
+};
+export function toonTex(name, base, repeat = 1) {
+  const key = `tex|${name}|${base}|${repeat}`;
+  if (!mats.has(key)) mats.set(key, new THREE.MeshToonMaterial({ map: pattern(name, base, repeat), gradientMap: ramp }));
+  return mats.get(key);
+}
+// Same as part() but with a painted pattern.
+export function tpart(geo, name, base, x = 0, y = 0, z = 0, opts = {}) {
+  const m = part(geo, 0xffffff, x, y, z, opts);
+  m.material = toonTex(name, base, opts.repeat || 1);
+  return m;
+}
+
 // One mesh part with optional cartoon outline (inverted hull) and shadows.
 export function part(geo, color, x = 0, y = 0, z = 0, { outline = 0.06, shadow = true } = {}) {
   const m = new THREE.Mesh(geo, toon(color));
@@ -149,22 +226,26 @@ export function bunting(a, b, h = 3.2) {
   return g;
 }
 
-export function house({ wall = 0xfff0c8, roof = 0xc98a3a } = {}) {
+export function house({ wall = '#fff0c8', roof = 0xc4522f, thatch = false } = {}) {
   const g = new THREE.Group();
-  g.add(part(box(4, 2.2, 3), wall, 0, 1.1, 0));
-  const r = part(new THREE.ConeGeometry(3.4, 2, 4), roof, 0, 3.1, 0);
+  g.add(tpart(box(4.2, 0.35, 3.4), 'stone', '#b8b0a0', 0, 0.17, 0));
+  g.add(tpart(box(4, 2.2, 3), 'plaster', typeof wall === 'number' ? `#${wall.toString(16)}` : wall, 0, 1.45, 0));
+  const r = thatch ? tpart(new THREE.ConeGeometry(3.5, 2.2, 4), 'thatch', '#c9a04a', 0, 3.6, 0, { repeat: 2 })
+    : tpart(new THREE.ConeGeometry(3.4, 2, 4), 'tiles', `#${roof.toString(16)}`, 0, 3.5, 0, { repeat: 2 });
   r.rotation.y = Math.PI / 4; r.scale.z = 0.8; g.add(r);
-  g.add(part(box(0.9, 1.4, 0.1), 0x8a5a2b, 0, 0.7, 1.52));
-  for (const x of [-1.3, 1.3]) g.add(part(box(0.7, 0.6, 0.1), 0x6ec6ff, x, 1.3, 1.52));
+  g.add(tpart(box(0.9, 1.5, 0.1), 'planks', '#8a5a2b', 0, 1.1, 1.52));
+  for (const x of [-1.3, 1.3]) { g.add(part(box(0.75, 0.65, 0.1), 0x6ec6ff, x, 1.65, 1.52)); g.add(part(box(0.85, 0.08, 0.14), 0x8a5a2b, x, 1.28, 1.55)); }
+  for (const x of [-1.6, 1.6]) g.add(part(cyl(0.1, 0.1, 2.2, 8), 0x8a5a2b, x, 1.45, 1.75));
+  g.add(tpart(box(4.2, 0.12, 0.8), 'tiles', '#c4522f', 0, 2.6, 1.85));
   return g;
 }
 
 export function dinh() {
   const g = new THREE.Group();
-  g.add(part(box(9, 0.5, 6), 0xd9c39a, 0, 0.25, 0));
+  g.add(tpart(box(9, 0.5, 6), 'stone', '#d9c39a', 0, 0.25, 0, { repeat: 2 }));
   for (const x of [-3.6, -1.2, 1.2, 3.6]) g.add(part(cyl(0.22, 0.22, 2.6, 10), 0xb5302a, x, 1.8, 2.4));
-  g.add(part(box(8, 2.6, 4), 0xfff0c8, 0, 1.8, -0.4));
-  const roof = part(new THREE.ConeGeometry(6.2, 2.6, 4), 0xc0392b, 0, 4.4, 0);
+  g.add(tpart(box(8, 2.6, 4), 'plaster', '#fff0c8', 0, 1.8, -0.4));
+  const roof = tpart(new THREE.ConeGeometry(6.2, 2.6, 4), 'tiles', '#c0392b', 0, 4.4, 0, { repeat: 3 });
   roof.rotation.y = Math.PI / 4; roof.scale.set(1.25, 1, 0.8); g.add(roof);
   for (const x of [-5.2, 5.2]) { const tip = part(new THREE.ConeGeometry(0.3, 1, 6), 0xc0392b, x, 3.9, 0); tip.rotation.z = x > 0 ? -0.9 : 0.9; g.add(tip); }
   g.add(part(sph(0.35, 10, 8), 0xffd54a, 0, 5.7, 0));
@@ -180,11 +261,11 @@ export function banyan() {
   return g;
 }
 
-export function haystack() {
+export function haystack() { // rơm: a round straw dome on a pole
   const g = new THREE.Group();
-  g.add(part(cyl(0.9, 1.1, 1.2, 12), 0xf2c94c, 0, 0.6, 0));
-  g.add(part(new THREE.ConeGeometry(1.0, 1.2, 12), 0xe8b93a, 0, 1.75, 0));
-  g.add(part(cyl(0.04, 0.04, 0.6, 4), 0x7a4b1f, 0, 2.5, 0));
+  const dome = tpart(sph(1.3, 18, 14), 'thatch', '#f2c94c', 0, 0.8, 0, { repeat: 2 }); dome.scale.set(1, 1.15, 1); g.add(dome);
+  g.add(part(cyl(0.05, 0.05, 1.2, 5), 0x7a4b1f, 0, 2.4, 0));
+  g.add(part(cyl(1.25, 1.35, 0.25, 18), 0xd9a441, 0, 0.12, 0));
   return g;
 }
 
@@ -252,53 +333,75 @@ export function beacon(team) {
   return m;
 }
 
-// Original chibi villager: one round bean-shaped body in the outfit colour (áo bà ba), a big face,
-// tiny hands and feet, and a Vietnamese hat. hat: 'la' (nón lá), 'coi' (nón cối), 'khan' (khăn rằn) or 'none'.
-export function chibi({ shirt = 0x2f80ed, pants = 0x2b2b3a, hat = 'la', hair = 0x3b2a1e, skin = 0xffdcc0, ring = null, scale = 1, mood = 'happy' } = {}) {
+// Original chibi villager in Vietnamese clothes. outfit: 'ba-ba' (áo bà ba + quần dài), 'ao-dai' (áo dài with
+// flower pattern and long front/back panels), 'ba-lo' (kid's tank top + shorts). hat: 'la' | 'coi' | 'khan' | 'none'.
+export function chibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, hat = 'la', hair = 0x3b2a1e, skin = 0xffdcc0, ring = null, scale = 1, mood = 'happy' } = {}) {
   const g = new THREE.Group();
-  const body = part(sph(0.62, 24, 18), shirt, 0, 0.82, 0, { outline: 0.05 }); body.scale.set(1, 1.18, 0.95); g.add(body);
-  g.add(part(sph(0.05, 6, 4), 0xffffff, 0.3, 0.55, 0.5, { outline: 0 }));
-  g.add(part(sph(0.05, 6, 4), 0xffffff, 0.34, 0.38, 0.45, { outline: 0 }));
-  const legs = [-0.22, 0.22].map((x) => {
-    const l = new THREE.Group(); l.position.set(x, 0.18, 0);
-    const foot = part(sph(0.17, 10, 8), pants, 0, -0.06, 0.06); foot.scale.set(1, 0.7, 1.3); l.add(foot);
+  const css = `#${shirt.toString(16).padStart(6, '0')}`;
+  const top = outfit === 'ba-lo' ? 0xf7f7f7 : shirt;
+  const legCol = outfit === 'ao-dai' ? 0xffffff : outfit === 'ba-lo' ? shirt : pants;
+  // legs and feet
+  const legs = [-0.16, 0.16].map((x) => {
+    const l = new THREE.Group(); l.position.set(x, 0.42, 0);
+    l.add(part(cyl(0.13, outfit === 'ba-lo' ? 0.13 : 0.15, outfit === 'ba-lo' ? 0.16 : 0.3, 10), legCol, 0, outfit === 'ba-lo' ? -0.04 : -0.14, 0));
+    if (outfit === 'ba-lo') l.add(part(cyl(0.08, 0.08, 0.18, 8), skin, 0, -0.2, 0));
+    const foot = part(sph(0.12, 10, 8), 0x5a3b22, 0, -0.34, 0.05); foot.scale.set(1, 0.6, 1.4); l.add(foot);
     g.add(l); return l;
   });
+  // torso
+  const torso = new THREE.Group(); torso.position.y = 0.78; g.add(torso);
+  const body = outfit === 'ao-dai' ? tpart(sph(0.4, 20, 16), 'flowers', css, 0, 0, 0) : part(sph(0.4, 20, 16), top);
+  body.scale.set(1, 1.05, 0.85); torso.add(body);
+  if (outfit === 'ba-ba') {
+    torso.add(part(new THREE.BoxGeometry(0.03, 0.62, 0.02), 0x222222, 0, -0.02, 0.33, { outline: 0 }));
+    for (let i = 0; i < 4; i++) torso.add(part(sph(0.028, 6, 4), 0xffffff, 0.04, 0.2 - i * 0.13, 0.335, { outline: 0 }));
+    for (const x of [-0.2, 0.2]) torso.add(part(new THREE.BoxGeometry(0.15, 0.12, 0.03), top, x, -0.18, 0.3, { outline: 0.15 }));
+  }
+  if (outfit === 'ao-dai') {
+    torso.add(part(cyl(0.16, 0.18, 0.14, 14), shirt, 0, 0.42, 0)); // mandarin collar
+    for (const z of [0.2, -0.2]) {
+      const panel = tpart(new THREE.BoxGeometry(0.5, 0.62, 0.04), 'flowers', css, 0, -0.55, z, { outline: 0.06 });
+      panel.rotation.x = z > 0 ? 0.12 : -0.12; torso.add(panel);
+    }
+  }
+  if (outfit === 'ba-lo') torso.add(part(new THREE.TorusGeometry(0.2, 0.03, 6, 16, Math.PI), top, 0, 0.3, 0.2, { outline: 0 }));
   const arms = [-1, 1].map((s) => {
-    const a = new THREE.Group(); a.position.set(s * 0.6, 0.75, 0.05);
-    a.add(part(sph(0.15, 10, 8), shirt, s * 0.04, -0.08, 0));
-    a.add(part(sph(0.11, 8, 6), skin, s * 0.07, -0.2, 0.04));
+    const a = new THREE.Group(); a.position.set(s * 0.4, 0.98, 0);
+    const sleeve = part(cap(0.085, 0.24), outfit === 'ba-lo' ? skin : outfit === 'ao-dai' ? shirt : top, s * 0.05, -0.17, 0); sleeve.rotation.z = s * 0.3; a.add(sleeve);
+    a.add(part(sph(0.085, 8, 6), skin, s * 0.11, -0.36, 0));
     g.add(a); return a;
   });
-  const head = new THREE.Group(); head.position.y = 0;
-  const face = part(sph(0.44, 22, 16), skin, 0, 1.05, 0.3, { outline: 0.03 }); face.scale.set(1, 0.82, 0.55); head.add(face);
-  const fringe = part(new THREE.TorusGeometry(0.36, 0.1, 8, 20, Math.PI), hair, 0, 1.12, 0.38, { outline: 0.04 }); fringe.scale.set(1, 0.75, 0.8); head.add(fringe);
-  for (const x of [-0.16, 0.16]) {
-    const eye = part(sph(0.075, 10, 8), 0x1d1d1d, x, 1.03, 0.53, { outline: 0 }); eye.scale.set(0.8, 1.1, 0.5); head.add(eye);
-    head.add(part(sph(0.026, 6, 4), 0xffffff, x + 0.025, 1.06, 0.57, { outline: 0 }));
-    const brow = part(new THREE.BoxGeometry(0.13, 0.025, 0.02), 0x3b2a1e, x, 1.16, 0.53, { outline: 0 });
+  // head
+  const head = new THREE.Group(); head.position.y = 1.52; g.add(head);
+  head.add(part(sph(0.5, 24, 18), skin));
+  const back = part(new THREE.SphereGeometry(0.535, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), hair, 0, 0, -0.02); back.rotation.x = -0.55; head.add(back);
+  const fringe = part(new THREE.TorusGeometry(0.36, 0.09, 8, 20, Math.PI), hair, 0, 0.2, 0.3, { outline: 0.04 }); fringe.rotation.x = -0.5; head.add(fringe);
+  for (const x of [-0.18, 0.18]) {
+    const eye = part(sph(0.085, 12, 10), 0x1d1d1d, x, -0.02, 0.44, { outline: 0 }); eye.scale.set(0.8, 1.15, 0.5); head.add(eye);
+    head.add(part(sph(0.03, 6, 4), 0xffffff, x + 0.03, 0.02, 0.49, { outline: 0 }));
+    const brow = part(new THREE.BoxGeometry(0.14, 0.025, 0.02), 0x3b2a1e, x, 0.13, 0.46, { outline: 0 });
     brow.rotation.z = (mood === 'fierce' ? 1 : -0.4) * (x > 0 ? 0.35 : -0.35); head.add(brow);
-    const cheek = part(sph(0.075, 8, 6), 0xff8f8f, x * 1.55, 0.93, 0.5, { outline: 0 }); cheek.scale.set(1, 0.55, 0.3); head.add(cheek);
+    const cheek = part(sph(0.08, 8, 6), 0xff8f8f, x * 1.5, -0.14, 0.4, { outline: 0 }); cheek.scale.set(1, 0.55, 0.3); head.add(cheek);
   }
-  const mouth = part(new THREE.TorusGeometry(0.05, 0.015, 6, 12, Math.PI), 0x8a2f2f, 0, 0.93, 0.55, { outline: 0 });
+  const mouth = part(new THREE.TorusGeometry(0.055, 0.016, 6, 12, Math.PI), 0x8a2f2f, 0, -0.17, 0.46, { outline: 0 });
   mouth.rotation.z = mood === 'fierce' ? 0 : Math.PI; head.add(mouth);
   if (hat === 'la') {
-    head.add(part(new THREE.ConeGeometry(0.95, 0.55, 28), 0xf3d27a, 0, 1.92, 0));
-    const band = part(new THREE.TorusGeometry(0.68, 0.025, 6, 28), 0xd9a441, 0, 1.73, 0, { outline: 0 }); band.rotation.x = Math.PI / 2; head.add(band);
+    const cone = tpart(new THREE.ConeGeometry(0.95, 0.55, 32, 1, true), 'straw', '#f3d27a', 0, 0.48, 0);
+    cone.material = cone.material.clone(); cone.material.side = THREE.DoubleSide; head.add(cone);
+    const strap = part(new THREE.TorusGeometry(0.47, 0.015, 6, 24, Math.PI), 0xe8432f, 0, 0, 0.05, { outline: 0 }); strap.rotation.set(0, Math.PI / 2, Math.PI); head.add(strap);
   } else if (hat === 'coi') {
-    head.add(part(new THREE.SphereGeometry(0.62, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x6b8e3a, 0, 1.6, 0));
-    head.add(part(cyl(0.75, 0.75, 0.05, 24), 0x6b8e3a, 0, 1.6, 0));
+    head.add(part(new THREE.SphereGeometry(0.6, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x6b8e3a, 0, 0.12, 0));
+    head.add(part(cyl(0.74, 0.74, 0.05, 24), 0x6b8e3a, 0, 0.12, 0));
   } else if (hat === 'khan') {
-    const k = part(new THREE.TorusGeometry(0.5, 0.09, 8, 24), 0xd94b3d, 0, 1.5, 0); k.rotation.x = Math.PI / 2; head.add(k);
+    const k = tpart(new THREE.TorusGeometry(0.48, 0.1, 8, 24), 'checks', '#f2f2f2', 0, 0.12, 0); k.rotation.x = Math.PI / 2; head.add(k);
   } else {
-    const tuft = part(sph(0.16, 8, 6), hair, 0, 1.78, 0); tuft.scale.set(1, 1.4, 1); head.add(tuft);
+    const tuft = part(sph(0.16, 8, 6), hair, 0, 0.5, -0.05); tuft.scale.set(1, 1.3, 1); head.add(tuft);
   }
-  g.add(head);
   if (ring !== null) {
     const r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 28), new THREE.MeshBasicMaterial({ color: ring, side: THREE.DoubleSide }));
     r.rotation.x = -Math.PI / 2; r.position.y = 0.04; g.add(r);
   }
-  g.userData = { arms, legs, head };
+  g.userData = { arms, legs, head, torso };
   g.scale.setScalar(scale);
   return g;
 }
@@ -307,11 +410,10 @@ export function chibi({ shirt = 0x2f80ed, pants = 0x2b2b3a, hat = 'la', hair = 0
 export function animateChibi(c, t, moving) {
   const { arms, legs, head } = c.userData, s = moving ? Math.sin(t * 12) * 0.6 : 0;
   arms[0].rotation.x = s; arms[1].rotation.x = -s;
-  legs[0].position.z = s * 0.12; legs[1].position.z = -s * 0.12;
-  legs[0].position.y = 0.18 + Math.max(0, s) * 0.08; legs[1].position.y = 0.18 + Math.max(0, -s) * 0.08;
+  legs[0].rotation.x = -s * 0.8; legs[1].rotation.x = s * 0.8;
   // waddle while walking, breathe while idle
-  c.children[0].rotation.z = moving ? Math.sin(t * 12) * 0.06 : 0;
-  head.position.y = moving ? Math.abs(Math.sin(t * 12)) * 0.04 : Math.sin(t * 2) * 0.012;
+  c.userData.torso.rotation.z = moving ? Math.sin(t * 12) * 0.05 : 0;
+  head.position.y = 1.52 + (moving ? Math.abs(Math.sin(t * 12)) * 0.04 : Math.sin(t * 2) * 0.012);
 }
 
 export function setCarry(c, kind, team) {

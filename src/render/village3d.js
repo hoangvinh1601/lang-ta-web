@@ -1,18 +1,19 @@
-// The village of 1975–2000 as the first screen: fields, buffalo ploughing, kids playing, loa xã, sân đình.
-import { THREE, part, toon, createStage, island, palm, bamboo, bush, house, dinh, banyan, haystack, buffalo, dog, bicycle, lantern, bunting, chibi, animateChibi } from './models.js';
-import { NPCS, LOA, RADIUS, npcPos } from '../game/village.js';
+// The villages as the first screen: Làng Ta with its sân đình, the craft road across the river,
+// Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
+import { THREE, part, tpart, toon, toonTex, createStage, island, palm, bamboo, bush, house, dinh, banyan, haystack, buffalo, dog, bicycle, lantern, bunting, chibi, animateChibi } from './models.js';
+import { NPCS, PROPS, ROADS, RING, RIVER, RADIUS, npcPos, activity, isMoving } from '../game/village.js';
 
 export function createVillageView(canvas) {
-  const stage = createStage(canvas, { shadowSpan: 26 });
+  const stage = createStage(canvas, { shadowSpan: 30 });
   const { scene, camera } = stage;
-  buildVillage(scene);
+  build(scene);
   const npcs = new Map();
   for (const n of NPCS) {
     const g = new THREE.Group(), c = chibi({ ...n.look, ring: null });
-    g.add(c); g.userData = { body: c, extras: extras(n, g, c) };
+    g.add(c); g.userData = { body: c, anim: extras(n, g, c) };
     scene.add(g); npcs.set(n.id, g);
   }
-  const player = chibi({ shirt: 0xeb4b3d, hat: 'la', ring: 0xffd54a });
+  const player = chibi({ outfit: 'ba-ba', shirt: 0xeb4b3d, hat: 'la', ring: 0xffd54a });
   scene.add(player);
   const view = { yaw: Math.PI };
   const ray = new THREE.Raycaster(), v = new THREE.Vector3();
@@ -20,156 +21,328 @@ export function createVillageView(canvas) {
   function draw(s, dt) {
     const t = s.t;
     for (const n of NPCS) {
-      const g = npcs.get(n.id), q = npcPos(n, t), moving = n.move.type !== 'still';
+      const g = npcs.get(n.id), q = npcPos(n, t), moving = isMoving(n, t), busy = activity(n, t).busy;
+      // only draw villagers near the player: the map is large
+      g.visible = Math.hypot(q.x - s.player.x, q.z - s.player.z) < 70;
+      if (!g.visible) continue;
       g.position.set(q.x, 0, q.z);
-      const near = Math.hypot(s.player.x - q.x, s.player.z - q.z) < 6 && !n.fishing && !n.jump;
-      g.rotation.y = moving ? q.face : near ? Math.atan2(s.player.x - q.x, s.player.z - q.z) : 0;
+      const near = !busy && Math.hypot(s.player.x - q.x, s.player.z - q.z) < 6;
+      g.rotation.y = moving ? q.face : near ? Math.atan2(s.player.x - q.x, s.player.z - q.z) : q.face;
       animateChibi(g.userData.body, t, moving && !n.bicycle);
-      g.userData.extras?.(t);
+      g.userData.anim?.(t, busy);
     }
     player.position.set(s.player.x, 0, s.player.z); player.rotation.y = s.player.face;
     animateChibi(player, t, s.moving);
     if (s.intro) {
-      const a = t * 0.12;
-      camera.position.set(Math.cos(a) * 34, 18, Math.sin(a) * 34);
-      camera.lookAt(0, 0, 0);
-      stage.follow(0, 0, dt);
+      const a = t * 0.1;
+      camera.position.set(Math.cos(a) * 46, 26, 10 + Math.sin(a) * 46);
+      camera.lookAt(0, 0, 4);
+      stage.follow(0, 4, dt);
     } else {
       const fx = Math.sin(view.yaw), fz = Math.cos(view.yaw), p = player.position;
-      camera.position.set(p.x - fx * 8, 6, p.z - fz * 8);
+      camera.position.set(p.x - fx * 8.5, 6.2, p.z - fz * 8.5);
       camera.lookAt(p.x + fx * 3, 1, p.z + fz * 3);
       stage.follow(p.x, p.z, dt);
     }
     stage.renderer.render(scene, camera);
   }
 
-  // Screen position (CSS px) above a villager's head, for speech bubbles.
   function screenPos(x, y, z) {
     v.set(x, y, z).project(camera);
     const r = canvas.getBoundingClientRect();
-    return { x: (v.x + 1) / 2 * r.width, y: (1 - v.y) / 2 * r.height, visible: v.z < 1 };
+    return { x: (v.x + 1) / 2 * r.width, y: (1 - v.y) / 2 * r.height, visible: v.z < 1 && Math.abs(v.x) < 1.1 };
   }
 
   function pickNpc(clientX, clientY) {
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera({ x: ((clientX - r.left) / r.width) * 2 - 1, y: -((clientY - r.top) / r.height) * 2 + 1 }, camera);
-    const hit = ray.intersectObjects([...npcs.values()], true)[0];
-    if (!hit) return null;
-    for (const [id, g] of npcs) { let o = hit.object; while (o) { if (o === g) return id; o = o.parent; } }
+    const hit = ray.intersectObjects([...npcs.values()].filter((g) => g.visible), true)[0];
+    for (let o = hit?.object; o; o = o.parent) for (const [id, g] of npcs) if (o === g) return id;
     return null;
   }
 
   return { draw, resize: stage.resize, dispose: stage.dispose, view, screenPos, pickNpc };
 }
 
-// Props that move with a villager: buffalo, jump rope, kite, fishing rod, shoulder pole, bicycle, dog.
+// Props that belong to a villager's activity. The returned function animates them; busy = working now.
 function extras(n, g, c) {
+  const { arms } = c.userData;
   if (n.buffalo) {
-    const b = buffalo(); b.position.z = 1.8; g.add(b);
-    const plough = part(new THREE.BoxGeometry(0.1, 0.1, 1.2), 0x7a4b1f, 0, 0.6, 1.0); g.add(plough);
-    return (t) => { b.position.y = Math.abs(Math.sin(t * 6)) * 0.05; };
+    const b = buffalo(); b.position.z = 1.9; g.add(b);
+    g.add(part(new THREE.BoxGeometry(0.1, 0.1, 1.3), 0x7a4b1f, 0, 0.6, 1.0));
+    return (t, busy) => { b.position.y = busy ? Math.abs(Math.sin(t * 6)) * 0.05 : 0; arms[0].rotation.x = arms[1].rotation.x = busy ? -0.9 : 0; };
   }
   if (n.jump) {
-    const holders = [-1.6, 1.6].map((x) => { const h = chibi({ shirt: x < 0 ? 0x2f80ed : 0xffb02e, hat: 'none', scale: 0.85 }); h.position.x = x; h.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; g.add(h); return h; });
-    const rope = part(new THREE.TorusGeometry(1.5, 0.025, 6, 24, Math.PI), 0xffffff, 0, 0.75, 0, { outline: 0 });
+    const holders = [-1.7, 1.7].map((x) => { const h = chibi({ outfit: 'ba-lo', shirt: x < 0 ? 0x2f80ed : 0xffb02e, hat: 'none', scale: 0.85 }); h.position.x = x; h.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; g.add(h); return h; });
+    const rope = part(new THREE.TorusGeometry(1.55, 0.03, 6, 28, Math.PI), 0xffffff, 0, 0.9, 0, { outline: 0 });
     g.add(rope);
-    return (t) => {
-      rope.rotation.x = t * 6;
-      c.position.y = Math.max(0, Math.sin(t * 6)) * 0.5;
-      for (const h of holders) animateChibi(h, t, false);
+    return (t, busy) => {
+      rope.rotation.x = busy ? t * 6 : Math.PI; // rests on the ground during the break
+      rope.position.y = busy ? 0.9 : 0.05;
+      c.position.y = busy ? Math.max(0, Math.sin(t * 6)) * 0.55 : 0;
+      for (const h of holders) { animateChibi(h, t, false); h.userData.arms[1].rotation.x = busy ? Math.sin(t * 6) * 0.8 : 0; }
+    };
+  }
+  if (n.paper) {
+    const paper = tpart(new THREE.BoxGeometry(0.7, 0.5, 0.02), 'planks', '#f5f0e0', 0, 1.15, 0.55, { outline: 0.04 });
+    g.add(paper); c.position.y = 0.25; // sits on the bench
+    return (t, busy) => { paper.position.y = busy ? 1.15 : 0.7; paper.rotation.x = busy ? 0 : -1.2; arms[0].rotation.x = arms[1].rotation.x = busy ? -1.2 : 0; };
+  }
+  if (n.cooking) {
+    const pot = part(new THREE.SphereGeometry(0.35, 14, 10, 0, Math.PI * 2, Math.PI / 2.6, Math.PI / 1.6), 0x333333, 0, 0.75, 1.3); g.add(pot);
+    const fire = part(new THREE.ConeGeometry(0.22, 0.5, 8), 0xff8c1a, 0, 0.35, 1.3, { outline: 0 }); g.add(fire);
+    const smoke = [0, 1, 2].map((k) => { const m = part(new THREE.SphereGeometry(0.18, 8, 6), 0xeeeeee, 0, 1.2 + k * 0.4, 1.3, { outline: 0, shadow: false }); g.add(m); return m; });
+    return (t, busy) => {
+      fire.visible = busy; fire.scale.y = 1 + Math.sin(t * 15) * 0.2;
+      smoke.forEach((m, k) => { m.visible = busy; m.position.y = 1.1 + ((t * 0.6 + k / 3) % 1) * 1.6; m.scale.setScalar(0.6 + ((t * 0.6 + k / 3) % 1)); });
+      arms[1].rotation.x = busy ? -1 + Math.sin(t * 5) * 0.3 : 0;
     };
   }
   if (n.kite) {
-    const kite = part(new THREE.OctahedronGeometry(0.7), 0xeb4b3d, 3, 9, 4); kite.scale.set(1, 1.3, 0.15);
-    const tail = part(new THREE.BoxGeometry(0.1, 1.6, 0.05), 0xffd54a, 0, -1.5, 0, { outline: 0 }); kite.add(tail);
-    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.3, 1, 0), new THREE.Vector3(3, 9, 4)]), new THREE.LineBasicMaterial({ color: 0x555555 }));
+    const kite = part(new THREE.OctahedronGeometry(0.8), 0xeb4b3d, 3, 10, 4); kite.scale.set(1, 1.3, 0.15);
+    kite.add(part(new THREE.BoxGeometry(0.1, 1.8, 0.05), 0xffd54a, 0, -1.6, 0, { outline: 0 }));
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x555555 }));
     g.add(kite, line);
     return (t) => {
-      kite.position.set(3 + Math.sin(t * 0.7) * 0.8, 9 + Math.sin(t * 1.3) * 0.6, 4);
-      kite.rotation.z = Math.sin(t * 1.1) * 0.3;
-      line.geometry.setFromPoints([new THREE.Vector3(0.3, 1, 0), kite.position]);
+      kite.position.set(3 + Math.sin(t * 0.7) * 0.8, 10 + Math.sin(t * 1.3) * 0.6, 4);
+      kite.rotation.z = Math.sin(t * 1.1) * 0.3; arms[1].rotation.x = -1.4;
+      line.geometry.setFromPoints([new THREE.Vector3(0.45, 1.1, 0.2), kite.position]);
     };
   }
   if (n.fishing) {
-    const rod = part(new THREE.CylinderGeometry(0.02, 0.03, 2.4, 6), 0x8a6a40, 0.3, 1.4, 1.1); rod.rotation.x = 1.0; g.add(rod);
-    const bob = part(new THREE.SphereGeometry(0.08, 8, 6), 0xeb4b3d, 0.3, -0.55, 2.6, { outline: 0 }); g.add(bob);
-    g.rotation.y = 0;
-    return (t) => { bob.position.y = -0.55 + Math.sin(t * 2) * 0.05; };
+    const rod = part(new THREE.CylinderGeometry(0.02, 0.03, 2.6, 6), 0x8a6a40, 0.3, 1.4, 1.2); rod.rotation.x = 1.0; g.add(rod);
+    const bob = part(new THREE.SphereGeometry(0.09, 8, 6), 0xeb4b3d, 0.3, -0.45, 2.8, { outline: 0 }); g.add(bob);
+    return (t, busy) => { rod.visible = bob.visible = busy; bob.position.y = -0.45 + Math.sin(t * 2) * 0.05; arms[1].rotation.x = busy ? -1 : 0; };
   }
   if (n.carryPole) {
-    const pole = part(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 6), 0xa0703c, 0, 1.15, 0); pole.rotation.z = Math.PI / 2; g.add(pole);
-    for (const x of [-1.05, 1.05]) g.add(part(new THREE.CylinderGeometry(0.32, 0.25, 0.35, 10), 0xd9a441, x, 0.55, 0));
-    return null;
+    const pole = part(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 6), 0xa0703c, 0, 1.25, 0); pole.rotation.z = Math.PI / 2; g.add(pole);
+    const baskets = [-1.1, 1.1].map((x) => { const b = part(new THREE.CylinderGeometry(0.34, 0.26, 0.38, 12), 0xd9a441, x, 0.55, 0); g.add(b); g.add(part(new THREE.SphereGeometry(0.22, 8, 6), 0xffffff, x, 0.78, 0, { outline: 0.05 })); return b; });
+    return (t, busy) => { pole.visible = busy; for (const b of baskets) b.position.y = busy ? 0.55 + Math.sin(t * 8) * 0.04 : 0.2; };
   }
   if (n.bicycle) {
-    const b = bicycle(); b.scale.setScalar(1.3); g.add(b);
-    c.position.y = 0.55;
-    return (t) => { c.userData.legs[0].rotation.x = Math.sin(t * 8) * 0.6; c.userData.legs[1].rotation.x = -Math.sin(t * 8) * 0.6; };
+    const b = bicycle(); b.scale.setScalar(1.35); g.add(b);
+    const bag = part(new THREE.BoxGeometry(0.5, 0.35, 0.3), 0xf5f0e0, 0, 1.05, -0.8); g.add(bag); // newspapers
+    return (t, busy) => {
+      c.position.y = busy ? 0.6 : 0; b.position.x = busy ? 0 : 0.8;
+      c.userData.legs[0].rotation.x = busy ? Math.sin(t * 8) * 0.6 : 0; c.userData.legs[1].rotation.x = busy ? -Math.sin(t * 8) * 0.6 : 0;
+    };
   }
   if (n.dogChase) {
-    const d = dog(); d.position.set(-1.4, 0, -1.4); d.rotation.y = 0; g.add(d);
+    const d = dog(); d.position.set(-1.4, 0, -1.4); g.add(d);
     return (t) => { d.position.y = Math.abs(Math.sin(t * 14)) * 0.1; };
   }
+  if (n.singing) return (t, busy) => { arms[0].rotation.z = busy ? -0.6 - Math.sin(t * 2) * 0.3 : 0; arms[1].rotation.z = busy ? 0.6 + Math.sin(t * 2) * 0.3 : 0; c.userData.head.rotation.z = busy ? Math.sin(t * 1.5) * 0.1 : 0; };
+  if (n.craft) return (t, busy) => { arms[0].rotation.x = arms[1].rotation.x = busy ? -0.9 + Math.sin(t * (n.craft === 'code' ? 18 : 5)) * 0.2 : 0; };
   return null;
 }
 
-function buildVillage(scene) {
-  scene.add(island(RADIUS + 3));
-  const dirt = 0xdcb57a;
-  // roads: gate to đình, and the ring road for Chú Tư's bicycle
-  const road = part(new THREE.BoxGeometry(3.2, 0.06, 40), dirt, 0, 0.02, 6, { outline: 0, shadow: false }); scene.add(road);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(25, 27, 64), toon(dirt)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.receiveShadow = true; scene.add(ring);
-  const yard = new THREE.Mesh(new THREE.CircleGeometry(8, 40), toon(0xe9cf98)); yard.rotation.x = -Math.PI / 2; yard.position.set(0, 0.04, -8); yard.receiveShadow = true; scene.add(yard);
-  // rice field with water and rows of young rice
-  scene.add(part(new THREE.BoxGeometry(12, 0.08, 26), 0x7fc6b0, -22, 0.02, -1, { outline: 0, shadow: false }));
-  const tuft = new THREE.InstancedMesh(new THREE.ConeGeometry(0.18, 0.6, 5), toon(0x9ad94a), 13 * 26);
-  const m4 = new THREE.Matrix4(); let k = 0;
-  for (let x = 0; x < 13; x++) for (let z = 0; z < 26; z++) { m4.setPosition(-27.5 + x * 0.9, 0.3, -13.5 + z * 1); tuft.setMatrixAt(k++, m4); }
-  tuft.castShadow = true; scene.add(tuft);
-  // pond with lily pads
-  const pond = new THREE.Mesh(new THREE.CircleGeometry(4.2, 32), toon(0x3fb8e6)); pond.rotation.x = -Math.PI / 2; pond.position.set(14, 0.05, 16); scene.add(pond);
-  for (const [x, z] of [[13, 15], [15.5, 17], [12.5, 18]]) scene.add(part(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 10), 0x4fbf55, x, 0.08, z, { outline: 0 }));
-  // buildings
-  const d = dinh(); d.position.set(0, 0, -18); scene.add(d);
-  const by = banyan(); by.position.set(15, 0, -11); scene.add(by);
-  const board = part(new THREE.BoxGeometry(1.6, 0.12, 0.6), 0xb7793f, 15, 0.1, -8.2); scene.add(board);
-  for (const [x, z, r, roof] of [[-12, 16, 0.6, 0xc98a3a], [12, 2, -1.8, 0xd9534f], [-12, -2, 1.8, 0xc98a3a], [20, -2, -1.5, 0xe0a33a]]) {
-    const h = house({ roof }); h.position.set(x, 0, z); h.rotation.y = r; scene.add(h);
+// ---------- world ----------
+function build(scene) {
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(RADIUS + 4, 72), toonTex('grass', '#86d86a', 40));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+  const beach = part(new THREE.CylinderGeometry(RADIUS + 6, RADIUS + 9, 1, 72), 0xf7e0a3, 0, -0.55, 0, { outline: 0, shadow: false });
+  scene.add(ground, beach);
+  const dirt = toonTex('dirt', '#dcb57a', 6);
+  for (const [x1, z1, x2, z2, w] of ROADS) {
+    const len = Math.hypot(x2 - x1, z2 - z1), road = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, len), dirt);
+    road.position.set((x1 + x2) / 2, 0.03, (z1 + z2) / 2); road.rotation.y = Math.atan2(x2 - x1, z2 - z1); road.receiveShadow = true;
+    scene.add(road);
   }
-  // Tí Lém's little caro table on the sân đình
-  scene.add(part(new THREE.BoxGeometry(1.4, 0.6, 1), 0xb7793f, -4, 0.3, -4.7));
-  scene.add(part(new THREE.BoxGeometry(1.1, 0.04, 0.8), 0xfff6dc, -4, 0.62, -4.7, { outline: 0 }));
-  // loa xã on its pole
-  scene.add(part(new THREE.CylinderGeometry(0.1, 0.12, 6, 8), 0x8a8a8a, LOA.x, 3, LOA.z));
-  for (const r of [0.6, -0.6]) { const horn = part(new THREE.ConeGeometry(0.35, 0.8, 12, 1, true), 0xdddddd, LOA.x + r * 0.5, 5.8, LOA.z); horn.rotation.z = r * 2.2; scene.add(horn); }
-  scene.add(gate());
-  // festival dressing around the yard
-  scene.add(bunting({ x: -7, z: -3 }, { x: 7, z: -3 }, 3.2));
-  for (const x of [-7, 7]) { const l = lantern(); l.position.set(x, 0, -3); scene.add(l); }
-  for (const [x, z] of [[-17, 18], [19, 9], [-6, 18], [9, -16]]) { const h = haystack(); h.position.set(x, 0, z); scene.add(h); }
-  for (let i = 0; i < 28; i++) {
-    const a = (i / 28) * Math.PI * 2, r = RADIUS + 0.5 + (i % 2);
-    if (Math.abs(Math.cos(a)) < 0.12 && Math.sin(a) > 0) continue; // keep the gate open
-    const o = i % 3 === 0 ? palm() : i % 3 === 1 ? bamboo() : bush();
-    o.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); o.rotation.y = a;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(RING.r - 1.2, RING.r + 1.2, 96), dirt);
+  ring.rotation.x = -Math.PI / 2; ring.position.set(RING.x, 0.035, RING.z); ring.receiveShadow = true; scene.add(ring);
+  // river with a bamboo bridge
+  const water = new THREE.Mesh(new THREE.BoxGeometry(RIVER.x1 - RIVER.x0, 0.1, RADIUS * 2.2), toon(0x3fb8e6));
+  water.position.set((RIVER.x0 + RIVER.x1) / 2, 0.02, 0); scene.add(water);
+  for (const P of PROPS) {
+    const o = PROP[P.kind]?.(P);
+    if (!o) continue;
+    o.position.set(P.x, o.position.y, P.z); o.rotation.y = P.rot || 0;
     scene.add(o);
   }
-  for (const [x, z] of [[6, 18], [-8, 10], [8, -6], [-15, 6], [18, 6]]) { const b = bush(); b.position.set(x, 0, z); scene.add(b); }
+  // nature everywhere else, kept off roads and buildings
+  const free = (x, z) => !PROPS.some((p) => p.r && Math.hypot(p.x - x, p.z - z) < p.r + 3)
+    && !ROADS.some(([x1, z1, x2, z2, w]) => distSeg(x, z, x1, z1, x2, z2) < w + 2)
+    && Math.abs(Math.hypot(x - RING.x, z - RING.z) - RING.r) > 3 && !(x > RIVER.x0 - 2 && x < RIVER.x1 + 2)
+    && !(x < -33 && x > -55 && z > -32 && z < 20);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 260; i++) {
+    const a = rnd() * Math.PI * 2, r = 8 + Math.sqrt(rnd()) * (RADIUS - 6), x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (!free(x, z)) continue;
+    const k = rnd(), o = k < 0.3 ? palm() : k < 0.5 ? bamboo() : k < 0.8 ? bush() : rock();
+    o.position.set(x, 0, z); o.rotation.y = rnd() * 6; o.scale.multiplyScalar(0.8 + rnd() * 0.5);
+    scene.add(o);
+  }
+  flowers(scene, free, rnd);
+  scene.add(bunting({ x: -9, z: -2 }, { x: 9, z: -2 }, 3.4));
+  for (const x of [-9, 9]) { const l = lantern(); l.position.set(x, 0, -2); scene.add(l); }
 }
 
-// Cổng làng with a painted sign.
-function gate() {
+function distSeg(px, pz, x1, z1, x2, z2) {
+  const dx = x2 - x1, dz = z2 - z1, k = Math.max(0, Math.min(1, ((px - x1) * dx + (pz - z1) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(px - x1 - dx * k, pz - z1 - dz * k);
+}
+
+function rock() {
   const g = new THREE.Group();
-  for (const x of [-2.4, 2.4]) g.add(part(new THREE.BoxGeometry(0.7, 4.2, 0.7), 0xf0e2c0, x, 2.1, 0));
-  g.add(part(new THREE.BoxGeometry(6, 0.6, 0.9), 0xc0392b, 0, 4.5, 0));
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
-  const x = cv.getContext('2d');
-  x.fillStyle = '#fff3c4'; x.fillRect(0, 0, 512, 128);
-  x.fillStyle = '#7a1d16'; x.font = 'bold 76px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LÀNG TA', 256, 68);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) }));
-  sign.position.set(0, 3.6, 0.36);
-  const back = sign.clone(); back.position.z = -0.36; back.rotation.y = Math.PI;
-  g.add(sign, back, part(new THREE.BoxGeometry(3.8, 1.1, 0.6), 0x9b5e2e, 0, 3.6, 0));
-  g.position.set(0, 0, RADIUS - 1);
+  const r = part(new THREE.DodecahedronGeometry(0.6), 0xa8a29a, 0, 0.3, 0); r.scale.set(1.3, 0.7, 1); g.add(r);
+  return g;
+}
+
+function flowers(scene, free, rnd) {
+  const geo = new THREE.SphereGeometry(0.12, 6, 4), cols = [0xff6b8a, 0xffd54a, 0xffffff, 0xc77dff];
+  const m = new THREE.InstancedMesh(geo, toon(0xffffff), 900), m4 = new THREE.Matrix4(), col = new THREE.Color();
+  let k = 0;
+  while (k < 900) {
+    const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * RADIUS, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (!free(x, z)) continue;
+    m4.setPosition(x, 0.12, z); m.setMatrixAt(k, m4); m.setColorAt(k, col.setHex(cols[k % 4])); k++;
+  }
+  scene.add(m);
+  const tuftGeo = new THREE.ConeGeometry(0.1, 0.45, 4), tufts = new THREE.InstancedMesh(tuftGeo, toon(0x5cb83c), 1500);
+  for (let i = 0; i < 1500; i++) {
+    const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * RADIUS;
+    m4.makeRotationZ((rnd() - 0.5) * 0.5).setPosition(Math.cos(a) * r, 0.2, Math.sin(a) * r); tufts.setMatrixAt(i, m4);
+  }
+  scene.add(tufts);
+}
+
+const wood = '#b7793f';
+const PROP = {
+  gate() {
+    const g = new THREE.Group();
+    for (const x of [-2.6, 2.6]) { g.add(tpart(new THREE.BoxGeometry(0.8, 4.4, 0.8), 'plaster', '#f0e2c0', x, 2.2, 0)); g.add(part(new THREE.ConeGeometry(0.5, 0.6, 4), 0xc0392b, x, 4.7, 0)); }
+    g.add(tpart(new THREE.BoxGeometry(6.4, 0.6, 1.1), 'tiles', '#c4522f', 0, 4.8, 0));
+    g.add(signBoard('LÀNG TA', 3.8, 0, 3.7, 0));
+    return g;
+  },
+  sign(P) { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 6), 0x7a4b1f, 0, 1.3, 0)); g.add(signBoard(P.text, 3.2, 0, 2.4, 0)); return g; },
+  dinh: () => dinh(),
+  yard(P) { const m = new THREE.Mesh(new THREE.CircleGeometry(P.size, 40), toonTex('stone', '#e9d6a8', 8)); m.rotation.x = -Math.PI / 2; m.position.y = 0.045; m.receiveShadow = true; return m; },
+  'caro-table'() {
+    const g = new THREE.Group();
+    g.add(tpart(new THREE.BoxGeometry(1.5, 0.12, 1.1), 'planks', wood, 0, 0.62, 0));
+    for (const x of [-0.6, 0.6]) for (const z of [-0.4, 0.4]) g.add(part(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 6), 0x7a4b1f, x, 0.3, z));
+    g.add(part(new THREE.BoxGeometry(1.1, 0.02, 0.8), 0xfff6dc, 0, 0.69, 0, { outline: 0 }));
+    for (let i = 0; i < 6; i++) g.add(part(new THREE.SphereGeometry(0.05, 6, 4), i % 2 ? 0x2f80ed : 0xeb4b3d, -0.3 + i * 0.12, 0.72, (i % 3) * 0.1 - 0.1, { outline: 0 }));
+    return g;
+  },
+  bench() { const g = new THREE.Group(); g.add(tpart(new THREE.BoxGeometry(1.8, 0.1, 0.5), 'planks', wood, 0, 0.5, 0)); for (const x of [-0.75, 0.75]) g.add(part(new THREE.BoxGeometry(0.1, 0.5, 0.45), 0x7a4b1f, x, 0.25, 0)); return g; },
+  banyan: () => banyan(),
+  'oaq-board'() { const g = new THREE.Group(); g.add(tpart(new THREE.BoxGeometry(1.8, 0.1, 0.7), 'planks', wood, 0, 0.1, 0)); for (let i = 0; i < 5; i++) for (const z of [-0.15, 0.15]) g.add(part(new THREE.SphereGeometry(0.05, 6, 4), 0x777777, -0.6 + i * 0.3, 0.18, z, { outline: 0 })); return g; },
+  loa() { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.1, 0.12, 6, 8), 0x8a8a8a, 0, 3, 0)); for (const r of [0.6, -0.6]) { const h = part(new THREE.ConeGeometry(0.35, 0.8, 12, 1, true), 0xdddddd, r * 0.5, 5.8, 0); h.rotation.z = r * 2.2; g.add(h); } return g; },
+  well() {
+    const g = new THREE.Group();
+    g.add(tpart(new THREE.CylinderGeometry(1.1, 1.2, 0.9, 16), 'stone', '#b8b0a0', 0, 0.45, 0));
+    const w = part(new THREE.CircleGeometry(0.95, 16), 0x2f6f9e, 0, 0.92, 0, { outline: 0 }); w.rotation.x = -Math.PI / 2; g.add(w);
+    for (const x of [-1, 1]) g.add(part(new THREE.BoxGeometry(0.12, 2.2, 0.12), 0x7a4b1f, x, 1.1, 0));
+    g.add(tpart(new THREE.ConeGeometry(1.5, 0.8, 4), 'thatch', '#c9a04a', 0, 2.5, 0));
+    return g;
+  },
+  stove() { const g = new THREE.Group(); for (const x of [-0.3, 0.3]) g.add(tpart(new THREE.BoxGeometry(0.2, 0.4, 0.5), 'stone', '#a89f90', x, 0.2, 0)); return g; },
+  school() {
+    const g = house({ wall: 0xfff3c4, roof: 0xd9534f }); g.scale.set(2, 1.2, 1.5);
+    const s = signBoard('TRƯỜNG LÀNG', 3, 0, 3, 2.4); s.scale.set(0.5, 0.85, 0.67); g.add(s);
+    return g;
+  },
+  flag() { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 6, 6), 0xdddddd, 0, 3, 0)); const f = part(new THREE.BoxGeometry(1.4, 0.9, 0.03), 0xda251d, 0.72, 5.4, 0, { outline: 0 }); g.add(f); const st = part(new THREE.OctahedronGeometry(0.2, 0), 0xffde00, 0.72, 5.4, 0.03, { outline: 0 }); st.scale.z = 0.1; g.add(st); return g; },
+  chua() {
+    const g = new THREE.Group();
+    g.add(tpart(new THREE.BoxGeometry(7, 0.5, 6), 'stone', '#c8bca0', 0, 0.25, 0));
+    for (let i = 0; i < 3; i++) {
+      g.add(tpart(new THREE.BoxGeometry(5 - i * 1.4, 1.6, 4 - i * 1.1), 'plaster', '#fff0c8', 0, 1.3 + i * 2, 0));
+      const r = tpart(new THREE.ConeGeometry(4.2 - i * 1.2, 1.1, 4), 'tiles', '#c4522f', 0, 2.5 + i * 2, 0, { repeat: 2 }); r.rotation.y = Math.PI / 4; r.scale.z = 0.85; g.add(r);
+    }
+    g.add(part(new THREE.SphereGeometry(0.3, 10, 8), 0xffd54a, 0, 7.3, 0));
+    return g;
+  },
+  pond() {
+    const g = new THREE.Group();
+    const w = new THREE.Mesh(new THREE.CircleGeometry(5.5, 36), toon(0x3fb8e6)); w.rotation.x = -Math.PI / 2; w.position.y = 0.05; g.add(w);
+    for (let i = 0; i < 8; i++) { const a = i * 0.8, r = 1.5 + (i % 3); g.add(part(new THREE.CylinderGeometry(0.45, 0.45, 0.03, 12), 0x4fbf55, Math.cos(a) * r, 0.08, Math.sin(a) * r, { outline: 0 })); if (i % 2) g.add(part(new THREE.ConeGeometry(0.18, 0.35, 6), 0xff8fb1, Math.cos(a) * r, 0.3, Math.sin(a) * r)); }
+    return g;
+  },
+  bridge() {
+    const g = new THREE.Group(), w = RIVER.x1 - RIVER.x0 + 3;
+    g.add(tpart(new THREE.BoxGeometry(w, 0.25, RIVER.bridge * 2), 'planks', wood, 0, 0.35, 0));
+    for (const z of [-RIVER.bridge, RIVER.bridge]) { g.add(part(new THREE.BoxGeometry(w, 0.08, 0.08), 0x8cc63f, 0, 1.1, z)); for (let i = 0; i < 5; i++) g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 6), 0x8cc63f, -w / 2 + i * (w / 4), 0.7, z)); }
+    return g;
+  },
+  river: () => null,
+  field(P) {
+    const g = new THREE.Group();
+    const water = new THREE.Mesh(new THREE.BoxGeometry(P.w, 0.06, P.d), toon(0x8fd0bf)); water.position.y = 0.02; g.add(water);
+    for (const x of [-P.w / 2, P.w / 2]) g.add(part(new THREE.BoxGeometry(0.6, 0.3, P.d), 0x9b7a4a, x, 0.15, 0, { outline: 0 }));
+    const n = Math.floor(P.w / 0.9) * Math.floor(P.d / 1.0), tuft = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 0.65, 5), toon(0x9ad94a), n), m4 = new THREE.Matrix4();
+    let k = 0;
+    for (let x = -P.w / 2 + 0.6; x < P.w / 2 - 0.4 && k < n; x += 0.9) for (let z = -P.d / 2 + 0.5; z < P.d / 2 && k < n; z += 1) { m4.setPosition(x, 0.33, z); tuft.setMatrixAt(k++, m4); }
+    tuft.count = k; tuft.castShadow = true; g.add(tuft);
+    return g;
+  },
+  stall() {
+    const g = new THREE.Group();
+    g.add(tpart(new THREE.BoxGeometry(2.4, 0.9, 1.2), 'planks', wood, 0, 0.45, 0));
+    for (const x of [-1.1, 1.1]) g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), 0x7a4b1f, x, 1.2, -0.55));
+    const aw = tpart(new THREE.BoxGeometry(2.8, 0.08, 1.8), 'stripes', '#eb4b3d', 0, 2.3, 0); aw.rotation.x = 0.25; g.add(aw);
+    const goods = [0xff8c1a, 0x3fae4f, 0xffd54a, 0xeb4b3d, 0x8e5aa8];
+    for (let i = 0; i < 8; i++) g.add(part(new THREE.SphereGeometry(0.13, 8, 6), goods[i % 5], -0.9 + (i % 4) * 0.6, 1.0, i < 4 ? -0.2 : 0.25));
+    return g;
+  },
+  house: (P) => house({ roof: P.roof === 'thatch' ? 0xc9a04a : 0xc4522f, thatch: P.roof === 'thatch' }),
+  haystack: () => haystack(),
+  'fruit-tree'() {
+    const g = new THREE.Group();
+    g.add(part(new THREE.CylinderGeometry(0.22, 0.3, 2, 8), 0x7a5230, 0, 1, 0));
+    g.add(part(new THREE.SphereGeometry(1.6, 14, 10), 0x4fbf55, 0, 2.8, 0));
+    for (let i = 0; i < 7; i++) g.add(part(new THREE.SphereGeometry(0.16, 8, 6), 0xff8c1a, Math.cos(i) * 1.3, 2.4 + (i % 3) * 0.5, Math.sin(i) * 1.3));
+    return g;
+  },
+  kiln() { const g = new THREE.Group(); const k = tpart(new THREE.SphereGeometry(1.8, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), 'stone', '#b5652e', 0, 0, 0); g.add(k); g.add(part(new THREE.CylinderGeometry(0.3, 0.35, 1.6, 10), 0x8a4a2a, 0.9, 2, 0)); g.add(part(new THREE.CircleGeometry(0.6, 12), 0x222222, 0, 0.6, 1.75, { outline: 0 })); return g; },
+  pots() { const g = new THREE.Group(); for (let i = 0; i < 5; i++) { const p = part(new THREE.SphereGeometry(0.28 + (i % 2) * 0.08, 12, 10), [0xc4703a, 0x2f6f9e, 0xd9c39a][i % 3], (i % 3) * 0.6 - 0.6, 0.3, Math.floor(i / 3) * 0.6); p.scale.y = 1.3; g.add(p); } g.add(part(new THREE.CylinderGeometry(0.4, 0.4, 0.15, 14), 0x7a4b1f, 1.2, 0.5, 0)); return g; },
+  stage() {
+    const g = new THREE.Group();
+    g.add(tpart(new THREE.BoxGeometry(6, 0.5, 4), 'planks', wood, 0, 0.25, 0));
+    for (const x of [-2.8, 2.8]) for (const z of [-1.8, 1.8]) g.add(part(new THREE.CylinderGeometry(0.12, 0.12, 3, 8), 0xb5302a, x, 1.75, z));
+    const r = tpart(new THREE.ConeGeometry(4.4, 1.4, 4), 'tiles', '#c4522f', 0, 3.9, 0, { repeat: 2 }); r.rotation.y = Math.PI / 4; r.scale.z = 0.7; g.add(r);
+    g.add(signBoard('QUAN HỌ', 2.4, 0, 2.9, 2));
+    return g;
+  },
+  calligraphy() {
+    const g = new THREE.Group();
+    g.add(part(new THREE.BoxGeometry(2.4, 0.04, 1.4), 0xd94b3d, 0, 0.03, 0, { outline: 0 }));
+    g.add(tpart(new THREE.BoxGeometry(1.2, 0.3, 0.6), 'planks', wood, 0, 0.15, 0));
+    for (let i = 0; i < 3; i++) g.add(signBoard(['Phúc', 'Lộc', 'Nhẫn'][i], 0.7, -1 + i, 1.1, -0.9, 1.3, '#fff3c4', '#1d1d1d'));
+    return g;
+  },
+  'code-stall'() {
+    const g = new THREE.Group();
+    g.add(tpart(new THREE.BoxGeometry(1.6, 0.1, 0.9), 'planks', '#8cc63f', 0, 0.75, 0));
+    for (const x of [-0.7, 0.7]) g.add(part(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 6), 0x6a9a2a, x, 0.37, 0));
+    g.add(part(new THREE.BoxGeometry(0.7, 0.55, 0.5), 0xe8e0c8, 0, 1.12, -0.1));
+    g.add(signBoard('> chạy test… OK', 0.6, 0, 1.15, 0.16, 0.42, '#123d1a', '#7dff8a'));
+    g.add(signBoard('CODE TRUYỀN THỐNG', 2.6, 0, 2.2, -0.6));
+    return g;
+  },
+  'hat-rack'() { const g = new THREE.Group(); for (let i = 0; i < 6; i++) { const h = tpart(new THREE.ConeGeometry(0.45, 0.28, 20), 'straw', '#f3d27a', -1 + (i % 3) * 1, 0.6 + Math.floor(i / 3) * 0.6, 0); h.rotation.x = -0.8; g.add(h); } g.add(part(new THREE.BoxGeometry(3, 0.08, 0.08), 0x7a4b1f, 0, 1.2, -0.2)); return g; },
+  'painting-stall'() { const g = new THREE.Group(); const cols = ['#eb4b3d', '#3fae4f', '#ffd54a']; for (let i = 0; i < 3; i++) g.add(signBoard(['Gà', 'Lợn', 'Chuột'][i], 0.8, -1 + i, 1.2, 0, 1.1, cols[i], '#1d1d1d')); g.add(part(new THREE.BoxGeometry(3, 0.08, 0.08), 0x7a4b1f, 0, 1.85, 0)); return g; },
+  mieu() { const g = new THREE.Group(); g.add(tpart(new THREE.BoxGeometry(3, 2, 2.4), 'plaster', '#fff0c8', 0, 1, 0)); const r = tpart(new THREE.ConeGeometry(2.6, 1.2, 4), 'tiles', '#c4522f', 0, 2.6, 0); r.rotation.y = Math.PI / 4; g.add(r); return g; },
+  boat() { const g = new THREE.Group(); const b = tpart(new THREE.SphereGeometry(1.6, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 'planks', '#2f6f9e', 0, 0.6, 0); b.scale.set(0.6, 0.5, 1.6); g.add(b); g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), 0x7a4b1f, 0, 1.6, 0)); return g; },
+};
+
+// A painted wooden sign with text (canvas texture), facing +z.
+function signBoard(text, w, x, y, z, h = w * 0.25, bg = '#fff3c4', fg = '#7a1d16') {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * h / w);
+  const c = cv.getContext('2d');
+  c.fillStyle = bg; c.fillRect(0, 0, cv.width, cv.height);
+  c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle';
+  let size = cv.height * 0.6; c.font = `bold ${size}px system-ui, sans-serif`;
+  while (c.measureText(text).width > cv.width * 0.9) { size *= 0.9; c.font = `bold ${size}px system-ui, sans-serif`; }
+  c.fillText(text, cv.width / 2, cv.height / 2 + 4);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const g = new THREE.Group();
+  g.add(part(new THREE.BoxGeometry(w + 0.15, h + 0.15, 0.12), 0x7a4b1f, 0, 0, 0));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+  face.position.z = 0.07; g.add(face);
+  const back = face.clone(); back.position.z = -0.07; back.rotation.y = Math.PI; g.add(back);
+  g.position.set(x, y, z);
   return g;
 }
