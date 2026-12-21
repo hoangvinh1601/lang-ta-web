@@ -1,86 +1,58 @@
-// Animated villagers: Kenney Mini Characters (CC0), converted by tools/people.py into light files with
-// one colour and one region per vertex (shirt, trousers, shoes, skin, hair). Each villager gets the
-// colours of their look, a nón lá or khăn from headGear on the head bone, and real walk/idle clips.
+// Animated villagers: the rigged Tripo3D chibi (below), with the shirt colour of their look and real clips.
 // Until the files load, chibi() draws the simple shapes; then every chibi already made is upgraded in place.
-import { THREE, people, headGear, faceParts, toonVC } from './models.js';
+import { THREE, people, headGear } from './models.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneRig } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/SkeletonUtils.js';
 
-const BASE = new URL('../../assets/models/people/', import.meta.url);
-const MALE = ['male-a', 'male-c', 'male-d', 'male-e', 'male-f'];
-const BEARD = ['male-b', 'male-g']; // these two have a full beard in their hair: only for villagers with a beard
-const FEMALE = ['female-a', 'female-b', 'female-c', 'female-d', 'female-e', 'female-f'];
-const SIZE = 3;                        // Kenney characters are 0.67 tall; ours are 2
-const HEAD = { y: 0.164, z: -0.01, k: 0.42 }; // where the drawn head (radius 0.5) sits on the head bone
-const lib = new Map();
-let clips = [];
+const BASE = new URL('../../assets/models/animals/', import.meta.url);
 
 // Which body: an explicit look.body, else guessed from the clothes and hair.
 const isFemale = (l) => l.body ? l.body === 'nu' : ['ao-dai', 'tu-than'].includes(l.outfit) || ['bim', 'dai', 'bui'].includes(l.hairStyle);
-const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-function colours(l) {
-  const outfit = l.outfit || 'ba-ba', shirt = l.shirt ?? 0x2f80ed;
-  const top = outfit === 'hoc-tro' ? 0xf7f7f7 : outfit === 'ba-lo' ? 0xf7f7f7 : shirt;
-  const legs = outfit === 'ao-dai' ? 0xffffff : outfit === 'ba-lo' ? shirt : outfit === 'hoc-tro' ? 0x1f4fa8 : outfit === 'tu-than' ? 0x2b2b2b : l.pants ?? 0x2b2b3a;
-  return [null, top, legs, 0x5a3b22, l.skin ?? 0xffd2a8, l.beard || l.hair || 0x3b2a1e].map((h) => h === null ? null : new THREE.Color(h));
-}
-
-function dress(mesh, l) { // a copy of the geometry with this villager's colours
-  const g = mesh.geometry.clone(), base = g.attributes.color, reg = g.attributes._region, set = colours(l);
-  if (mesh.name === 'head-mesh') set[0] = set[4]; // the model's own eyes and mouth become skin: we draw our face on top
-  const out = new Float32Array(base.count * 3), c = new THREE.Color();
-  for (let i = 0; i < base.count; i++) {
-    const r = set[reg.getX(i)];
-    (r || c.fromBufferAttribute(base, i).convertSRGBToLinear()).toArray(out, i * 3);
+// The Tripo3D chibi, rigged in Blender by lang-ta-godot/tools/rig_chibi.py: one boy, one girl, their own clips
+// (idle, walk, run, sit, pull, holding-both, interact-right, jump, wave, climb). The shirt takes the look's colour.
+const RIG = new URL('../../assets/models/rig/', import.meta.url);
+const CHIBI_H = 1.75;                     // a head shorter than a door
+const SHIRT_HUE = { nam: 0.55, nu: 0.92 };  // the colour each shirt is painted in
+const rigs = {}, shirts = new Map();
+function shirtTexture(kind, hex) { // the model's picture with the shirt repainted (hue swap on the shirt's own colour)
+  const key = `${kind}:${hex}`; if (shirts.has(key)) return shirts.get(key);
+  const src = rigs[kind].map.image, cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
+  const cx = cv.getContext('2d'); cx.drawImage(src, 0, 0); const img = cx.getImageData(0, 0, cv.width, cv.height), d = img.data;
+  const to = new THREE.Color(hex), hsl = {}, c = new THREE.Color();
+  for (let i = 0; i < d.length; i += 4) {
+    c.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255); c.getHSL(hsl);
+    const dh = Math.abs(((hsl.h - SHIRT_HUE[kind] + 1.5) % 1) - 0.5);
+    if (dh > 0.09 || hsl.s < 0.18) continue;
+    const m = Math.min(1, (0.09 - dh) / 0.04) * Math.min(1, (hsl.s - 0.18) / 0.14), v = Math.max(d[i], d[i + 1], d[i + 2]) / 255 / 0.85;
+    d[i] += (Math.min(255, to.r * 255 * v) - d[i]) * m; d[i + 1] += (Math.min(255, to.g * 255 * v) - d[i + 1]) * m; d[i + 2] += (Math.min(255, to.b * 255 * v) - d[i + 2]) * m;
   }
-  g.setAttribute('color', new THREE.BufferAttribute(out, 3));
-  mesh.geometry = g; mesh.material = toonVC(); mesh.castShadow = true; mesh.receiveShadow = true;
+  cx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; shirts.set(key, tex); return tex;
 }
-
-function outfitPieces(bones, l) { // clothes the model does not have: áo dài flaps, khăn quàng đỏ
-  const col = l.shirt ?? 0x2f80ed;
-  if (l.outfit === 'ao-dai') for (const z of [0.125, -0.125]) {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.012), new THREE.MeshToonMaterial({ color: col }));
-    p.position.set(0, -0.07, z); p.rotation.x = z > 0 ? 0.12 : -0.12; p.castShadow = true; bones.torso.add(p);
+function makeChibi(l = {}, g = new THREE.Group()) {
+  const kind = isFemale(l) ? 'nu' : 'nam', R = rigs[kind];
+  if (!R) return null;
+  const m = cloneRig(R.scene), tall = { thap: 0.9, cao: 1.1 }[l.height] || 1, wide = { gay: 0.88, tron: 1.15 }[l.build] || 1;
+  m.scale.set(CHIBI_H * wide, CHIBI_H * tall, CHIBI_H * wide);
+  const map = l.shirt != null ? shirtTexture(kind, l.shirt) : R.map, bones = {};
+  m.traverse((o) => { if (o.isSkinnedMesh) { o.material = new THREE.MeshToonMaterial({ map }); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } if (o.isBone) bones[o.name] = o; });
+  if (kind === 'nu' && ['la', 'quai-thao'].includes(l.hat)) { // her nón lá on the head bone (the boy's is part of his model)
+    const hat = new THREE.Group(); hat.position.set(0, 0.44, 0.01); hat.scale.setScalar(0.38); headGear(hat, { hat: l.hat, strap: false }); bones.head.add(hat);
   }
-  if (l.outfit === 'hoc-tro') {
-    const s = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.09, 4), new THREE.MeshToonMaterial({ color: 0xda251d }));
-    s.position.set(0.01, 0.12, 0.125); s.rotation.x = Math.PI; bones.torso.add(s);
-  }
-}
-
-// A villager with this look, or null before the files have loaded.
-function make(l = {}, g = new THREE.Group()) {
-  const list = l.beard ? BEARD : isFemale(l) ? FEMALE : MALE;
-  const name = list[(l.variant ?? hash(`${l.face}${l.eyes}${l.shirt}${l.hair}${l.hat}${l.outfit}`)) % list.length];
-  const src = lib.get(name);
-  if (!src) return null;
-  const m = cloneRig(src); m.scale.setScalar(SIZE);
-  const bones = {};
-  m.traverse((o) => { if (o.isSkinnedMesh) dress(o, l); if (o.isBone) bones[o.name] = o; });
-  const gear = new THREE.Group(); gear.position.set(0, HEAD.y, HEAD.z); gear.scale.setScalar(HEAD.k);
-  const hat = gear.clone(); // the hat on its own, so the camera can hide it when it comes close
-  faceParts(gear, l);
-  headGear(hat, { hat: l.hat ?? 'la', hair: l.hair, strap: false }); // the model's own beard, in the beard colour
-  hat.traverse((o) => { o.castShadow = false; }); // no hat shadow over the face
-  bones.head.add(gear, hat); outfitPieces(bones, l);
   g.add(m);
   if (l.ring != null) {
     const r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 28), new THREE.MeshBasicMaterial({ color: l.ring, side: THREE.DoubleSide }));
     r.rotation.x = -Math.PI / 2; r.position.y = 0.04; g.add(r);
   }
   const mixer = new THREE.AnimationMixer(m), actions = {};
-  for (const c of clips) actions[c.name] = mixer.clipAction(c);
+  for (const c of R.clips) actions[c.name] = mixer.clipAction(c);
   actions.idle?.play();
   const ud = g.userData;
-  // the same arrays the drawn chibi had, so code that holds them (rope holders, readers) keeps working
-  (ud.arms ||= []).splice(0, 2, bones['arm-right'], bones['arm-left']);
-  (ud.legs ||= []).splice(0, 2, bones['leg-right'], bones['leg-left']);
-  Object.assign(ud, { hat, head: bones.head, torso: bones.torso, mixer, actions, cur: 'idle', last: null, look: l });
+  (ud.arms ||= []).splice(0, 2, bones['upperarm.R'], bones['upperarm.L']);
+  (ud.legs ||= []).splice(0, 2, bones['thigh.R'], bones['thigh.L']);
+  Object.assign(ud, { hat: null, head: bones.head, torso: bones.spine, mixer, actions, cur: 'idle', last: null, look: l });
   if (l.scale) g.scale.setScalar(l.scale);
-  const tall = { thap: 0.9, cao: 1.1 }[l.height] || 1, wide = { gay: 0.88, tron: 1.15 }[l.build] || 1;
-  m.scale.set(SIZE * wide, SIZE * tall, SIZE * wide);
   return g;
 }
 
@@ -135,20 +107,20 @@ export function tickHerd(t) {
 
 function upgrade(g) { // turn a drawn chibi into an animated one, keeping the group and what was added to it
   for (const p of g.userData.parts) g.remove(p);
-  make(g.userData.look, g);
+  makeChibi(g.userData.look, g);
 }
 
 let loading = null;
 export function readyPeople() {
   if (loading) return loading;
-  const loader = new GLTFLoader(), file = (n) => loader.loadAsync(new URL(`${n}.glb`, BASE).href);
-  loading = Promise.all([file('anims'), loader.loadAsync(new URL('../animals/trau.glb', BASE).href), ...[...MALE, ...BEARD, ...FEMALE].map(file)]).then(([a, c, ...models]) => {
-    clips = a.animations; cow = c;
+  const loader = new GLTFLoader();
+  loading = Promise.all([loader.loadAsync(new URL('trau.glb', BASE).href), ...['nam', 'nu'].map((k) => loader.loadAsync(new URL(`chibi-${k}.glb`, RIG).href))]).then(([c, nam, nu]) => {
+    cow = c;
+    for (const [k, gl] of [['nam', nam], ['nu', nu]]) { let map = null; gl.scene.traverse((o) => { if (o.isSkinnedMesh) map = o.material.map; }); rigs[k] = { scene: gl.scene, clips: gl.animations, map }; }
     people.buffalo = () => makeBuffalo();
     for (const g of people.herd) { for (const p of g.userData.parts) g.remove(p); makeBuffalo(g); }
     people.herd.clear();
-    [...MALE, ...BEARD, ...FEMALE].forEach((n, i) => lib.set(n, models[i].scene));
-    people.make = (l) => make(l); people.animate = animate;
+    people.make = (l) => makeChibi(l); people.animate = animate;
     for (const g of people.waiting) upgrade(g);
     people.waiting.clear();
   });
