@@ -19,7 +19,8 @@ function warm(c) {
 function prepare(scene) {
   scene.traverse((o) => {
     if (!o.isMesh) return;
-    if (o.geometry.attributes.color) { // Polygon World: one colour per face, kept flat and low-poly
+    if (o.geometry.attributes.color && !(o.material.map || o.material[0]?.map)) { // Polygon World: one colour per face, kept flat and low-poly
+      // (MegaKit models carry COLOR_0 too, as wind data for their own shader; they keep their textures below)
       const g = o.geometry = o.geometry.toNonIndexed(), a = g.attributes.color, f = new Float32Array(a.count * 3), c = new THREE.Color();
       for (let i = 0; i < a.count; i++) c.fromBufferAttribute(a, i).convertSRGBToLinear().toArray(f, i * 3); // the file keeps the texture's sRGB colours
       g.setAttribute('color', new THREE.BufferAttribute(f, 3)); g.computeVertexNormals();
