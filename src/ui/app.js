@@ -114,23 +114,30 @@ function moveStick(e) {
 }
 
 // Drag on the scene turns the camera; tap on the classic board places a piece.
-const canvas = $('#view');
+// A canvas keeps its first context (WebGL or 2D) for life, so every match gets a fresh one.
+let canvas = $('#view');
 let drag = null;
-canvas.onpointerdown = (e) => { drag = { x: e.clientX, moved: 0 }; };
-canvas.onpointermove = (e) => {
-  if (!drag || !run?.view) return;
-  run.view.view.yaw -= (e.clientX - drag.x) * 0.008; drag.moved += Math.abs(e.clientX - drag.x); drag.x = e.clientX;
-};
-canvas.onpointerup = (e) => {
-  if (run && !run.view && drag && drag.moved < 6) classicTap(e);
-  drag = null;
-};
+function freshCanvas() {
+  const c = canvas.cloneNode();
+  canvas.replaceWith(c);
+  canvas = c;
+  c.onpointerdown = (e) => { drag = { x: e.clientX, moved: 0 }; };
+  c.onpointermove = (e) => {
+    if (!drag || !run?.view) return;
+    run.view.view.yaw -= (e.clientX - drag.x) * 0.008; drag.moved += Math.abs(e.clientX - drag.x); drag.x = e.clientX;
+  };
+  c.onpointerup = (e) => {
+    if (run && !run.view && drag && drag.moved < 6) classicTap(e);
+    drag = null;
+  };
+}
 
 async function play(session) {
   stop();
   lobby = null;
   run = { session, view: null, last: performance.now(), frame: 0, me: null, shown: false };
   show('play');
+  freshCanvas();
   $('#result').hidden = true;
   run.classic = !session.room ? !STYLES[pick.style].arena : !STYLES[session.room.config.style].arena;
   $('#play').classList.toggle('classic', run.classic);
