@@ -32,8 +32,21 @@ test('two friends join a 2v2 room, bots fill the rest, state streams to both', a
   assert.equal(s.players.filter((p) => p.bot).length, 2);
   b.send({ t: 'join', room: 'ZZZZZ', name: 'x' });
   a.send({ t: 'input', mx: 1, mz: 0 });
-  const later = (await a.next('state', (m) => m.s.players[0].x > s.players[0].x)).s;
-  assert.ok(later.players[0].x > s.players[0].x, 'host moved');
+  const later = (await a.next('state', (m) => (m.s ?? m.d).players?.[0].x > s.players[0].x)); // a change arrives as { d }: only what moved
+  const lp = (later.s ?? later.d).players;
+  assert.ok(lp[0].x > s.players[0].x, 'host moved');
   a.ws.close(); b.ws.close();
   await srv.close();
+});
+
+test('state goes out as changes only: turn games stay quiet until someone moves, a full copy every 2 s', async () => {
+  const { stateMessage } = await import('../server/server.js');
+  const r = {};
+  const first = JSON.parse(stateMessage(r, { a: 1, b: [1, 2] }, []));
+  assert.ok(first.s);
+  assert.equal(stateMessage(r, { a: 1, b: [1, 2] }, []), null);
+  assert.deepEqual(JSON.parse(stateMessage(r, { a: 1.23456, b: [1, 2] }, [])).d, { a: 1.235 });
+  let full = 0;
+  for (let i = 0; i < 45; i++) if (JSON.parse(stateMessage(r, { a: i, b: [1, 2] }, [])).s) full++;
+  assert.equal(full, 1);
 });

@@ -38,12 +38,14 @@ export function setInput(room, id, msg) {
   const cur = room.inputs[id] || {};
   if (msg.t === 'input') room.inputs[id] = { mx: +msg.mx || 0, mz: +msg.mz || 0, place: cur.place || !!msg.place, shove: cur.shove || !!msg.shove };
   if (msg.t === 'place') room.inputs[id] = { ...cur, cell: msg.cell | 0 };
-  if (msg.t === 'move' && msg.move && typeof msg.move === 'object') room.inputs[id] = { ...cur, move: msg.move };
+  // moves queue up (max 4) so a pull and a Ghì sent within one tick both count; one is played per tick
+  if (msg.t === 'move' && msg.move && typeof msg.move === 'object') room.inputs[id] = { ...cur, queue: [...(cur.queue || []), msg.move].slice(-4) };
 }
 
 // One-shot actions (place, cell) are cleared after each tick; movement persists until changed.
 export function tickRoom(room, dt) {
   const g = room.game;
+  for (const inp of Object.values(room.inputs)) if (inp.queue?.length) inp.move = inp.queue.shift();
   stepGame(g, dt, room.inputs);
   for (const inp of Object.values(room.inputs)) { inp.place = false; inp.shove = false; delete inp.cell; delete inp.move; }
   const ev = g.events; g.events = [];

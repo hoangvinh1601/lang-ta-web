@@ -1,0 +1,63 @@
+{
+ "players": 2004,
+ "clientThreads": 3,
+ "rooms": {
+  "caro 4v4": 63,
+  "keo-co 4v4": 63,
+  "keo-co 1v1": 102,
+  "nhay-day 3v3": 51,
+  "nem-con 2v2": 51,
+  "o-an-quan 1v1": 102,
+  "co-ganh 1v1": 51
+ },
+ "seconds": 30,
+ "seatMs": 8327,
+ "server": {
+  "ticksPerSec": 20,
+  "targetTicksPerSec": 20,
+  "avgTickMs": 33.45,
+  "maxTickMs": 58.1,
+  "rssMB": 126,
+  "cpuPct": 89
+ },
+ "roundTripMs": {
+  "samples": 23921,
+  "p50": 52,
+  "p95": 85,
+  "p99": 92,
+  "max": 1180
+ },
+ "roundTripP95ByGame": {
+  "keo-co": 73,
+  "nem-con": 82,
+  "o-an-quan": 89,
+  "co-ganh": 88
+ },
+ "downMsgsPerSec": 26726,
+ "downKBps": 24465,
+ "errors": 0,
+ "closedEarly": 0,
+ "pullsNotSeenWithin1500ms": 20,
+ "finished": {
+  "o-an-quan": {
+   "rooms": 102,
+   "decided": 97
+  },
+  "co-ganh": {
+   "rooms": 51,
+   "decided": 45
+  },
+  "keo-co": {
+   "rooms": 34,
+   "decided": 34
+  },
+  "nhay-day": {
+   "rooms": 3,
+   "decided": 1
+  },
+  "nem-con": {
+   "rooms": 51,
+   "decided": 39
+  }
+ }
+}

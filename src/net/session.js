@@ -48,7 +48,7 @@ export function onlineSession(url, hello, onRoom, onError) {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.t === 'room') { s.me = m.you; s.room = m; onRoom(m); }
-    if (m.t === 'state') { last = m.s; events.push(...m.ev); }
+    if (m.t === 'state') { last = m.s ?? (last && { ...last, ...m.d }); events.push(...m.ev); } // { d } carries only what changed
     if (m.t === 'error') onError(m.msg);
   };
   return s;

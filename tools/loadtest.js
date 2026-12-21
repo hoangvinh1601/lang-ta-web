@@ -1,51 +1,151 @@
-// Load test: many simulated players in many rooms against an in-process server.
-// Usage: npm run loadtest -- [players=400] [teamSize=4] [seconds=20]
-import { startServer } from '../server/server.js';
+// Load test: N simulated players in head-to-head rooms of every online game, against the real server
+// running in its own process (so the clients' work doesn't count against it).
+// Usage: npm run loadtest -- [players=1000] [seconds=40]
+// Each bot plays like a person: walks and places in Caro arenas, pulls on the "Dô ta" beat in Kéo co
+// (digs in when tired, answers mini games), jumps the rope, throws the còn, sows in Ô ăn quan.
+// Prints server tick cost, messages, round-trip time (move -> the state that shows it), memory, errors,
+// and how many matches finished with a result. Writes docs/loadtest-<players>.json.
+import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
+import { availableParallelism } from 'node:os';
+import { RULES } from '../src/game/turn-game.js';
 
-const [players = 400, teamSize = 4, seconds = 20] = process.argv.slice(2).map(Number);
-const perRoom = teamSize * 2;
-const srv = startServer({ port: 0 });
-await srv.ready;
-const url = `ws://localhost:${srv.port()}`;
-let received = 0, errors = 0;
-const sockets = [];
+const [PLAYERS = 1000, SECONDS = 40] = isMainThread ? process.argv.slice(2).map(Number) : [workerData.players, workerData.seconds];
+const WORKERS = Math.max(2, Math.min(8, availableParallelism() - 1)); // clients spread over threads so they keep up
+// Room mix: [game, style, teamSize, share of players]
+const MIX = [['caro', 'team', 4, 0.25], ['keo-co', 'team', 4, 0.25], ['keo-co', 'duel', 1, 0.1], ['nhay-day', 'team', 3, 0.15], ['nem-con', 'team', 2, 0.1], ['o-an-quan', 'duel', 1, 0.1], ['co-ganh', 'duel', 1, 0.05]];
+if (isMainThread) await main();
+else await clientsRun();
 
-function connect() {
+async function main() {
+  const PORT = 18000 + Math.floor(Math.random() * 1000);
+  const server = spawn(process.execPath, ['server/server.js'], { env: { ...process.env, PORT: String(PORT), LOADSTATS: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
+  const serverStats = [];
+  server.stdout.on('data', (d) => { for (const line of String(d).split('\n')) if (line.startsWith('{')) serverStats.push(JSON.parse(line)); });
+  await new Promise((res) => server.stdout.once('data', res));
+  const t0 = performance.now();
+  let seated = 0, startAt = 0; const workers = [];
+  const parts = await Promise.all(Array.from({ length: WORKERS }, (_, i) => new Promise((res) => {
+    const w = new Worker(new URL(import.meta.url), { workerData: { players: Math.round(PLAYERS / WORKERS), seconds: SECONDS, port: PORT, id: i } });
+    w.on('message', (m) => {
+      if (m.seated) { if (++seated === WORKERS) { startAt = performance.now(); serverStats.length = 0; console.log(`seated in ${Math.round(startAt - t0)} ms, playing ${SECONDS} s`); for (const x of workers) x.postMessage('go'); } }
+      else res(m);
+    });
+    workers.push(w);
+  })));
+  const lat = parts.flatMap((p) => p.lat).sort((a, b) => a - b);
+  const pct = (p) => Math.round(lat[Math.min(lat.length - 1, Math.floor(lat.length * p))] || 0);
+  const ticks = serverStats.reduce((a, s) => a + s.ticks, 0), tickMs = serverStats.reduce((a, s) => a + s.tickMs, 0), span = serverStats.length * 5;
+  const sum = (k) => parts.reduce((a, p) => a + p[k], 0);
+  const rooms = {}, finished = {};
+  for (const p of parts) {
+    for (const [k, v] of Object.entries(p.rooms)) rooms[k] = (rooms[k] || 0) + v;
+    for (const [k, v] of Object.entries(p.finished)) { const f = (finished[k] ??= { rooms: 0, decided: 0 }); f.rooms += v.rooms; f.decided += v.decided; }
+  }
+  const report = {
+    players: sum('players'), clientThreads: WORKERS, rooms, seconds: SECONDS, seatMs: Math.round(startAt - t0),
+    server: { ticksPerSec: +(ticks / Math.max(1, span)).toFixed(1), targetTicksPerSec: 20, avgTickMs: +(tickMs / Math.max(1, ticks)).toFixed(2), maxTickMs: Math.max(0, ...serverStats.map((s) => s.maxTickMs)), rssMB: Math.max(0, ...serverStats.map((s) => s.rssMB)), cpuPct: Math.max(0, ...serverStats.map((s) => s.cpuPct)) },
+    roundTripMs: { samples: lat.length, p50: pct(0.5), p95: pct(0.95), p99: pct(0.99), max: Math.round(lat.at(-1) || 0) },
+    roundTripP95ByGame: Object.fromEntries([...new Set(parts.flatMap((p) => Object.keys(p.byGame)))].map((g) => { const l = parts.flatMap((p) => p.byGame[g] || []).sort((a, b) => a - b); return [g, Math.round(l[Math.floor(l.length * 0.95)] || 0)]; })),
+    downMsgsPerSec: Math.round(sum('received') / SECONDS), downKBps: Math.round(sum('bytes') / SECONDS / 1024), errors: sum('errors'), closedEarly: sum('closedEarly'), pullsNotSeenWithin1500ms: sum('lost'),
+    finished,
+  };
+  console.log(JSON.stringify(report, null, 1));
+  writeFileSync(`docs/loadtest-${PLAYERS}.json`, JSON.stringify(report, null, 1) + '\n');
+  server.kill();
+  process.exit(0);
+}
+
+
+async function clientsRun() {
+const url = `ws://localhost:${workerData.port}`;
+const clients = [];
+const lat = [];
+let received = 0, bytes = 0, errors = 0, closedEarly = 0, lost = 0;
+const byGame = {};
+const results = {};
+
+function connect(game) {
   return new Promise((resolve) => {
-    const ws = new WebSocket(url);
-    ws.onopen = () => resolve(ws);
+    const ws = new WebSocket(url), c = { ws, game, me: null, room: null, last: null, pending: null };
+    ws.onopen = () => resolve(c);
     ws.onerror = () => { errors++; resolve(null); };
-    ws.onmessage = (e) => { received++; ws.last = JSON.parse(e.data); if (ws.last.t === 'room') ws.room = ws.last.room; };
-    sockets.push(ws);
+    ws.onclose = () => { if (!c.done) closedEarly++; };
+    ws.onmessage = (e) => {
+      received++; bytes += e.data.length;
+      const m = JSON.parse(e.data);
+      if (m.t === 'room') { c.room = m.room; c.me = m.you; }
+      if (m.t === 'error') errors++;
+      if (m.t === 'state') {
+        c.last = m.s ?? (c.last && { ...c.last, ...m.d }); if (!c.last) return;
+        if (c.pending?.until && performance.now() > c.pending.until) { c.lost = (c.lost || 0) + 1; lost++; c.pending = null; }
+        if (c.pending && c.pending.check(c.last)) { const ms = performance.now() - c.pending.at; lat.push(ms); (byGame[c.game] ??= []).push(ms); c.pending = null; }
+        if (c.last.over && !c.counted && c.me === c.host) { c.counted = true; const r = (results[c.game] ??= { rooms: 0, decided: 0 }); r.rooms++; if (c.last.winner) r.decided++; }
+      }
+    };
+    clients.push(c);
   });
 }
 
-const t0 = performance.now();
-for (let r = 0; r * perRoom < players; r++) {
-  const host = await connect();
-  host.send(JSON.stringify({ t: 'create', name: `H${r}`, config: { style: teamSize > 1 ? 'team' : 'duel', teamSize } }));
-  while (!host.room) await new Promise((res) => setTimeout(res, 5));
-  for (let k = 1; k < perRoom && r * perRoom + k < players; k++) {
-    const ws = await connect();
-    ws?.send(JSON.stringify({ t: 'join', room: host.room, name: `P${r}-${k}` }));
+const send = (c, msg) => { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(msg)); };
+
+// One move per bot, chosen from the last state it saw; some moves are timed for the round-trip check.
+function act(c, now) {
+  const s = c.last; if (!s || s.over) return;
+  if (c.game === 'caro') { send(c, { t: 'input', mx: Math.sin(now / 900 + clients.indexOf(c)), mz: Math.cos(now / 1100), place: Math.random() < 0.15 }); return; }
+  if (c.game === 'keo-co') {
+    const me = s.s.p?.[c.me]; if (!me) return;
+    if (me.mini && !c.miniAt) c.miniAt = now + 3000 + Math.random() * 5000;
+    if (me.mini && now > c.miniAt) { send(c, { t: 'move', move: { mini: Math.random() < 0.7 } }); c.miniAt = 0; return; }
+    if (me.stam < 0.25 && !me.brace) return send(c, { t: 'move', move: { brace: true } });
+    if (me.brace && me.stam > 0.7) return send(c, { t: 'move', move: { brace: false } });
+    const ph = s.s.beat % 1;
+    if (ph > 0.93 && c.beat !== Math.round(s.s.beat)) { // pull just before the beat lands
+      c.beat = Math.round(s.s.beat);
+      const before = me.hitAt || 0;
+      send(c, { t: 'move', move: { tap: true } });
+      if (!c.pending && !me.mini && !me.brace && !(me.slip > 0) && me.stam >= 0.1) c.pending = { at: now, check: (n) => (n.s.p?.[c.me]?.hitAt || 0) !== before, until: now + 1500 };
+    }
+    return;
   }
-  await new Promise((res) => setTimeout(res, 20));
-  host.send(JSON.stringify({ t: 'start' }));
+  if (c.game === 'nhay-day') { const k = s.s.phase % 1; if (k > 0.78 && k < 0.84 && Math.random() < 0.9) send(c, { t: 'move', move: { tap: true } }); return; }
+  if (c.game === 'nem-con') {
+    if (s.current === c.me && !s.s.ball && Math.random() < 0.2) { const n = s.s.throws.length; send(c, { t: 'move', move: { power: 0.55 + (Math.random() - 0.5) * 0.2 } }); if (!c.pending) c.pending = { at: now, check: (x) => x.s.throws.length !== n }; }
+    return;
+  }
+  if (RULES[c.game] && s.current === c.me && c.moveNo !== s.moveNo) {
+    const legal = RULES[c.game].legal(s.s, s.turn); if (!legal.length) return;
+    c.moveNo = s.moveNo; const n = s.moveNo;
+    send(c, { t: 'move', move: legal[Math.floor(Math.random() * legal.length)] });
+    if (!c.pending) c.pending = { at: now, check: (x) => x.moveNo !== n };
+  }
 }
-console.log(`${sockets.length} players in ${srv.rooms.size} rooms connected in ${Math.round(performance.now() - t0)} ms`);
 
-srv.stats.ticks = 0; srv.stats.tickMs = 0; srv.stats.maxTickMs = 0; received = 0;
-const moves = setInterval(() => {
-  for (const ws of sockets) if (ws?.readyState === 1) ws.send(JSON.stringify({ t: 'input', mx: Math.random() * 2 - 1, mz: Math.random() * 2 - 1, place: Math.random() < 0.1 }));
-}, 100);
-await new Promise((res) => setTimeout(res, seconds * 1000));
-clearInterval(moves);
-
-const s = srv.stats, mem = process.memoryUsage().rss / 1e6;
-console.log(JSON.stringify({
-  players: sockets.length, rooms: srv.rooms.size, seconds,
-  ticksPerSec: +(s.ticks / seconds).toFixed(1), avgTickMs: +(s.tickMs / s.ticks).toFixed(2), maxTickMs: +s.maxTickMs.toFixed(2),
-  msgsReceivedPerSec: Math.round(received / seconds), errors, rssMB: Math.round(mem),
-}, null, 1));
-for (const ws of sockets) ws?.close();
-await srv.close();
+const t0 = performance.now();
+const roomCount = {};
+for (const [game, style, teamSize, share] of MIX) {
+  const per = teamSize * 2, want = Math.round(PLAYERS * share), key = `${game} ${style === 'team' ? `${teamSize}v${teamSize}` : '1v1'}`;
+  for (let n = 0; n < want; n += per) {
+    const host = await connect(game); if (!host) continue;
+    send(host, { t: 'create', name: 'Host', config: { game, style, teamSize, pk: style === 'team' ? 'team' : 'solo', level: 2 } });
+    while (!host.room) await new Promise((r) => setTimeout(r, 2));
+    host.host = host.me;
+    const joins = [];
+    for (let k = 1; k < per && n + k < want; k++) joins.push(connect(game).then((c) => { if (c) { c.host = host.me; send(c, { t: 'join', room: host.room, name: `P${k}` }); } }));
+    await Promise.all(joins);
+    await new Promise((r) => setTimeout(r, 30));
+    send(host, { t: 'start' });
+    roomCount[key] = (roomCount[key] || 0) + 1;
+  }
+}
+parentPort.postMessage({ seated: true });
+await new Promise((r) => parentPort.once('message', r));
+for (const k of Object.keys(results)) delete results[k];
+const loop = setInterval(() => { const now = performance.now(); for (const c of clients) act(c, now); }, 50);
+received = 0; bytes = 0; lat.length = 0; for (const k of Object.keys(byGame)) delete byGame[k];
+await new Promise((r) => setTimeout(r, SECONDS * 1000));
+clearInterval(loop);
+parentPort.postMessage({ lost, players: clients.length, rooms: roomCount, lat, byGame, received, bytes, errors, closedEarly, finished: results });
+for (const c of clients) { c.done = true; c.ws.close(); }
+}
