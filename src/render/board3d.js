@@ -21,7 +21,7 @@ export function createBoard3D(canvas, game, opts = {}) {
   for (const x of [-7, 7]) { const l = lantern(); l.position.set(x, 0, -4); scene.add(l); }
   // your hand follows the pointer over the board; the other player's hand comes from across the table
   const me = makeHand(SKIN), foe = makeHand(0xe8b894);
-  me.rest = new THREE.Vector3(oaq ? 3.5 : 2.5, TOP + 1.2, oaq ? 3.2 : 4.2); foe.rest = new THREE.Vector3(oaq ? -1.8 : -1.6, TOP + 1.2, oaq ? -2.4 : -3.2);
+  me.rest = new THREE.Vector3(oaq ? 3.5 : 2.5, TOP + 1.2, oaq ? 3.2 : 4.2); foe.rest = new THREE.Vector3(oaq ? -1.6 : -1.4, TOP + 0.55, oaq ? -2.4 : -3.2);
   me.position.copy(me.rest); foe.position.copy(foe.rest); foe.rotation.y = Math.PI; scene.add(me, foe);
   // hands belong to arms: a sleeve from the shoulder to the wrist, yours from below the view, theirs
   // from the villager sitting across the table (so no hand floats on its own)
