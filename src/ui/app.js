@@ -172,7 +172,7 @@ async function play(session) {
   $('#play').classList.toggle('classic', run.classic);
   run.board3d = run.classic && !run.action && cfg.game !== 'caro' && pick.view3d;
   $('#act-btn').hidden = !run.action; $('#power').hidden = cfg.game !== 'nem-con';
-  $('#act-btn').textContent = { 'keo-co': 'Kéo!', 'nhay-day': 'Nhảy!', 'nem-con': 'Ném!' }[cfg.game] || '';
+  $('#act-btn').disabled = false; $('#act-btn').textContent = { 'keo-co': 'Kéo!', 'nhay-day': 'Nhảy!', 'nem-con': 'Ném!' }[cfg.game] || '';
   if (run.action) {
     const mine = run;
     const { createActionView } = await import('../render/action3d.js');
@@ -309,7 +309,8 @@ function classicTap(e) {
 
 function hud(s, me) {
   if (s.action) { // real-time games: time, rope, throws, who is still jumping
-    const left = s.seconds ? ` · còn ${Math.max(0, Math.ceil(s.seconds - s.time))}s` : '';
+    const left = s.game === 'keo-co' ? (s.s.pause > 0 ? ` · mini game còn ${Math.ceil(s.s.pause)}s` : ` · còn ${Math.max(0, Math.ceil(45 - s.s.pulled))}s`)
+      : s.seconds ? ` · còn ${Math.max(0, Math.ceil(s.seconds - s.time))}s` : '';
     const who = s.current ? s.players.find((p) => p.id === s.current) : null;
     const info = s.game === 'keo-co' ? `Dây căng ${Math.round((s.s.tension || 0) * 100)}%`
       : s.game === 'nhay-day' ? `Vòng ${s.s.jumps}${s.s.out[me?.id] ? ' · bạn bị loại rồi' : ''}`

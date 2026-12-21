@@ -17,7 +17,7 @@ export function createTugHud(host, session) {
     <div class="panel tug-mini" hidden></div>`;
   host.append(root);
   const $ = (q) => root.querySelector(q);
-  let st = {}, mini = null, sel = null, piece = -1, popT = 0, feedT = 0, sent = false;
+  let st = {}, mini = null, sel = null, piece = -1, popT = 0, feedT = 0, sent = false, paused = false, boosted = 0;
   const say = (text, color) => { $('.tug-pop').textContent = text; $('.tug-pop').style.color = color; popT = 0.8; };
 
   const brace = (on) => session.play({ brace: on });
@@ -53,12 +53,18 @@ export function createTugHud(host, session) {
     // Space: tie the knot while that card is open, else pull.
     pull() {
       if (mini?.kind === 'nut') { tapKnot(mini); drawMini(); return; }
-      if (st.mini || st.slip > 0) return;
+      if (paused || st.slip > 0) return;
       session.play({ tap: true });
     },
     update(s, me, dt) {
       st = s.s.p?.[me] || {};
       const S = s.s, ph = S.beat % 1;
+      // mini game stop: both teams hold the rope still while everyone plays their card
+      if (S.pause > 0 && !paused) { $('.tug-feed').textContent = 'Cả hai đội dừng kéo, giữ chặt dây: ai cũng làm mini game!'; $('.tug-feed').hidden = false; feedT = 99; }
+      if (!(S.pause > 0) && paused) { $('.tug-feed').textContent = 'Kéo tiếp!'; feedT = 1.5; if (mini) { mini = null; drawMini(); } }
+      paused = S.pause > 0;
+      const btn = document.querySelector('#act-btn'); if (btn) { btn.disabled = paused; btn.textContent = paused ? 'Đang giữ dây' : 'Kéo!'; }
+      bb.disabled = paused;
       // feedback for my last pull (the state records it, so online play shows it too)
       if (st.hitAt && st.hitAt !== this.seen) { this.seen = st.hitAt; ({ perfect: () => say('Chuẩn!', '#3fae4f'), good: () => say('Được', '#2f80ed'), off: () => say('Lệch nhịp', '#9b7b5a') })[st.hit]?.(); }
       if (st.slip > 0 && !this.slipped) say('Hết hơi, trượt chân!', '#eb4b3d');
@@ -70,6 +76,7 @@ export function createTugHud(host, session) {
       bb.classList.toggle('on', !!st.brace);
       popT -= dt; $('.tug-pop').style.opacity = Math.max(0, Math.min(1, popT / 0.3));
       if ((feedT -= dt) <= 0) $('.tug-feed').hidden = true;
+      if (st.buff > TUG.BUFF_TIME - 0.1 && boosted !== st.hitAt + ':' + Math.round(S.pulled)) { boosted = st.hitAt + ':' + Math.round(S.pulled); say(`Thêm sức! ${TUG.BOOST[st.role] || ''}`, '#3fae4f'); }
       for (const p of s.players) {
         const o = S.p?.[p.id]; if (!o || p.id === me || !(o.buff > TUG.BUFF_TIME - 0.1)) continue;
         $('.tug-feed').textContent = `${p.team === s.players.find((x) => x.id === me)?.team ? 'Bạn cùng đội' : 'Đội kia'} thắng mini game: ${TUG.BOOST[o.role]}`; $('.tug-feed').hidden = false; feedT = 2.5;
@@ -84,7 +91,7 @@ export function createTugHud(host, session) {
         if (mini.done && !before) drawMini();
         if (mini.done && (mini.closeT = (mini.closeT ?? 0.7) - dt) <= 0) {
           const ok = mini.ok; mini = null; sent = true; drawMini(); session.play({ mini: ok });
-          if (ok) say(`Thêm sức! ${TUG.BOOST[st.role] || ''}`, '#3fae4f');
+          say(ok ? 'Xong! Chờ mọi người làm xong' : 'Chưa được, chờ lượt sau', ok ? '#3fae4f' : '#9b7b5a');
         }
       }
       if (s.over) { mini = null; drawMini(); }

@@ -10,7 +10,7 @@ export const ACTION = {
   // Kéo co v2 (src/game/tug.js): pull on the "Dô ta" beat, hold Ghì to get your breath back,
   // random mini games add pull power. First to drag the ribbon 3 m wins; after 45 s whoever is ahead.
   'keo-co': {
-    seconds: TUG.SECONDS,
+    seconds: 0, // the tick ends it after 45 s of pulling; mini game pauses don't count
     init: tugInit,
     act(g, p, move) { tugAct(g, p, move); },
     bot: (g, p, dt) => tugBot(g, p, dt),

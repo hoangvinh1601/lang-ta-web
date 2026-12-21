@@ -101,7 +101,8 @@ export function placePiece(m, i, at) {
   for (const r of rows) m.mat[r].fill(false);
   for (const c of cols) for (const r of m.mat) r[c] = false;
   m.score += rows.length + cols.length;
-  if (!m.pieces.length && m.score < m.goal) m.pieces = [MINI.SHAPES[4], MINI.SHAPES[0], MINI.SHAPES[1]]; // never stuck with nothing
+  const anyFits = () => m.pieces.some((pc) => m.mat.some((r, y) => r.some((_, x) => fits(m, pc, [x, y]))));
+  if (m.score < m.goal && (!m.pieces.length || !anyFits())) m.pieces = [MINI.SHAPES[4], MINI.SHAPES[0], MINI.SHAPES[2]]; // never stuck: fresh small pieces
   check(m);
   return rows.length + cols.length;
 }
