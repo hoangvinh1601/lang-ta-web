@@ -24,12 +24,12 @@ const texCache = new Map();
 export function pattern(name, base = '#ffffff', repeat = 1) {
   const key = `${name}|${base}|${repeat}`;
   if (texCache.has(key)) return texCache.get(key);
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = c.height = 256; // painted at 2x for crisp patterns
+  const x = c.getContext('2d'); x.scale(2, 2);
   x.fillStyle = base; x.fillRect(0, 0, 128, 128);
   PAINT[name](x);
   const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   texCache.set(key, t);
   return t;
 }
@@ -173,7 +173,7 @@ export function createStage(canvas, { shadowSpan = 24 } = {}) {
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -shadowSpan, right: shadowSpan, top: shadowSpan, bottom: -shadowSpan, near: 1, far: 120 });
-  sun.shadow.bias = -0.0005; sun.shadow.radius = 4;
+  sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3; // clean shadows: no stripes, no gaps
   scene.add(sun, sun.target);
   const clouds = [];
   for (let i = 0; i < 9; i++) {
@@ -387,7 +387,7 @@ export function beacon(team) {
 // Original chibi villager in Vietnamese clothes. outfit: 'ba-ba' (áo bà ba + quần dài), 'ao-dai' (áo dài with
 // flower pattern and long front/back panels), 'ba-lo' (kid's tank top + shorts). hat: 'la' | 'coi' | 'khan' | 'none'.
 export function chibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, hat = 'la', hair = 0x3b2a1e, skin = 0xffdcc0, ring = null, scale = 1, mood = 'happy',
-  face = 'tron', eyes = 'tron', brows = mood === 'fierce' ? 'rau' : 'cong', mouth = 'cuoi', hairStyle = 'ngan', blush = true, lips = 0x8a2f2f } = {}) {
+  face = 'tron', eyes = 'tron', brows = mood === 'fierce' ? 'rau' : 'cong', mouth = 'cuoi', hairStyle = 'ngan', blush = true, lips = 0x8a2f2f, beard = 0, old = false } = {}) {
   const g = new THREE.Group();
   const css = `#${shirt.toString(16).padStart(6, '0')}`;
   const top = outfit === 'ba-lo' || outfit === 'hoc-tro' ? 0xf7f7f7 : shirt;
@@ -439,7 +439,7 @@ export function chibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, ha
   skull.scale.set(...({ tron: [1, 1, 1], 'trai-xoan': [0.92, 1.08, 0.97], vuong: [1.06, 0.95, 1] }[face] || [1, 1, 1]));
   head.add(skull);
   if (hairStyle !== 'dinh') {
-    const back = part(new THREE.SphereGeometry(0.535, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), hair, 0, 0, -0.02); back.rotation.x = -0.55; head.add(back);
+    const back = part(new THREE.SphereGeometry(0.535, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.6), hair, 0, 0, -0.03); back.rotation.x = -0.95; head.add(back); // tilted back: the hairline sits above the brows
     const fringe = part(new THREE.TorusGeometry(0.36, 0.09, 8, 20, Math.PI), hair, 0, 0.2, 0.3, { outline: 0.04 }); fringe.rotation.x = -0.5; head.add(fringe);
   } else {
     const cap = part(new THREE.SphereGeometry(0.52, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), hair, 0, 0.02, -0.02); cap.rotation.x = -0.3; head.add(cap);
@@ -466,6 +466,11 @@ export function chibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, ha
   else if (mouth === 'mim') m = part(new THREE.BoxGeometry(0.1, 0.018, 0.02), lips, 0, -0.17, 0.47, { outline: 0 });
   else { m = part(new THREE.TorusGeometry(0.055, 0.016, 6, 12, Math.PI), lips, 0, -0.17, 0.46, { outline: 0 }); m.rotation.z = mood === 'fierce' ? 0 : Math.PI; }
   head.add(m);
+  if (beard) { // moustache and a goatee for the old men
+    for (const x of [-1, 1]) { const mo = part(new THREE.CapsuleGeometry(0.03, 0.12, 4, 8), beard, x * 0.08, -0.11, 0.47, { outline: 0.02 }); mo.rotation.z = x * 1.25; head.add(mo); }
+    const goatee = part(new THREE.ConeGeometry(0.1, 0.3, 10), beard, 0, -0.42, 0.36, { outline: 0.03 }); goatee.rotation.x = Math.PI + 0.35; head.add(goatee);
+  }
+  if (old) for (const y of [0.24, 0.29]) head.add(part(new THREE.BoxGeometry(0.2, 0.012, 0.01), 0xc79a7a, 0, y, 0.455 - (y - 0.24) * 0.4, { outline: 0 })); // forehead lines
   if (hat === 'la') {
     const cone = tpart(new THREE.ConeGeometry(1.0, 0.7, 36, 1, true), 'straw', '#f3d27a', 0, 0.55, 0);
     const rim = part(new THREE.TorusGeometry(0.99, 0.025, 6, 36), 0xd9a441, 0, 0.21, 0, { outline: 0 }); rim.rotation.x = Math.PI / 2; head.add(rim);

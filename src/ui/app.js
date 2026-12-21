@@ -150,7 +150,7 @@ function freshCanvas() {
   const c = canvas.cloneNode();
   canvas.replaceWith(c);
   canvas = c;
-  dragToTurn(c, () => run?.view?.view, (e) => { if (run && !run.view) classicTap(e); else if (run?.board3d) boardTap(e); });
+  dragToTurn(c, () => (run?.board3d ? null : run?.view?.view), (e) => { if (run && !run.view) classicTap(e); }); // 3D boards read the pointer themselves (your hand)
 }
 
 async function play(session) {
@@ -181,7 +181,7 @@ async function play(session) {
     const mine = run;
     const { createBoard3D } = await import('../render/board3d.js');
     if (run !== mine) return;
-    run.view = createBoard3D(canvas, cfg.game);
+    run.view = createBoard3D(canvas, cfg.game, { onMove: (m) => run?.session.play(m), myTurn: () => !run?.view?.busy() });
   } else if (!run.classic) {
     const mine = run;
     const { createArenaView } = await import('../render/arena3d.js');
@@ -267,21 +267,6 @@ $('#act-btn').onclick = act;
 addEventListener('keydown', (e) => { if (e.code === 'Space' && run?.action) { e.preventDefault(); act(); } });
 const busyReplaying = (r) => r.queue.length > 0 || !!r.view?.busy?.();
 
-// 3D boards: tap a piece/pit; Ô ăn quan then asks which way with two buttons.
-function boardTap(e) {
-  const r = run, s = r.session.state(), me = r.me;
-  if (r.view.busy()) { r.view.skip(); return; }
-  if (!s || !me || s.over || s.turn !== me.team) return;
-  const i = r.view.pick(e.clientX, e.clientY);
-  if (i < 0) return;
-  if (s.game === 'co-ganh') {
-    if (s.s.b[i] === me.team) r.sel = i;
-    else if (r.sel >= 0) { r.session.play({ from: r.sel, to: i }); r.sel = -1; }
-  } else if (OAQ.PITS[me.team].includes(i) && s.s.c[i]) r.sel = i;
-  dirButtons();
-}
-function dirButtons() { $('.dir-btns').hidden = !(run?.board3d && run.session.state()?.game === 'o-an-quan' && run.sel >= 0); }
-for (const [id, dir] of [['#dir-left', -1], ['#dir-right', 1]]) $(id).onclick = () => { if (run?.sel >= 0) { run.session.play({ pit: run.sel, dir }); run.sel = -1; dirButtons(); } };
 
 function drawClassic(s) {
   const ctx = canvas.getContext('2d'), b = boardRect(s.game === 'o-an-quan');
