@@ -170,6 +170,6 @@ function gate() {
   sign.position.set(0, 3.6, 0.36);
   const back = sign.clone(); back.position.z = -0.36; back.rotation.y = Math.PI;
   g.add(sign, back, part(new THREE.BoxGeometry(3.8, 1.1, 0.6), 0x9b5e2e, 0, 3.6, 0));
-  g.position.set(0, 0, RADIUS - 2);
+  g.position.set(0, 0, RADIUS - 1);
   return g;
 }

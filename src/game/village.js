@@ -1,8 +1,8 @@
 // Village map (1975–2000 countryside): who stands where, how they move, what they say, what they open.
 // Pure data + maths so it runs in tests and in both clients. World units are metres.
 export const RADIUS = 30;          // walkable island
-export const SPAWN = { x: 0, z: 24, face: Math.PI };
-export const TALK_RANGE = 3;
+export const SPAWN = { x: 0, z: 18, face: Math.PI }; // inside the gate, so the camera is not behind it
+export const TALK_RANGE = 4;
 export const SPEED = 5;
 
 // move: still | line (a <-> b) | loop (circle). action: caro opens the game menu.
