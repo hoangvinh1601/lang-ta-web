@@ -27,7 +27,7 @@ export const RULES = {
 
 export function createTurnGame(config, humans, seed = Date.now()) {
   const rules = RULES[config.game];
-  return { turnGame: true, config, rules, s: rules.initial(), players: makePlayers(config, humans), turn: 1, order: { 1: 0, 2: 0 }, over: false, winner: 0, events: [], botWait: 0, rng: makeRng(seed) };
+  return { turnGame: true, config, rules, s: rules.initial(), moveNo: 0, last: null, players: makePlayers(config, humans), turn: 1, order: { 1: 0, 2: 0 }, over: false, winner: 0, events: [], botWait: 0, rng: makeRng(seed) };
 }
 
 export const currentPlayer = (g) => {
@@ -54,6 +54,7 @@ export function stepTurnGame(g, dt, inputs = {}) {
     move = want && rules.legal(g.s, g.turn).find((m) => same(m, want));
   }
   if (!move) return;
+  g.last = { team: g.turn, move, before: rules.clone(g.s) }; g.moveNo++; // lets screens replay the move
   const gained = rules.play(g.s, g.turn, move);
   if (g.config.pk === 'solo') cur.points += gained;
   g.events.push({ type: 'move', player: cur.id, move, gained });
@@ -70,7 +71,7 @@ function end(g) {
 
 export function turnSnapshot(g) {
   return {
-    game: g.config.game, n: 0, s: g.rules.clone(g.s), turn: g.turn, over: g.over, winner: g.winner, current: currentPlayer(g).id,
+    game: g.config.game, n: 0, s: g.rules.clone(g.s), turn: g.turn, over: g.over, winner: g.winner, current: currentPlayer(g).id, moveNo: g.moveNo, last: g.last,
     players: g.players.map(({ id, name, team, bot, points }) => ({ id, name, team, bot, points, carry: '' })), items: [], board: '', line: [], turnLeft: 0,
   };
 }

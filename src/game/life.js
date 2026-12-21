@@ -5,7 +5,12 @@ export const ITEMS = {
   'rau-muong': { name: 'Rau muống', price: 3 }, 'bi-do': { name: 'Bí đỏ', price: 7 },
   'ca-ro': { name: 'Cá rô', price: 2 }, 'ca-tre': { name: 'Cá trê', price: 3 }, 'ca-loc': { name: 'Cá lóc', price: 5 },
   'banh-bo': { name: 'Bánh bò', price: 2 },
+  soi: { name: 'Sỏi', keep: true }, 'da-quan': { name: 'Đá quan', keep: true }, // Ô ăn quan pieces, not for sale
 };
+// To play Ô ăn quan you bring your own set: 50 small stones and 2 big ones.
+export const OAQ_SET = { soi: 50, 'da-quan': 2 };
+export const hasOaqSet = (l) => Object.entries(OAQ_SET).every(([k, n]) => (l.bag[k] || 0) >= n);
+const PILE_REGROW = 30; // seconds before a pebble pile can be picked again
 export const CROPS = { 'hat-rau': { grows: 'rau-muong', seconds: 40 }, 'hat-bi': { grows: 'bi-do', seconds: 90 } };
 export const SHOP = ['hat-rau', 'hat-bi', 'banh-bo']; // what Cô Lan sells
 const FISH = [['ca-ro', 0.4], ['ca-tre', 0.25], ['ca-loc', 0.12]]; // the rest is a miss
@@ -14,10 +19,13 @@ const FISH = [['ca-ro', 0.4], ['ca-tre', 0.25], ['ca-loc', 0.12]]; // the rest i
 export const SPOTS = [
   ...[[-24, 14], [-21.5, 14], [-24, 16.5], [-21.5, 16.5]].map(([x, z], i) => ({ id: `plot-${i}`, kind: 'plot', x, z })),
   { id: 'fish-river', kind: 'fish', x: 36.6, z: 22 }, { id: 'fish-pond', kind: 'fish', x: 4, z: -37.8 },
+  // pebble piles (5 sỏi each, grow back) and two big stones (1 đá quan each, once)
+  ...[[29, -5], [35.5, -13], [36.5, 9], [36.5, -24], [18, -19], [11, -15]].map(([x, z], i) => ({ id: `pile-${i}`, kind: 'pile', x, z })),
+  ...[[28.5, -18], [36.5, 32]].map(([x, z], i) => ({ id: `big-${i}`, kind: 'big', x, z })),
 ];
 export const SPOT_RANGE = 1.8;
 
-export const newLife = () => ({ xu: 10, bag: { 'hat-rau': 2 }, plots: {}, friends: {} });
+export const newLife = () => ({ xu: 10, bag: { 'hat-rau': 2 }, plots: {}, friends: {}, picked: {} });
 
 export function normalizeLife(l) {
   const out = newLife();
@@ -27,6 +35,7 @@ export function normalizeLife(l) {
   for (const [k, v] of Object.entries(l.bag || {})) if (ITEMS[k] && Number.isInteger(v) && v > 0) out.bag[k] = v;
   for (const [k, v] of Object.entries(l.plots || {})) if (SPOTS.some((s) => s.id === k) && CROPS[v?.seed] && Number.isFinite(v.at)) out.plots[k] = { seed: v.seed, at: v.at };
   for (const [k, v] of Object.entries(l.friends || {})) if (Number.isInteger(v)) out.friends[k] = v;
+  for (const [k, v] of Object.entries(l.picked || {})) if (SPOTS.some((s) => s.id === k) && Number.isFinite(v)) out.picked[k] = v;
   return out;
 }
 
@@ -39,7 +48,24 @@ export function buy(l, item) {
   return { ok: true };
 }
 
+// Is a pile or big stone there to pick? Returns seconds to wait (0 = ready, Infinity = gone for good).
+export function stoneWait(l, spot, now) {
+  const at = l.picked[spot.id];
+  if (at === undefined) return 0;
+  return spot.kind === 'big' ? Infinity : Math.max(0, PILE_REGROW - (now - at));
+}
+
+export function pickStones(l, spot, now) {
+  const wait = stoneWait(l, spot, now);
+  if (wait === Infinity) return { ok: false, reason: 'Hòn đá này nhặt rồi' };
+  if (wait > 0) return { ok: false, reason: `Đống sỏi này hết rồi, ${Math.ceil(wait)} giây nữa quay lại nhé` };
+  const item = spot.kind === 'big' ? 'da-quan' : 'soi', n = spot.kind === 'big' ? 1 : 5;
+  give(l, item, n); l.picked[spot.id] = now;
+  return { ok: true, item, n };
+}
+
 export function sell(l, item) {
+  if (ITEMS[item]?.keep) return { ok: false, reason: 'Món này giữ lại để chơi' };
   if (!take(l, item)) return { ok: false, reason: 'Không có món này' };
   l.xu += ITEMS[item].price;
   return { ok: true, xu: ITEMS[item].price };
@@ -76,6 +102,7 @@ export function fish(l, rand = Math.random) {
 
 // A gift makes a villager like you more; every third gift they give you something back.
 export function gift(l, npcId, item) {
+  if (ITEMS[item]?.keep) return { ok: false, reason: 'Món này giữ lại để chơi' };
   if (!take(l, item)) return { ok: false, reason: 'Không có món này' };
   l.friends[npcId] = (l.friends[npcId] || 0) + 1;
   const back = l.friends[npcId] % 3 === 0;

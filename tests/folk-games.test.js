@@ -99,3 +99,25 @@ test('only the player whose turn it is can move', () => {
   stepGame(g, 0.1, { [first]: { move } });
   assert.equal(g.turn, 2);
 });
+
+test('Ô ăn quan replay log: every step is recorded and ends on the final board', async () => {
+  const O = await import('../src/games/o-an-quan.js');
+  const g = O.initial(), log = [];
+  const gain = O.sow(g, 1, { pit: 2, dir: 1 }, log);
+  assert.equal(log[0].k, 'pick');
+  assert.ok(log.filter((e) => e.k === 'drop').length >= 5);
+  assert.deepEqual(log[log.length - 1].s.c, g.c);
+  assert.equal(log.filter((e) => e.k === 'eat').reduce((a, e) => a + e.v, 0), gain);
+  const chain = { c: [0, 2, 0, 0, 1, 0, 0, 5, 5, 5, 5, 5], big: { 0: 1, 6: 1 }, score: { 1: 0, 2: 0 } }, l2 = [];
+  O.sow(chain, 1, { pit: 1, dir: 1 }, l2);
+  assert.deepEqual(l2.map((e) => e.k + e.i), ['pick1', 'drop2', 'drop3', 'pick4', 'drop5', 'end6']);
+});
+
+test('turn games report the last move so screens can replay it', async () => {
+  const { createTurnGame, stepTurnGame, turnSnapshot } = await import('../src/game/turn-game.js');
+  const { makeConfig } = await import('../src/core/modes.js');
+  const g = createTurnGame(makeConfig({ game: 'o-an-quan' }), [{ id: 'me', name: 'A' }], 1);
+  stepTurnGame(g, 0.1, { me: { move: { pit: 3, dir: -1 } } });
+  const s = turnSnapshot(g);
+  assert.equal(s.moveNo, 1); assert.deepEqual(s.last.move, { pit: 3, dir: -1 }); assert.equal(s.last.before.c[3], 5);
+});

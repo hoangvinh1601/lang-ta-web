@@ -19,24 +19,28 @@ export function legal(g, team) {
 
 // Sow from pit in dir; keep picking up while the next square has stones; capture across one empty square,
 // chaining while empty/full alternate. Returns points gained.
-export function sow(g, team, { pit, dir }) {
+// log (optional) gets every step with the board after it, so the screen can replay the move slowly:
+// { k: 'pick' | 'drop' | 'eat' | 'end', i, hand, gain, s }
+export function sow(g, team, { pit, dir }, log) {
   let i = pit, hand = g.c[i], gain = 0;
-  g.c[i] = 0;
+  const note = (k, at, extra) => log?.push({ k, i: at, hand, gain, s: clone(g), ...extra });
+  g.c[i] = 0; note('pick', i);
   for (let guard = 0; guard < 300; guard++) {
-    while (hand > 0) { i = (i + dir + N) % N; g.c[i]++; hand--; }
+    while (hand > 0) { i = (i + dir + N) % N; g.c[i]++; hand--; note('drop', i); }
     let nx = (i + dir + N) % N;
     if (!empty(g, nx)) {
-      if (isQuan(nx)) break;
-      i = nx; hand = g.c[i]; g.c[i] = 0; continue;
+      if (isQuan(nx)) { note('end', nx, { why: 'quan' }); break; }
+      i = nx; hand = g.c[i]; g.c[i] = 0; note('pick', i); continue;
     }
     for (;;) {
       const t = (nx + dir + N) % N;
       if (empty(g, t)) break;
       const v = g.c[t] + (g.big[t] ? 10 : 0);
-      g.c[t] = 0; g.big[t] = 0; g.score[team] += v; gain += v;
+      g.c[t] = 0; g.big[t] = 0; g.score[team] += v; gain += v; note('eat', t, { v });
       nx = (t + dir + N) % N;
       if (!empty(g, nx)) break;
     }
+    if (!gain) note('end', nx, { why: 'empty2' });
     break;
   }
   return gain;

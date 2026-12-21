@@ -69,6 +69,19 @@ const PAINT = {
     for (let i = 0; i < 160; i++) { x.fillStyle = i % 2 ? '#00000010' : '#ffffff22'; x.fillRect((i * 37) % 128, (i * 59) % 128, 6, 3); }
     x.fillStyle = '#00000018'; x.fillRect(0, 110, 128, 18);
   },
+  water(x) { // soft wave lines and sparkles; scrolled every frame
+    x.strokeStyle = '#ffffff55'; x.lineWidth = 2;
+    for (let r = 8; r < 128; r += 16) { x.beginPath(); for (let c = 0; c <= 128; c += 8) x.lineTo(c, r + Math.sin((c + r * 3) / 12) * 3); x.stroke(); }
+    for (let i = 0; i < 30; i++) { x.fillStyle = '#ffffff88'; x.fillRect((i * 43) % 128, (i * 71) % 128, 3, 1); }
+  },
+  meadow(x) { // patches of light and dark grass plus blades, so the ground is not one flat colour
+    for (let i = 0; i < 26; i++) {
+      const g = x.createRadialGradient((i * 47) % 128, (i * 83) % 128, 2, (i * 47) % 128, (i * 83) % 128, 18 + (i % 4) * 6);
+      g.addColorStop(0, i % 2 ? '#9fe07c66' : '#5fae4866'); g.addColorStop(1, '#00000000');
+      x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    }
+    for (let i = 0; i < 900; i++) { x.fillStyle = ['#6fbf55', '#8fd96c', '#5aa848', '#a5e284'][i % 4]; x.fillRect((i * 53) % 128, (i * 97) % 128, 1, 3); }
+  },
   grass(x) {
     for (let i = 0; i < 700; i++) { x.fillStyle = ['#79c95c', '#8fd96c', '#6cbf52', '#9be07a'][i % 4]; x.fillRect((i * 53) % 128, (i * 97) % 128, 2, 4); }
   },
@@ -112,6 +125,31 @@ const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10);
 const cyl = (t, b, h, s = 12) => new THREE.CylinderGeometry(t, b, h, s);
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 
+// Things that move every frame (water flowing, ripples). The stage calls them.
+const tickers = [];
+export const onTick = (fn) => tickers.push(fn);
+
+// Flowing water: a scrolling wave texture. dir = [u, v] speed in repeats per second.
+export function waterMat(repeat, dir = [0, 0.05], base = '#3fb8e6') {
+  const t = pattern('water', base, repeat).clone(); t.needsUpdate = true; t.repeat.set(repeat, repeat);
+  const m = new THREE.MeshToonMaterial({ map: t, gradientMap: ramp, transparent: true, opacity: 0.92 });
+  onTick((dt) => { t.offset.x += dir[0] * dt; t.offset.y += dir[1] * dt; });
+  return m;
+}
+
+// Expanding rings on still water (ponds).
+export function ripples(r, count = 3) {
+  const g = new THREE.Group(), rings = [];
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(Math.cos(i * 2.1) * r * 0.4, 0.07, Math.sin(i * 2.1) * r * 0.4);
+    g.add(m); rings.push(m);
+  }
+  let t = 0;
+  onTick((dt) => { t += dt; rings.forEach((m, i) => { const k = (t * 0.35 + i / count) % 1; m.scale.setScalar(0.2 + k * r * 0.35); m.material.opacity = 0.5 * (1 - k); }); });
+  return g;
+}
+
 // Renderer, sky, light and shadows shared by every 3D screen.
 export function createStage(canvas, { shadowSpan = 24 } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -141,7 +179,7 @@ export function createStage(canvas, { shadowSpan = 24 } = {}) {
     c.position.set(Math.random() * 160 - 80, 28 + Math.random() * 10, Math.random() * 160 - 80);
     scene.add(c); clouds.push(c);
   }
-  const sea = new THREE.Mesh(new THREE.CircleGeometry(220, 48), toon(0x3fb8e6));
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(220, 48), waterMat(60, [0.02, 0.012], '#2fa8dc'));
   sea.rotation.x = -Math.PI / 2; sea.position.y = -0.7;
   scene.add(sea);
   let t = 0;
@@ -153,6 +191,7 @@ export function createStage(canvas, { shadowSpan = 24 } = {}) {
       sun.position.set(x + 18, 30, z + 12); sun.target.position.set(x, 0, z);
       sky.position.set(x, 0, z);
       for (const c of clouds) { c.position.x += dt * 1.2; if (c.position.x > x + 90) c.position.x = x - 90; }
+      for (const f of tickers) f(dt);
       sea.position.y = -0.7 + Math.sin(t * 0.8) * 0.05;
     },
     resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); },
@@ -328,7 +367,7 @@ export function itemMesh(kind, team) {
 
 // Soft light pillar so loose items are easy to spot from far away.
 export function beacon(team) {
-  const m = new THREE.Mesh(cyl(0.35, 0.35, 6, 12, true), new THREE.MeshBasicMaterial({ color: TEAM[team], transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(cyl(0.18, 0.3, 6, 12), new THREE.MeshBasicMaterial({ color: TEAM[team], transparent: true, opacity: 0.14, depthWrite: false }));
   m.position.y = 3;
   return m;
 }
@@ -416,17 +455,20 @@ export function chibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, ha
   else { m = part(new THREE.TorusGeometry(0.055, 0.016, 6, 12, Math.PI), lips, 0, -0.17, 0.46, { outline: 0 }); m.rotation.z = mood === 'fierce' ? 0 : Math.PI; }
   head.add(m);
   if (hat === 'la') {
-    const cone = tpart(new THREE.ConeGeometry(0.95, 0.55, 32, 1, true), 'straw', '#f3d27a', 0, 0.48, 0);
+    const cone = tpart(new THREE.ConeGeometry(1.0, 0.7, 36, 1, true), 'straw', '#f3d27a', 0, 0.55, 0);
+    const rim = part(new THREE.TorusGeometry(0.99, 0.025, 6, 36), 0xd9a441, 0, 0.21, 0, { outline: 0 }); rim.rotation.x = Math.PI / 2; head.add(rim);
     cone.material = cone.material.clone(); cone.material.side = THREE.DoubleSide; head.add(cone);
     const strap = part(new THREE.TorusGeometry(0.47, 0.015, 6, 24, Math.PI), 0xe8432f, 0, 0, 0.05, { outline: 0 }); strap.rotation.set(0, Math.PI / 2, Math.PI); head.add(strap);
   } else if (hat === 'coi') {
     head.add(part(new THREE.SphereGeometry(0.6, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x6b8e3a, 0, 0.12, 0));
     head.add(part(cyl(0.74, 0.74, 0.05, 24), 0x6b8e3a, 0, 0.12, 0));
-  } else if (hat === 'quai-thao') { // flat wide hat with a fringe and a long ribbon
-    head.add(part(cyl(0.98, 0.98, 0.1, 32), 0xe9c87a, 0, 0.45, 0));
-    head.add(part(cyl(0.5, 0.55, 0.2, 24), 0xe9c87a, 0, 0.35, 0));
-    const fr = part(cyl(0.95, 0.95, 0.12, 32, true), 0x2b2b2b, 0, 0.34, 0, { outline: 0 }); fr.material = fr.material.clone(); fr.material.side = THREE.DoubleSide; head.add(fr);
-    const rib = part(new THREE.BoxGeometry(0.06, 0.8, 0.02), 0xda251d, 0.5, -0.1, 0.25, { outline: 0 }); head.add(rib);
+  } else if (hat === 'quai-thao') { // nón quai thao: wide shallow dish, short crown, black silk fringe, red ribbons
+    const prof = [[0.05, 0.02], [0.45, 0.0], [0.8, 0.05], [1.02, 0.16], [1.05, 0.2], [1.0, 0.18], [0.78, 0.08], [0.45, 0.04], [0.05, 0.06]].map(([x, y]) => new THREE.Vector2(x, y));
+    const brim = tpart(new THREE.LatheGeometry(prof, 36), 'straw', '#e9c87a', 0, 0.42, 0, { outline: 0.03 });
+    brim.material = brim.material.clone(); brim.material.side = THREE.DoubleSide; head.add(brim);
+    head.add(tpart(cyl(0.42, 0.48, 0.22, 24), 'straw', '#e0b860', 0, 0.38, 0, { outline: 0.04 }));
+    for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; head.add(part(new THREE.BoxGeometry(0.03, 0.16, 0.015), 0x1d1d1d, Math.cos(a) * 1.02, 0.52, Math.sin(a) * 1.02, { outline: 0, shadow: false })); }
+    for (const x of [-0.42, 0.42]) { const rib = part(new THREE.BoxGeometry(0.07, 0.9, 0.02), 0xda251d, x, -0.05, 0.2, { outline: 0.1 }); rib.rotation.z = x > 0 ? -0.08 : 0.08; head.add(rib); }
   } else if (hat === 'khan') {
     const k = tpart(new THREE.TorusGeometry(0.48, 0.1, 8, 24), 'checks', '#f2f2f2', 0, 0.12, 0); k.rotation.x = Math.PI / 2; head.add(k);
   } else if (hairStyle === 'ngan') {

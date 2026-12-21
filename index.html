@@ -19,9 +19,10 @@
       <button id="quick">Chơi ngay</button>
     </div>
     <div class="vhud">
-      <span class="row"><button id="menu-btn">Trò chơi</button><button id="avatar-btn">Nhân vật</button><button id="bag-btn">Túi đồ</button><span id="xu" class="chip"></span></span>
+      <span class="row"><button id="menu-btn">Trò chơi</button><button id="avatar-btn">Nhân vật</button><button id="bag-btn">Túi đồ</button><button id="cam-btn">Góc nhìn: thứ 3</button><span id="xu" class="chip"></span></span>
       <p class="hint">Đi tới Tí Lém ở sân đình để chơi Caro</p>
     </div>
+    <canvas id="minimap" class="minimap" width="260" height="260" title="Bản đồ"></canvas>
     <div class="stick vstick"><div></div></div>
     <button id="talk" class="big talk" hidden></button>
     <button id="act" class="big act" hidden></button>
@@ -54,11 +55,11 @@
   <section id="setup" class="screen" hidden>
     <header class="bar"><button class="back" data-go="home">‹ Về</button><h2 id="setup-title"></h2></header>
     <form id="setup-form" class="panel">
-      <fieldset><legend>Cách tính điểm</legend><div class="seg" data-name="pk"></div></fieldset>
+      <fieldset id="pk-field"><legend>Cách tính điểm</legend><div class="seg" data-name="pk"></div></fieldset>
       <fieldset id="size-field"><legend>Số người mỗi đội</legend><div class="seg" data-name="teamSize"></div></fieldset>
-      <fieldset><legend>Máy chơi</legend><div class="seg" data-name="level"></div></fieldset>
+      <fieldset id="level-field"><legend>Máy chơi</legend><div class="seg" data-name="level"></div></fieldset>
       <fieldset><legend>Tên của bạn</legend><input name="name" maxlength="16" value="Bạn" autocomplete="nickname"></fieldset>
-      <button type="submit" class="big">Chơi với máy</button>
+      <button type="submit" class="big" id="vs-bot">Chơi với máy</button>
       <details id="online">
         <summary>Chơi với bạn qua mạng (thử nghiệm)</summary>
         <label>Máy chủ <input name="server"></label>

@@ -1,9 +1,10 @@
 // First screen: walk around the village, talk to villagers, Tí Lém opens Caro.
 import { createVillageView } from '../render/village3d.js';
 import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, stepPlayer, nearestNpc, activity } from '../game/village.js';
+import { drawMinimap } from '../render/minimap.js';
 import { keys, makeStick, steer, dragToTurn } from './input.js';
 import { GAMES } from '../core/modes.js';
-import { ITEMS, SHOP, SPOTS, SPOT_RANGE, loadLife, saveLife, buy, sell, plant, harvest, plotState, fish, gift, reward } from '../game/life.js';
+import { ITEMS, SHOP, SPOTS, SPOT_RANGE, OAQ_SET, hasOaqSet, pickStones, stoneWait, loadLife, saveLife, buy, sell, plant, harvest, plotState, fish, gift, reward } from '../game/life.js';
 
 const GAME_NAME = Object.fromEntries(Object.entries(GAMES).map(([k, v]) => [k, v.name]));
 
@@ -25,7 +26,9 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   save();
   const nearSpot = () => SPOTS.find((p) => Math.hypot(p.x - s.player.x, p.z - s.player.z) < SPOT_RANGE) || null;
 
+  const need = () => `${Math.min(life.bag.soi || 0, OAQ_SET.soi)}/${OAQ_SET.soi} sỏi, ${Math.min(life.bag['da-quan'] || 0, OAQ_SET['da-quan'])}/${OAQ_SET['da-quan']} đá quan`;
   function spotLabel(sp) {
+    if (sp.kind === 'pile' || sp.kind === 'big') { const w = stoneWait(life, sp, clock()); return w === Infinity ? 'Đã nhặt hòn này' : w > 0 ? `Sỏi mọc lại sau ${Math.ceil(w)} giây` : sp.kind === 'big' ? 'Nhặt đá quan' : 'Nhặt sỏi'; }
     if (sp.kind === 'fish') return fishing ? 'Đang câu…' : 'Câu cá';
     const st = plotState(life, sp.id, clock());
     if (st.stage === 'ripe') return 'Thu hoạch';
@@ -36,6 +39,11 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
 
   actBtn.onclick = () => {
     if (!spot || fishing) return;
+    if (spot.kind === 'pile' || spot.kind === 'big') {
+      const r = pickStones(life, spot, clock());
+      say('me', r.ok ? `Nhặt được ${r.n} ${ITEMS[r.item].name.toLowerCase()}! (${need()})${hasOaqSet(life) ? ' Đủ bộ rồi, tới Bà Năm chơi Ô ăn quan!' : ''}` : r.reason, 3.5);
+      save(); return;
+    }
     if (spot.kind === 'fish') {
       fishing = true; say('me', 'Thả câu… chờ cá cắn', 2.5);
       setTimeout(() => { fishing = false; const r = fish(life); say('me', r.ok ? `Câu được ${ITEMS[r.item].name.toLowerCase()}!` : r.reason, 3); save(); }, 2500);
@@ -71,6 +79,15 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     save(); openBag();
   };
   root.querySelector('#bag-btn').onclick = openBag;
+  // camera: third person (default) or first person; V on the keyboard does the same
+  const camBtn = root.querySelector('#cam-btn');
+  const toggleCam = () => { view.view.firstPerson = !view.view.firstPerson; camBtn.textContent = `Góc nhìn: ${view.view.firstPerson ? 'thứ 1' : 'thứ 3'}`; };
+  camBtn.onclick = toggleCam;
+  addEventListener('keydown', (e) => { if (running && active && !s.intro && e.code === 'KeyV') toggleCam(); });
+  // minimap: tap to open the big map, tap again to close
+  const mini = root.querySelector('#minimap');
+  mini.onclick = () => mini.classList.toggle('big');
+  let mapTimer = 0;
 
   function say(id, text, secs = 4) {
     let b = bubbles.get(id);
@@ -82,6 +99,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   function interact(n) {
     const a = activity(n, s.t);
     if (a.busy) { say(n.id, `${n.wait} (còn ${Math.ceil(a.left)} giây)`, 3); return; }
+    if (n.game === 'o-an-quan' && !hasOaqSet(life)) { say(n.id, `Muốn chơi thì đi nhặt đủ sỏi với đá quan đã cháu! Sỏi ở mấy đống ven đường gần đây với bờ sông, đá quan to thì một hòn dưới gốc đa, một hòn ở bờ sông phía bắc. (${need()})`, 7); return; }
     say(n.id, pickLine(n), 5);
     if (n.game) setTimeout(() => running && onGame(n.game), 1200);
     if (n.shop) setTimeout(openBag, 600);
@@ -117,8 +135,9 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     talkBtn.hidden = !near;
     spot = s.intro ? null : nearSpot();
     actBtn.hidden = !spot; if (spot) actBtn.textContent = spotLabel(spot);
-    if ((plotTimer -= dt) <= 0) { plotTimer = 1; view.updatePlots((id) => plotState(life, id, clock())); }
+    if ((plotTimer -= dt) <= 0) { plotTimer = 1; view.updatePlots((id) => { const sp = SPOTS.find((x) => x.id === id); return sp.kind === 'pile' || sp.kind === 'big' ? { stage: stoneWait(life, sp, clock()) ? 'gone' : 'ready' } : plotState(life, id, clock()); }); }
     if (near) talkBtn.textContent = near.game ? `Chơi ${GAME_NAME[near.game]} với ${near.name}` : `Nói chuyện với ${near.name}`;
+    if ((mapTimer -= dt) <= 0 && !s.intro) { mapTimer = 0.25; drawMinimap(mini, s.player, s.t, mini.classList.contains('big')); }
     placeBubbles();
     frame = requestAnimationFrame(tick);
   }
@@ -156,5 +175,6 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     setActive(on) { active = on; if (!on) s.moving = false; },
     setAvatar: (av) => view.setAvatar(av),
     reward(xu) { reward(life, xu); save(); },
+    hasOaqSet: () => hasOaqSet(life), oaqNeed: need, say,
   };
 }

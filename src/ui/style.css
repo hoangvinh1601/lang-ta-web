@@ -54,7 +54,7 @@ summary { font-weight: 800; cursor: pointer; }
 .bubble { position: absolute; left: 0; top: 0; max-width: 220px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: .35em .7em; font-weight: 700; font-size: 14px; box-shadow: 0 3px 0 var(--ink); }
 .intro-card { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
 .intro .intro-card { display: flex; }
-.intro .vhud, .intro .vstick, .intro .talk, .intro .bubbles { display: none; }
+.intro .vhud, .intro .vstick, .intro .talk, .intro .bubbles, .intro .minimap { display: none; }
 .intro-card .big { font-size: 1.5em; padding: .6em 2em; }
 .vhud { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .hint { margin: 0; background: #ffffffd9; border: 3px solid var(--ink); border-radius: 99px; padding: .2em .8em; font-weight: 700; }
@@ -74,3 +74,11 @@ summary { font-weight: 800; cursor: pointer; }
 .bag h3 { margin: 4px 0; }
 .bag .item { justify-content: space-between; align-items: center; margin: 0; }
 .hint-small { margin: 0; font-size: .9em; }
+.minimap { position: absolute; right: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 52px); width: 120px; height: 120px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 4px 12px #0004; cursor: pointer; z-index: 5; }
+.minimap.big { width: min(86vw, 86vh); height: min(86vw, 86vh); left: 50%; top: 50%; right: auto; transform: translate(-50%, -50%); z-index: 20; }
+.tutorial { position: fixed; inset: 0; z-index: 40; background: #fdf6e3; display: flex; flex-direction: column; }
+.tutorial canvas { flex: 1; width: 100%; min-height: 0; }
+.tutorial .panel { margin: 0 auto 16px; max-width: 560px; width: calc(100% - 24px); }
+.tutorial .tut-text { font-size: 1.1em; line-height: 1.45; min-height: 3em; }
+.tutorial .row { justify-content: space-between; align-items: center; }
+.tutorial .tut-close { margin-top: 8px; width: 100%; }

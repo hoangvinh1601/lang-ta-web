@@ -17,16 +17,32 @@ function oaqLayout(r) {
   return { cw, ch, top, cellOf };
 }
 
-export function drawOaq(ctx, s, r, myTeam) {
-  const g = s.s, L = oaqLayout(r);
+// Arrow buttons beside the chosen pit: which way the stones go, in screen terms.
+// On the bottom row +1 runs rightwards; on the top row +1 runs leftwards.
+export function oaqArrows(r, pit) {
+  const L = oaqLayout(r), c = L.cellOf(pit), bottom = pit < 6, w = L.cw * 0.95, h = L.ch * 0.42;
+  const y = bottom ? c.y + c.h + 10 : c.y - h - 10;
+  return [
+    { dir: bottom ? -1 : 1, x: c.x + c.w / 2 - w - 4, y, w, h, label: '◀ Rải trái' },
+    { dir: bottom ? 1 : -1, x: c.x + c.w / 2 + 4, y, w, h, label: 'Rải phải ▶' },
+  ];
+}
+
+// ui: { sel: chosen pit, anim: one replay step { k, i, hand, v } }
+export function drawOaq(ctx, s, r, myTeam, ui = {}) {
+  const g = ui.anim?.s || s.s, L = oaqLayout(r), step = ui.anim;
+  const myTurn = myTeam && s.turn === myTeam && !s.over && !step;
   ctx.fillStyle = '#f0dcae'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
   roundRect(ctx, r.x - 6, L.top - 6, r.size + 12, L.ch * 2 + 12, 28); ctx.fill(); ctx.stroke();
   for (let i = 0; i < 12; i++) {
-    const c = L.cellOf(i), mine = myTeam && PITS[myTeam].includes(i) && s.turn === myTeam && !s.over;
-    ctx.fillStyle = mine ? '#fff3c4' : '#f7e8c4';
+    const c = L.cellOf(i), mine = myTurn && PITS[myTeam].includes(i) && g.c[i] > 0;
+    ctx.fillStyle = i === ui.sel && !step ? '#ffe680' : mine ? '#fff3c4' : '#f7e8c4';
     ctx.beginPath();
     if (isQuan(i)) ctx.ellipse(c.x + c.w / 2, c.y + c.h / 2, c.w * 0.45, c.h * 0.47, 0, 0, 7); else ctx.rect(c.x + 3, c.y + 3, c.w - 6, c.h - 6);
-    ctx.fill(); ctx.stroke();
+    ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    if (step && step.i === i) { // where the hand is now
+      ctx.strokeStyle = step.k === 'eat' ? '#eb4b3d' : step.k === 'end' ? '#8a6a40' : '#ffb300'; ctx.lineWidth = 7; ctx.stroke();
+    }
     if (g.big[i]) { ctx.fillStyle = '#6b5a4a'; ctx.beginPath(); ctx.arc(c.x + c.w / 2, c.y + c.h * 0.35, c.w * 0.16, 0, 7); ctx.fill(); }
     for (let k = 0; k < g.c[i]; k++) {
       const a = k * 2.4, d = Math.min(c.w, c.h) * (0.08 + (k % 6) * 0.045);
@@ -35,29 +51,45 @@ export function drawOaq(ctx, s, r, myTeam) {
     }
     ctx.fillStyle = INK; ctx.font = `bold ${Math.round(L.cw * 0.18)}px system-ui`; ctx.textAlign = 'right';
     ctx.fillText(String(g.c[i] + (g.big[i] ? 10 : 0)), c.x + c.w - 8, c.y + c.h - 8);
-    if (mine && g.c[i]) { ctx.textAlign = 'center'; ctx.fillStyle = '#7a1d16'; ctx.fillText('◀', c.x + c.w * 0.18, c.y + c.h * 0.22); ctx.fillText('▶', c.x + c.w * 0.82, c.y + c.h * 0.22); }
+  }
+  // the hand: stones still to drop, floating over the current square
+  if (step) {
+    const c = L.cellOf(step.i), x = c.x + c.w / 2, y = (step.i < 6 && !isQuan(step.i) ? c.y + c.h : c.y) + (step.i < 6 && !isQuan(step.i) ? 26 : -26);
+    const text = { pick: `Bốc ${step.hand} viên`, drop: step.hand ? `Còn ${step.hand} viên` : 'Hết sỏi trên tay', eat: `Ăn ${step.v} điểm!`, end: step.why === 'quan' ? 'Gặp ô quan, dừng' : 'Hai ô trống, mất lượt' }[step.k];
+    bubble(ctx, x, y, text, Math.round(L.cw * 0.2), step.k === 'eat' ? '#eb4b3d' : '#3b2a1e');
+  }
+  if (myTurn && ui.sel >= 0) for (const a of oaqArrows(r, ui.sel)) {
+    ctx.fillStyle = '#2f80ed'; roundRect(ctx, a.x, a.y, a.w, a.h, 14); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = `bold ${Math.round(a.h * 0.42)}px system-ui`; ctx.fillText(a.label, a.x + a.w / 2, a.y + a.h * 0.64);
   }
   ctx.textAlign = 'center'; ctx.font = `bold ${Math.round(L.cw * 0.22)}px system-ui`;
-  ctx.fillStyle = TEAM[2]; ctx.fillText(`Đội Đỏ: ${g.score[2]} điểm`, r.x + r.size / 2, L.top - 18);
-  ctx.fillStyle = TEAM[1]; ctx.fillText(`Đội Xanh: ${g.score[1]} điểm`, r.x + r.size / 2, L.top + L.ch * 2 + 34);
+  ctx.fillStyle = TEAM[2]; ctx.fillText(`Đội Đỏ: ${g.score[2]} điểm`, r.x + r.size / 2, L.top - 18 - (myTeam === 2 && ui.sel >= 0 ? L.ch * 0.5 : 0));
+  ctx.fillStyle = TEAM[1]; ctx.fillText(`Đội Xanh: ${g.score[1]} điểm`, r.x + r.size / 2, L.top + L.ch * 2 + 34 + (myTeam === 1 && ui.sel >= 0 ? L.ch * 0.5 : 0));
+  if (myTurn && !(ui.sel >= 0)) { ctx.fillStyle = INK; ctx.font = `${Math.round(L.cw * 0.17)}px system-ui`; ctx.fillText('Chạm một ô sáng của bạn để bốc sỏi', r.x + r.size / 2, L.top + L.ch * 2 + 34 + L.cw * 0.3); }
 }
 
-// Tap the left or right half of one of your pits to sow that way.
-export function hitOaq(s, r, x, y, myTeam) {
+// Tap: an arrow (play), or one of your pits with stones (choose it). Returns { move } or { sel }.
+export function hitOaq(s, r, x, y, myTeam, sel) {
+  if (sel >= 0) for (const a of oaqArrows(r, sel)) if (x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h) return { move: { pit: sel, dir: a.dir } };
   const L = oaqLayout(r);
   for (const i of PITS[myTeam]) {
     const c = L.cellOf(i);
-    if (x < c.x || x > c.x + c.w || y < c.y || y > c.y + c.h) continue;
-    const right = x > c.x + c.w / 2, bottom = i < 6; // +1 runs rightwards on the bottom row, leftwards on top
-    return { pit: i, dir: right === bottom ? 1 : -1 };
+    if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h && s.s.c[i]) return { sel: i };
   }
   return null;
+}
+
+function bubble(ctx, x, y, text, px, color) {
+  ctx.font = `bold ${px}px system-ui`; const w = ctx.measureText(text).width + px;
+  ctx.fillStyle = '#fffdf5'; ctx.strokeStyle = color; ctx.lineWidth = 3; roundRect(ctx, x - w / 2, y - px, w, px * 1.6, px * 0.6); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.fillText(text, x, y + px * 0.35);
 }
 
 // ---------- Cờ gánh: 5x5 points with diagonals ----------
 const node = (r, i) => ({ x: r.x + (i % SIZE + 0.5) * r.size / SIZE, y: r.y + (Math.floor(i / SIZE) + 0.5) * r.size / SIZE });
 
-export function drawGanh(ctx, s, r, sel) {
+// fx: the last move { from, to, turned: [points that changed colour] } to show for a moment.
+export function drawGanh(ctx, s, r, sel, fx) {
   const b = s.s.b, step = r.size / SIZE;
   ctx.fillStyle = '#f0dcae'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
   roundRect(ctx, r.x, r.y, r.size, r.size, 24); ctx.fill(); ctx.stroke();
@@ -70,6 +102,14 @@ export function drawGanh(ctx, s, r, sel) {
     if (!b[i]) continue;
     if (i === sel) { ctx.fillStyle = '#ffd54a88'; ctx.beginPath(); ctx.arc(p.x, p.y, step * 0.42, 0, 7); ctx.fill(); }
     drawItem(ctx, b[i] === 1 ? 'non-la' : 'gao-dua', p.x, p.y, step * 0.3, b[i]);
+  }
+  if (fx) {
+    const a = node(r, fx.from), c = node(r, fx.to), pulse = 0.38 + Math.sin(performance.now() / 120) * 0.05;
+    ctx.strokeStyle = '#ffb300'; ctx.lineWidth = step * 0.08; ctx.lineCap = 'round'; ctx.setLineDash([step * 0.1, step * 0.12]);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.lineWidth = step * 0.06; ctx.strokeStyle = '#eb4b3d';
+    for (const i of fx.turned) { const p = node(r, i); ctx.beginPath(); ctx.arc(p.x, p.y, step * pulse, 0, 7); ctx.stroke(); }
+    if (fx.turned.length) bubble(ctx, c.x, c.y - step * 0.55, fx.turned.length === 2 && fx.kind !== 'vay' ? 'Gánh! Đổi màu 2 quân' : `Ăn ${fx.turned.length} quân!`, Math.round(step * 0.16), '#eb4b3d');
   }
 }
 

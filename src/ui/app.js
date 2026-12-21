@@ -3,6 +3,9 @@ import { STYLES, PK, TEAMS, ITEMS, GAMES as GAME_INFO, makeConfig } from '../cor
 import { localSession, onlineSession, defaultServer } from '../net/session.js';
 import { drawBoard } from '../render/board2d.js';
 import { drawOaq, hitOaq, drawGanh, hitGanh } from '../render/folk2d.js';
+import * as OAQ from '../games/o-an-quan.js';
+import * as GANH from '../games/co-ganh.js';
+import { TUTORIAL, openTutorial } from './tutorial.js';
 import { makeStick, steer, dragToTurn } from './input.js';
 import { createVillage } from './village-screen.js';
 import { createCreator } from './creator.js';
@@ -41,17 +44,23 @@ const village = createVillage({ onGame: openModes, onMenu: () => show('games'), 
 village.setAvatar(avatar);
 
 // The same three modes for every game; the 3D field is built game by game.
+// Board-only games (Ô ăn quan, Cờ gánh) are one on one: against the computer or PK with another player.
 function openModes(game) {
+  if (game === 'o-an-quan' && !village.hasOaqSet()) { show('village'); village.say('me', `Phải đi nhặt đủ bộ sỏi đã (${village.oaqNeed()}). Sỏi ở mấy đống có dấu vàng gần chỗ Bà Năm và bờ sông.`, 6); return; }
   pick.game = game;
   $('#home h2').textContent = GAME_INFO[game].name;
   $('#modes').innerHTML = '';
-  for (const [id, st] of Object.entries(STYLES)) {
-    const soon = st.arena && !GAME_INFO[game].arena;
+  const board = !GAME_INFO[game].arena;
+  const choices = board
+    ? [['classic', 'Đấu với máy', 'Một chọi một với máy, chọn dễ hay khó', false], ['classic', 'PK 1-1 với người khác', 'Tạo phòng, gửi mã cho bạn vào đấu', true]]
+    : Object.entries(STYLES).map(([id, st]) => [id, st.name, STYLE_HINT[id], false]);
+  for (const [id, name, hint, pvp] of choices) {
     const b = document.createElement('button');
-    b.innerHTML = `${st.name}<small>${soon ? 'Sân 3D cho trò này sắp có, giờ chơi trên bàn' : STYLE_HINT[id]}</small>`;
-    b.onclick = () => { pick.style = id; openSetup(); };
+    b.innerHTML = `${name}<small>${hint}</small>`;
+    b.onclick = () => { pick.style = id; pick.pk = 'solo'; openSetup(board, pvp); };
     $('#modes').append(b);
   }
+  if (TUTORIAL[game]) { const h = document.createElement('button'); h.className = 'ghost'; h.innerHTML = 'Cách chơi<small>Xem hướng dẫn từng bước</small>'; h.onclick = () => openTutorial(game); $('#modes').append(h); }
   show('home');
 }
 
@@ -76,8 +85,10 @@ function seg(name, options) {
   }
 }
 
-function openSetup() {
-  $('#setup-title').textContent = `${GAME_INFO[pick.game].name} · ${STYLES[pick.style].name}`;
+function openSetup(board = false, pvp = false) {
+  $('#setup-title').textContent = `${GAME_INFO[pick.game].name} · ${board ? (pvp ? 'PK 1-1' : 'Đấu với máy') : STYLES[pick.style].name}`;
+  $('#pk-field').hidden = board; $('#level-field').hidden = pvp; $('#vs-bot').hidden = pvp;
+  $('#online').open = pvp;
   seg('pk', Object.entries(PK));
   seg('teamSize', [[2, '2 vs 2'], [3, '3 vs 3'], [4, '4 vs 4']]);
   seg('level', [[1, 'Dễ'], [2, 'Khó']]);
@@ -140,7 +151,7 @@ function freshCanvas() {
 async function play(session) {
   stop();
   lobby = null;
-  run = { session, view: null, last: performance.now(), frame: 0, me: null, shown: false };
+  run = { session, view: null, last: performance.now(), frame: 0, me: null, shown: false, queue: [], sel: -1 };
   show('play');
   freshCanvas();
   $('#result').hidden = true;
@@ -188,10 +199,10 @@ function tick(now) {
       r.session.move(...steer(r.view.view, stick, dt));
       r.view.draw(s, r.session.me, dt);
       drawBoard($('#mini').getContext('2d'), s, 150, { me: r.session.me, mini: true });
-    } else drawClassic(s);
+    } else { watchMoves(r, s, dt); drawClassic(s); }
     r.me = me;
     hud(s, me);
-    if (s.over && !r.shown) { r.shown = true; result(s, me); }
+    if (s.over && !r.shown && !busyReplaying(r)) { r.shown = true; result(s, me); }
   }
   r.session.events();
   r.frame = requestAnimationFrame(tick);
@@ -205,21 +216,41 @@ function boardRect(wide = false) {
   return { x: (w - size) / 2, y: (h - size) / 2 + 30 * devicePixelRatio, size };
 }
 
+// Replays each board move slowly so players can see what happened: Ô ăn quan step by step
+// (pick, drop, eat), Cờ gánh with the move arrow and the pieces that turned.
+const STEP_TIME = { pick: 0.7, drop: 0.38, eat: 1.1, end: 1 };
+function watchMoves(r, s, dt) {
+  if (s.moveNo && s.moveNo !== r.seenMove && s.last) {
+    r.seenMove = s.moveNo;
+    const { team, move, before } = s.last;
+    if (s.game === 'o-an-quan') { const log = []; OAQ.sow(OAQ.clone(before), team, move, log); r.queue.push(...log); }
+    if (s.game === 'co-ganh') { const after = GANH.clone(before); GANH.apply(after, team, move); r.fx = { ...move, turned: after.b.map((v, i) => (before.b[i] && v !== before.b[i] ? i : -1)).filter((i) => i >= 0), left: 2.2 }; }
+  }
+  if (r.queue.length && (r.stepT = (r.stepT || 0) + dt) > STEP_TIME[r.queue[0].k]) { r.queue.shift(); r.stepT = 0; }
+  if (r.fx && (r.fx.left -= dt) <= 0) r.fx = null;
+}
+const busyReplaying = (r) => r.queue.length > 0;
+
 function drawClassic(s) {
   const ctx = canvas.getContext('2d'), b = boardRect(s.game === 'o-an-quan');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (s.game === 'o-an-quan') return drawOaq(ctx, s, b, run.me?.team);
-  if (s.game === 'co-ganh') return drawGanh(ctx, s, b, run.sel ?? -1);
+  if (s.game === 'o-an-quan') return drawOaq(ctx, s, b, run.me?.team, { sel: run.sel ?? -1, anim: run.queue[0] });
+  if (s.game === 'co-ganh') return drawGanh(ctx, s, b, run.sel ?? -1, run.fx);
   ctx.translate(b.x, b.y);
   drawBoard(ctx, s, b.size);
 }
 
 function classicTap(e) {
   const s = run.session.state(), me = run.me, b = boardRect(s?.game === 'o-an-quan');
+  if (busyReplaying(run)) { run.queue.length = 0; return; } // tap skips the replay
   if (!s || !me || s.over || s.turn !== me.team) return;
   const px = e.clientX * devicePixelRatio, py = e.clientY * devicePixelRatio;
-  if (s.game === 'o-an-quan') { const m = hitOaq(s, b, px, py, me.team); if (m) run.session.play(m); return; }
+  if (s.game === 'o-an-quan') {
+    const h = hitOaq(s, b, px, py, me.team, run.sel ?? -1);
+    if (h?.move) { run.session.play(h.move); run.sel = -1; } else if (h) run.sel = h.sel;
+    return;
+  }
   if (s.game === 'co-ganh') { // tap your piece, then a highlighted point
     const i = hitGanh(b, px, py);
     if (i < 0) return;

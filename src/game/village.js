@@ -1,3 +1,4 @@
+import { SPOTS } from './life.js';
 // Village map (1975–2000 countryside): layout, villagers, their daily activities, collisions.
 // Pure data + maths so it runs in tests and in every client. World units are metres; x east, z south.
 export const RADIUS = 92;            // walkable island
@@ -7,11 +8,10 @@ export const SPEED = 6;
 export const BODY = 0.7;             // radius of a person
 export const RIVER = { x0: 38, x1: 44, bridge: 2.2 }; // river band, bridge at z in [-bridge, bridge]
 
-// Roads as straight segments [x1, z1, x2, z2, width]; the ring road is drawn separately.
+// Roads as straight segments [x1, z1, x2, z2, width].
 export const ROADS = [
-  [0, 58, 0, -20, 3.5], [0, 0, 38, 0, 3], [44, 0, 88, 0, 3.5], [0, 58, -52, 50, 3], [14, 40, 42, 70, 3], [-36, 0, -10, 0, 2.5],
+  [0, 58, 0, -17.5, 3.5], [0, 0, 38, 0, 3], [44, 0, 88, 0, 3.5], [0, 58, -52, 50, 3], [14, 40, 42, 70, 3], [-36, 0, -10, 0, 2.5],
 ];
-export const RING = { x: 0, z: 4, r: 36 };
 export const LOA = { x: -6, z: -18 };
 
 // Everything that stands in the village. r = collision radius (0 = walk over it).
@@ -35,14 +35,14 @@ export const PROPS = [
   { kind: 'bridge', x: 41, z: 0, r: 0 },
   { kind: 'field', x: -44, z: -6, r: 0, w: 22, d: 52 },
   ...[[22, 16, 0], [26, 22, 1.6], [30, 16, 3.1], [26, 11, 4.7]].map(([x, z, rot]) => ({ kind: 'stall', x, z, rot, r: 1.6 })),
-  ...[[-6, 40, 0.2, 'thatch'], [12, 40, -0.3, 'tile'], [-14, 14, 1.4, 'tile'], [14, 4, -1.6, 'thatch'], [-18, -6, 1.2, 'thatch'],
+  ...[[-6, 40, 0.2, 'thatch'], [9, 46, -0.3, 'tile'], [-14, 14, 1.4, 'tile'], [14, 7, -1.6, 'thatch'], [-18, -6, 1.2, 'thatch'],
     [30, 34, -0.8, 'tile'], [-30, 6, 1.5, 'tile'], [12, -50, 0.6, 'thatch'], [52, -20, -1.4, 'tile'], [-10, -44, 0.3, 'tile']]
     .map(([x, z, rot, roof]) => ({ kind: 'house', x, z, rot, roof, r: 3.4 })),
-  ...[[-20, 44], [20, 46], [-32, 30], [34, 4], [-2, 28], [8, 30], [-6, -34], [30, -24]].map(([x, z]) => ({ kind: 'haystack', x, z, r: 1.3 })),
+  ...[[-20, 44], [18, 52], [-37, 36], [34, 4], [-5, 28], [8, 30], [-6, -34], [30, -24]].map(([x, z]) => ({ kind: 'haystack', x, z, r: 1.3 })),
   ...[[48, -22], [52, 26], [60, 22], [54, -32], [48, 34], [-26, -40], [-34, 40], [72, 24], [76, -24]].map(([x, z]) => ({ kind: 'fruit-tree', x, z, r: 0.9 })),
   // Đường làng nghề across the bridge: try a craft at each station
   { kind: 'sign', x: 47, z: -3.5, r: 0.4, text: 'ĐƯỜNG LÀNG NGHỀ' },
-  { kind: 'kiln', x: 55, z: -10, r: 2.2 }, { kind: 'pots', x: 51, z: -7, r: 1.2 },
+  { kind: 'kiln', x: 55, z: -10, r: 2.2 }, { kind: 'pots', x: 50, z: -5.5, r: 1.2 },
   { kind: 'stage', x: 55, z: 10, r: 3.2 },
   { kind: 'calligraphy', x: 68, z: -8, r: 1.6 },
   { kind: 'code-stall', x: 68, z: 8, r: 1.6 },
@@ -55,7 +55,7 @@ export const PROPS = [
   { kind: 'mieu', x: -58, z: 52, r: 2.6 },
   { kind: 'sign', x: 40, z: 64, r: 0.4, text: 'XÓM CHÀI' },
   ...[[48, 72, 0.5], [54, 64, 1.1], [42, 78, -0.4]].map(([x, z, rot]) => ({ kind: 'boat', x, z, rot, r: 2 })),
-  ...[[34, 72, 0.9, 'thatch'], [30, 62, 1.4, 'thatch']].map(([x, z, rot, roof]) => ({ kind: 'house', x, z, rot, roof, r: 3.4 })),
+  ...[[31.5, 72, 0.9, 'thatch'], [25, 64, 1.4, 'thatch']].map(([x, z, rot, roof]) => ({ kind: 'house', x, z, rot, roof, r: 3.4 })),
 ];
 
 // Villagers. activity: busy seconds, free seconds; they only chat when free. game: opens that game's modes.
@@ -84,7 +84,7 @@ export const NPCS = [
   { id: 'co-hai', name: 'Cô Hai', look: { outfit: 'ba-ba', shirt: 0xf2f2f2, pants: 0x222222, hat: 'la' }, move: { type: 'line', ax: 2.5, az: 44, bx: 2.5, bz: 8, speed: 1.2 }, carryPole: true,
     activity: { name: 'gánh hàng', busy: 25, free: 8 }, wait: 'Cô đang gánh nặng, đợi cô để gánh xuống đã.',
     lines: ['Ai mua bánh bò, bánh da lợn hông? Ngọt lắm nè!'] },
-  { id: 'chu-tu', name: 'Chú Tư', look: { outfit: 'ba-ba', shirt: 0x2f6f9e, hat: 'coi' }, move: { type: 'loop', cx: 0, cz: 4, r: 36, speed: 4 }, bicycle: true,
+  { id: 'chu-tu', name: 'Chú Tư', look: { outfit: 'ba-ba', shirt: 0x2f6f9e, hat: 'coi' }, move: { type: 'line', ax: 3, az: 0, bx: 36, bz: 0, speed: 4 }, bicycle: true,
     activity: { name: 'giao báo', busy: 40, free: 8 }, wait: 'Chú đang giao báo, chạy xong vòng này nha!',
     lines: ['Báo đây báo đây! Kính coong!'] },
   { id: 'tun', name: 'Tũn', look: { outfit: 'ba-lo', shirt: 0xeb4b3d, hat: 'none', scale: 0.85 }, move: { type: 'loop', cx: 6, cz: 22, r: 3, speed: 2.6 }, dogChase: true,
@@ -158,6 +158,7 @@ export function npcPos(npc, t) {
 
 export const isMoving = (npc, t) => npc.move.type !== 'still' && (!npc.activity || activity(npc, t).busy);
 
+const HAT = 1.0;
 const ROPE = 2.6; // radius of the turning rope around the jumper
 function pushOut(p, x, z, min) {
   const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
@@ -169,6 +170,55 @@ function pushOut(p, x, z, min) {
 
 // Move the player one step: walls, props, people, river, the island's edge, and the jump rope.
 // p: { x, z, face, kx?, kz? } (kx/kz = knock-back velocity). Returns the new p and an event, if any.
+// Trees, bamboo, bushes and rocks scattered off roads and buildings. Data here so the
+// renderer draws exactly what the player collides with.
+export const distSeg = (px, pz, x1, z1, x2, z2) => {
+  const dx = x2 - x1, dz = z2 - z1, k = Math.max(0, Math.min(1, ((px - x1) * dx + (pz - z1) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(px - x1 - dx * k, pz - z1 - dz * k);
+};
+export const isFree = (x, z) => !PROPS.some((p) => p.r && Math.hypot(p.x - x, p.z - z) < p.r + 3)
+  && !SPOTS.some((p) => Math.hypot(p.x - x, p.z - z) < 4)
+  && !ROADS.some(([x1, z1, x2, z2, w]) => distSeg(x, z, x1, z1, x2, z2) < w + 2)
+  && !(x > RIVER.x0 - 2 && x < RIVER.x1 + 2)
+  && !(x < -33 && x > -55 && z > -32 && z < 20);
+const NATURE_R = { palm: 0.35, bamboo: 0.45, bush: 0.75, rock: 0.75 }; // trunk / base radius at scale 1
+const CANOPY = { palm: 2.4, bamboo: 1.3, bush: 1.0, rock: 0.9, banyan: 5, 'fruit-tree': 2 }; // how wide it looks, for the camera
+export const NATURE = (() => {
+  const out = []; let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 260; i++) {
+    const a = rnd() * Math.PI * 2, r = 8 + Math.sqrt(rnd()) * (RADIUS - 12), x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (!isFree(x, z) || out.some((n) => Math.hypot(n.x - x, n.z - z) < n.r + 3)) continue;
+    const k = rnd(), kind = k < 0.3 ? 'palm' : k < 0.5 ? 'bamboo' : k < 0.8 ? 'bush' : 'rock';
+    const rot = rnd() * 6, scale = 0.8 + rnd() * 0.5;
+    out.push({ kind, x, z, rot, scale, r: NATURE_R[kind] * scale, cam: CANOPY[kind] * scale });
+  }
+  return out;
+})();
+// Everything solid: props with a radius, the two gate pillars, and nature.
+const gate = PROPS.find((p) => p.kind === 'gate');
+export const COLLIDERS = [
+  ...PROPS.filter((o) => o.r),
+  ...(gate ? [-2.6, 2.6].map((dx) => ({ x: gate.x + dx, z: gate.z, r: 0.55 })) : []),
+  ...NATURE,
+];
+
+// Third-person camera that never ends up inside a tree, wall or roof: it slides in front of
+// the first obstacle behind the player and rises to look down when pulled close.
+export const CAM = { back: 8.5, height: 6.2, min: 2.2 };
+const camR = (o) => o.cam || CANOPY[o.kind] || o.r + 0.4;
+export function cameraSpot(x, z, yaw) {
+  const bx = -Math.sin(yaw), bz = -Math.cos(yaw);
+  let d = CAM.back;
+  for (const o of COLLIDERS) {
+    const R = camR(o) + 0.4, ox = o.x - x, oz = o.z - z, along = ox * bx + oz * bz;
+    if (along < -R || along > d + R) continue;
+    const side2 = ox * ox + oz * oz - along * along;
+    if (side2 >= R * R) continue;
+    d = Math.min(d, Math.max(CAM.min, along - Math.sqrt(R * R - side2)));
+  }
+  return { x: x + bx * d, z: z + bz * d, y: CAM.height + (CAM.back - d) * 0.9, d };
+}
+
 export function stepPlayer(p, mx, mz, dt, t = 0) {
   const q = { ...p };
   let event = null;
@@ -177,7 +227,7 @@ export function stepPlayer(p, mx, mz, dt, t = 0) {
   if (len > 0.05) q.face = Math.atan2(mx, mz);
   q.x += (mx * SPEED + (q.kx || 0)) * dt; q.z += (mz * SPEED + (q.kz || 0)) * dt;
   q.kx = (q.kx || 0) * Math.max(0, 1 - dt * 5); q.kz = (q.kz || 0) * Math.max(0, 1 - dt * 5);
-  for (const o of PROPS) if (o.r) pushOut(q, o.x, o.z, o.r + BODY * 0.6);
+  for (const o of COLLIDERS) pushOut(q, o.x, o.z, o.r + HAT); // hat brim is ~1 wide, keep it clear of trunks and walls
   for (const n of NPCS) {
     const s = npcPos(n, t);
     if (n.jump && activity(n, t).busy && Math.hypot(q.x - s.x, q.z - s.z) < ROPE) {

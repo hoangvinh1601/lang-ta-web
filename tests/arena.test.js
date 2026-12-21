@@ -50,3 +50,17 @@ for (const teamSize of [1, 2, 3, 4]) {
     assert.ok(a.match.moves >= 9);
   });
 }
+
+import { BODY } from '../src/game/arena.js';
+test('players never overlap each other or the other team\'s items', () => {
+  const a = createArena(makeConfig({ style: 'team', teamSize: 2 }), [{ id: 'me', name: 'Me', team: 1 }], 8);
+  for (const p of a.match.players) p.bot = false;
+  const me = a.bodies.me, mate = a.bodies['bot1-0'];
+  Object.assign(mate, { x: 5, z: 5 }); Object.assign(me, { x: 5.1, z: 5 });
+  stepArena(a, 0.01);
+  assert.ok(Math.hypot(me.x - mate.x, me.z - mate.z) >= BODY * 2 - 1e-6);
+  const red = a.items.find((i) => i.team === 2);
+  Object.assign(me, { x: red.x, z: red.z + 2 });
+  for (let i = 0; i < 40; i++) stepArena(a, 0.05, { me: { mx: 0, mz: -1 } });
+  assert.ok(Math.hypot(me.x - red.x, me.z - red.z) >= BODY + 0.3 - 1e-6);
+});

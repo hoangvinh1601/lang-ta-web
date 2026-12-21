@@ -8,6 +8,7 @@ import { botInput } from './bots.js';
 export const MARGIN = 5;     // grass ring around the board where items spawn
 export const SPEED = 4;      // cells per second
 export const PICK_RANGE = 0.7;
+export const BODY = 0.45;    // a player's radius: players and the other team's items are solid
 
 export function createArena(config, humans, seed = 1) {
   const match = createMatch(config, humans);
@@ -46,12 +47,31 @@ export function stepArena(a, dt, inputs = {}) {
     const speed = SPEED * (p.bot && m.config.level === 1 ? 0.75 : 1);
     if (len > 0.05) { b.x += mx * speed * dt; b.z += mz * speed * dt; b.face = Math.atan2(mx, mz); }
     b.x = Math.min(hi, Math.max(lo, b.x)); b.z = Math.min(hi, Math.max(lo, b.z));
+    for (const it of a.items) if (it.team !== p.team) pushOut(b, it.x, it.z, BODY + 0.3);
     if (!b.carry) pickUp(a, p, b);
     if (inp.place) tryPlace(a, p.id);
   }
+  separate(a);
   const turn = m.turn;
   tickTurn(m, dt);
   if (m.turn !== turn) a.events.push({ type: 'timeout', team: turn });
+}
+
+function pushOut(b, x, z, min) {
+  const dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz);
+  if (d >= min || d < 1e-6) return;
+  b.x = x + (dx / d) * min; b.z = z + (dz / d) * min;
+}
+
+// Players never stand inside each other: push overlapping pairs apart, half each.
+function separate(a) {
+  const list = Object.values(a.bodies);
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const p = list[i], q = list[j], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1e-3, need = BODY * 2 - d;
+    if (need <= 0) continue;
+    const ux = d > 1e-3 ? dx / d : 1, uz = d > 1e-3 ? dz / d : 0;
+    p.x -= ux * need / 2; p.z -= uz * need / 2; q.x += ux * need / 2; q.z += uz * need / 2;
+  }
 }
 
 function pickUp(a, p, b) {

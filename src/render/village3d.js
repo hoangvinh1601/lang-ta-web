@@ -1,7 +1,7 @@
 // The villages as the first screen: Làng Ta with its sân đình, the craft road across the river,
 // Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
-import { THREE, part, tpart, toon, toonTex, createStage, island, palm, bamboo, bush, house, dinh, banyan, haystack, buffalo, dog, bicycle, lantern, bunting, chibi, animateChibi } from './models.js';
-import { NPCS, PROPS, ROADS, RING, RIVER, RADIUS, npcPos, activity, isMoving } from '../game/village.js';
+import { THREE, part, tpart, toon, toonTex, waterMat, ripples, createStage, island, palm, bamboo, bush, house, dinh, banyan, haystack, buffalo, dog, bicycle, lantern, bunting, chibi, animateChibi } from './models.js';
+import { NPCS, PROPS, ROADS, RIVER, RADIUS, NATURE, isFree, cameraSpot, npcPos, activity, isMoving } from '../game/village.js';
 import { SPOTS, CROPS } from '../game/life.js';
 
 export function createVillageView(canvas) {
@@ -17,14 +17,16 @@ export function createVillageView(canvas) {
   let player = chibi({ outfit: 'ba-ba', shirt: 0xeb4b3d, hat: 'la', ring: 0xffd54a });
   scene.add(player);
   function setAvatar(av) { scene.remove(player); player = chibi({ ...av, ring: 0xffd54a }); scene.add(player); }
-  const view = { yaw: Math.PI };
+  const view = { yaw: Math.PI, firstPerson: false };
   const ray = new THREE.Raycaster(), v = new THREE.Vector3();
   const plots = buildSpots(scene);
 
   // Show each garden plot as empty soil, a sprout that grows, or a ripe crop.
   function updatePlots(stateOf) {
     for (const [id, p] of plots) {
-      const st = stateOf(id), crop = st.seed ? CROPS[st.seed].grows : null;
+      const st = stateOf(id);
+      if (p.heap) { p.heap.visible = st.stage === 'ready'; continue; }
+      const crop = st.seed ? CROPS[st.seed].grows : null;
       p.sprout.visible = st.stage === 'growing';
       if (st.stage === 'growing') p.sprout.scale.setScalar(0.4 + 0.6 * (1 - st.left / CROPS[st.seed].seconds));
       p.rau.visible = st.stage === 'ripe' && crop === 'rau-muong';
@@ -45,6 +47,7 @@ export function createVillageView(canvas) {
       animateChibi(g.userData.body, t, moving && !n.bicycle);
       g.userData.anim?.(t, busy);
     }
+    for (const p of plots.values()) if (p.mark) { p.mark.rotation.y = t * 2; p.mark.position.y = 1.4 + Math.sin(t * 3) * 0.12; }
     player.position.set(s.player.x, 0, s.player.z); player.rotation.y = s.player.face;
     animateChibi(player, t, s.moving);
     if (s.intro) {
@@ -54,8 +57,15 @@ export function createVillageView(canvas) {
       stage.follow(0, 4, dt);
     } else {
       const fx = Math.sin(view.yaw), fz = Math.cos(view.yaw), p = player.position;
-      camera.position.set(p.x - fx * 8.5, 6.2, p.z - fz * 8.5);
-      camera.lookAt(p.x + fx * 3, 1, p.z + fz * 3);
+      player.visible = !view.firstPerson;
+      if (view.firstPerson) {
+        camera.position.set(p.x + fx * 0.3, 1.7, p.z + fz * 0.3);
+        camera.lookAt(p.x + fx * 6, 1.4, p.z + fz * 6);
+      } else {
+        const c = cameraSpot(p.x, p.z, view.yaw);
+        camera.position.lerp(new THREE.Vector3(c.x, c.y, c.z), Math.min(1, dt * 8));
+        camera.lookAt(p.x + fx * 3, 1, p.z + fz * 3);
+      }
       stage.follow(p.x, p.z, dt);
     }
     stage.renderer.render(scene, camera);
@@ -155,6 +165,15 @@ function buildSpots(scene) {
   const plots = new Map();
   for (const sp of SPOTS) {
     const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z); scene.add(g);
+    if (sp.kind === 'pile' || sp.kind === 'big') { // pebbles to pick for Ô ăn quan, with a little marker
+      const heap = new THREE.Group();
+      if (sp.kind === 'big') heap.add(part(new THREE.DodecahedronGeometry(0.45), 0x6b6b74, 0, 0.35, 0));
+      else for (let k = 0; k < 9; k++) heap.add(part(new THREE.SphereGeometry(0.13, 6, 5), [0x9a9aa3, 0xb3a996, 0x7e7e88][k % 3], Math.cos(k * 2.4) * (0.15 + k * 0.04), 0.1, Math.sin(k * 2.4) * (0.15 + k * 0.04), { outline: 0 }));
+      const mark = part(new THREE.OctahedronGeometry(0.18), 0xffd54a, 0, 1.4, 0, { outline: 0 });
+      heap.add(mark); g.add(heap);
+      plots.set(sp.id, { heap, mark });
+      continue;
+    }
     if (sp.kind === 'fish') {
       const pier = tpart(new THREE.BoxGeometry(1.6, 0.15, 1.2), 'planks', '#b7793f', 0.6, 0.1, 0); g.add(pier);
       continue;
@@ -176,7 +195,7 @@ function buildSpots(scene) {
 
 // ---------- world ----------
 function build(scene) {
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(RADIUS + 4, 72), toonTex('grass', '#86d86a', 40));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(RADIUS + 4, 72), toonTex('meadow', '#80cf62', 24));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
   const beach = part(new THREE.CylinderGeometry(RADIUS + 6, RADIUS + 9, 1, 72), 0xf7e0a3, 0, -0.55, 0, { outline: 0, shadow: false });
   scene.add(ground, beach);
@@ -186,39 +205,25 @@ function build(scene) {
     road.position.set((x1 + x2) / 2, 0.03, (z1 + z2) / 2); road.rotation.y = Math.atan2(x2 - x1, z2 - z1); road.receiveShadow = true;
     scene.add(road);
   }
-  const ring = new THREE.Mesh(new THREE.RingGeometry(RING.r - 1.2, RING.r + 1.2, 96), dirt);
-  ring.rotation.x = -Math.PI / 2; ring.position.set(RING.x, 0.035, RING.z); ring.receiveShadow = true; scene.add(ring);
   // river with a bamboo bridge
-  const water = new THREE.Mesh(new THREE.BoxGeometry(RIVER.x1 - RIVER.x0, 0.1, RADIUS * 2.2), toon(0x3fb8e6));
-  water.position.set((RIVER.x0 + RIVER.x1) / 2, 0.02, 0); scene.add(water);
+  // the river flows south; sandy banks on both sides
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(RIVER.x1 - RIVER.x0, RADIUS * 2.2), waterMat(1, [0, -0.25]));
+  water.material.map.repeat.set(1, 30); water.rotation.x = -Math.PI / 2; water.position.set((RIVER.x0 + RIVER.x1) / 2, 0.05, 0); scene.add(water);
+  for (const x of [RIVER.x0 - 0.4, RIVER.x1 + 0.4]) { const bank = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, RADIUS * 2.2), toonTex('dirt', '#d9c08a', 4)); bank.position.set(x, 0.03, 0); bank.receiveShadow = true; scene.add(bank); }
   for (const P of PROPS) {
     const o = PROP[P.kind]?.(P);
     if (!o) continue;
     o.position.set(P.x, o.position.y, P.z); o.rotation.y = P.rot || 0;
     scene.add(o);
   }
-  // nature everywhere else, kept off roads and buildings
-  const free = (x, z) => !PROPS.some((p) => p.r && Math.hypot(p.x - x, p.z - z) < p.r + 3)
-    && !SPOTS.some((p) => Math.hypot(p.x - x, p.z - z) < 4)
-    && !ROADS.some(([x1, z1, x2, z2, w]) => distSeg(x, z, x1, z1, x2, z2) < w + 2)
-    && Math.abs(Math.hypot(x - RING.x, z - RING.z) - RING.r) > 3 && !(x > RIVER.x0 - 2 && x < RIVER.x1 + 2)
-    && !(x < -33 && x > -55 && z > -32 && z < 20);
-  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 260; i++) {
-    const a = rnd() * Math.PI * 2, r = 8 + Math.sqrt(rnd()) * (RADIUS - 6), x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (!free(x, z)) continue;
-    const k = rnd(), o = k < 0.3 ? palm() : k < 0.5 ? bamboo() : k < 0.8 ? bush() : rock();
-    o.position.set(x, 0, z); o.rotation.y = rnd() * 6; o.scale.multiplyScalar(0.8 + rnd() * 0.5);
-    scene.add(o);
-  }
+  // nature everywhere else (same data the player collides with)
+  const NAT = { palm, bamboo, bush, rock };
+  for (const n of NATURE) { const o = NAT[n.kind](); o.position.set(n.x, 0, n.z); o.rotation.y = n.rot; o.scale.multiplyScalar(n.scale); scene.add(o); }
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const free = (x, z) => isFree(x, z) && !NATURE.some((n) => Math.hypot(n.x - x, n.z - z) < n.r + 0.3);
   flowers(scene, free, rnd);
   scene.add(bunting({ x: -9, z: -2 }, { x: 9, z: -2 }, 3.4));
   for (const x of [-9, 9]) { const l = lantern(); l.position.set(x, 0, -2); scene.add(l); }
-}
-
-function distSeg(px, pz, x1, z1, x2, z2) {
-  const dx = x2 - x1, dz = z2 - z1, k = Math.max(0, Math.min(1, ((px - x1) * dx + (pz - z1) * dz) / (dx * dx + dz * dz)));
-  return Math.hypot(px - x1 - dx * k, pz - z1 - dz * k);
 }
 
 function rock() {
@@ -296,7 +301,9 @@ const PROP = {
   },
   pond() {
     const g = new THREE.Group();
-    const w = new THREE.Mesh(new THREE.CircleGeometry(5.5, 36), toon(0x3fb8e6)); w.rotation.x = -Math.PI / 2; w.position.y = 0.05; g.add(w);
+    const w = new THREE.Mesh(new THREE.CircleGeometry(5.5, 36), waterMat(3, [0.01, 0.006])); w.rotation.x = -Math.PI / 2; w.position.y = 0.05; g.add(w);
+    const shore = new THREE.Mesh(new THREE.RingGeometry(5.5, 6.3, 36), toonTex('dirt', '#d9c08a', 2)); shore.rotation.x = -Math.PI / 2; shore.position.y = 0.04; g.add(shore);
+    g.add(ripples(5.5));
     for (let i = 0; i < 8; i++) { const a = i * 0.8, r = 1.5 + (i % 3); g.add(part(new THREE.CylinderGeometry(0.45, 0.45, 0.03, 12), 0x4fbf55, Math.cos(a) * r, 0.08, Math.sin(a) * r, { outline: 0 })); if (i % 2) g.add(part(new THREE.ConeGeometry(0.18, 0.35, 6), 0xff8fb1, Math.cos(a) * r, 0.3, Math.sin(a) * r)); }
     return g;
   },

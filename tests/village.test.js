@@ -55,3 +55,56 @@ test('the river only lets you cross on the bridge', () => {
   p = walkTo({ x: 30, z: 0, face: 0 }, 50, 0, 0, 400);
   assert.ok(p.x > RIVER.x1, 'crossed on the bridge');
 });
+
+test('player cannot walk into any solid thing (props, gate, trees, bushes, rocks)', async () => {
+  const { COLLIDERS, stepPlayer, BODY } = await import('../src/game/village.js');
+  for (const o of COLLIDERS) {
+    for (let a = 0; a < 8; a++) {
+      const dx = Math.cos(a * Math.PI / 4), dz = Math.sin(a * Math.PI / 4);
+      let p = { x: o.x + dx * (o.r + 3), z: o.z + dz * (o.r + 3), face: 0 };
+      for (let i = 0; i < 90; i++) p = stepPlayer(p, -dx, -dz, 1 / 30, 0).p;
+      const near = COLLIDERS.filter((c) => Math.hypot(c.x - p.x, c.z - p.z) < c.r + 0.95);
+      assert.equal(near.length, 0, `player inside ${o.kind || 'gate post'} at ${o.x.toFixed(1)},${o.z.toFixed(1)}`);
+    }
+  }
+});
+
+test('solid things do not overlap each other', async () => {
+  const { COLLIDERS } = await import('../src/game/village.js');
+  const bad = [];
+  COLLIDERS.forEach((a, i) => COLLIDERS.slice(i + 1).forEach((b) => {
+    if (Math.hypot(a.x - b.x, a.z - b.z) < (a.r + b.r) * 0.9) bad.push(`${a.kind}@${a.x.toFixed(0)},${a.z.toFixed(0)} / ${b.kind}@${b.x.toFixed(0)},${b.z.toFixed(0)}`);
+  }));
+  assert.deepEqual(bad, []);
+});
+
+test('walking villagers never pass through solid things', async () => {
+  const { COLLIDERS } = await import('../src/game/village.js');
+  const seated = { 'ong-tu': 'bench', 'lien-anh': 'stage', 'lien-chi': 'stage' }; // sit or stand on them on purpose
+  const bad = new Set();
+  for (const n of NPCS) for (let t = 0; t < 600; t += 0.5) {
+    const p = npcPos(n, t);
+    for (const c of COLLIDERS) if (c.kind !== seated[n.id] && Math.hypot(c.x - p.x, c.z - p.z) < c.r + 0.4) bad.add(`${n.id} in ${c.kind}`);
+  }
+  assert.deepEqual([...bad], []);
+});
+
+test('nothing solid stands on a road', async () => {
+  const { COLLIDERS, ROADS, distSeg } = await import('../src/game/village.js');
+  const bad = [];
+  for (const c of COLLIDERS) for (const [a, b, x, y, w] of ROADS) if (distSeg(c.x, c.z, a, b, x, y) < c.r + w / 2) bad.push(`${c.kind}@${c.x},${c.z}`);
+  assert.deepEqual(bad, []);
+});
+
+test('village camera never sits inside a tree, wall or roof', async () => {
+  const { COLLIDERS, cameraSpot, stepPlayer } = await import('../src/game/village.js');
+  const canopy = { palm: 2.4, bamboo: 1.3, bush: 1, rock: 0.9, banyan: 5, 'fruit-tree': 2 };
+  let bad = 0, seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 3000; i++) {
+    let p = { x: (rnd() - 0.5) * 170, z: (rnd() - 0.5) * 170, face: 0 };
+    p = stepPlayer(p, 0, 0, 0.016).p; // settle out of anything solid
+    const c = cameraSpot(p.x, p.z, rnd() * 6.3);
+    for (const o of COLLIDERS) if (Math.hypot(c.x - o.x, c.z - o.z) < (o.cam || canopy[o.kind] || o.r + 0.4) && c.d > 2.2) bad++;
+  }
+  assert.equal(bad, 0);
+});
