@@ -100,3 +100,4 @@ summary { font-weight: 800; cursor: pointer; }
 .act-row .swing { width: 100%; }
 .act-row #act-btn { font-size: 1.6em; padding: .5em 2.4em; }
 #act-btn.now { background: #7cdb5a; transform: scale(1.08); }
+#settings { z-index: 5; } #settings label { white-space: nowrap; gap: 10px; }
