@@ -4,16 +4,19 @@ import { createMatch, placePiece } from '../core/match.js';
 import { aiMove } from '../core/caro.js';
 import { makeRng } from '../core/rng.js';
 import { createArena, stepArena } from './arena.js';
+import { RULES, createTurnGame, stepTurnGame } from './turn-game.js';
 
 export const BOT_DELAY = 0.6; // seconds a classic bot "thinks"
 
 export function createGame(config, humans, seed = Date.now()) {
+  if (RULES[config.game]) return createTurnGame(config, humans, seed);
   if (STYLES[config.style].arena) return createArena(config, humans, seed);
   return { match: createMatch(config, humans), rng: makeRng(seed), items: [], bodies: null, events: [], botWait: 0 };
 }
 
 // inputs: { [playerId]: { mx, mz, place } } in the arena, { cell } on the classic board.
 export function stepGame(g, dt, inputs = {}) {
+  if (g.turnGame) return stepTurnGame(g, dt, inputs);
   if (g.bodies) return stepArena(g, dt, inputs);
   const m = g.match;
   for (const [id, inp] of Object.entries(inputs)) {

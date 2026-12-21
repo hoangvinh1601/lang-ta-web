@@ -11,7 +11,7 @@
 - Chọn trang phục: áo bà ba, áo dài, áo tứ thân, áo ba lỗ, đồ học trò; nón lá, nón quai thao, khăn rằn, khăn mỏ quạ.
 - Lưu nhân vật trên máy, sau này lưu theo tài khoản.
 
-## Đợt 3: Trò chơi dân gian và dân tộc (dùng chung khung chế độ của Caro)
+## Đợt 3: Trò chơi dân gian và dân tộc (dùng chung khung chế độ của Caro) – đã có Ô ăn quan, Cờ gánh trên bàn
 - Ô ăn quan, cờ gánh, cờ chó, nhảy dây, kéo co, bịt mắt bắt dê, đánh chuyền, ném còn, đẩy gậy, đi cà kheo…
 - Mỗi trò đều có Đơn truyền thống / Đơn đối kháng / Team, PK cá nhân hoặc theo team.
 

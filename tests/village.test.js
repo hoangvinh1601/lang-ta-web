@@ -15,7 +15,7 @@ test('villagers stay on the island and have something to say', () => {
 });
 
 test('Tí Lém can be reached from the gate and opens Caro', () => {
-  const ti = NPCS.find((n) => n.action === 'caro'), q = npcPos(ti, 0);
+  const ti = NPCS.find((n) => n.game === 'caro'), q = npcPos(ti, 0);
   const p = walkTo({ ...SPAWN }, q.x, q.z + 1.6);
   assert.equal(nearestNpc(p, 0)?.id, 'ti-lem');
 });

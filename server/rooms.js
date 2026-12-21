@@ -38,13 +38,14 @@ export function setInput(room, id, msg) {
   const cur = room.inputs[id] || {};
   if (msg.t === 'input') room.inputs[id] = { mx: +msg.mx || 0, mz: +msg.mz || 0, place: cur.place || !!msg.place };
   if (msg.t === 'place') room.inputs[id] = { ...cur, cell: msg.cell | 0 };
+  if (msg.t === 'move' && msg.move && typeof msg.move === 'object') room.inputs[id] = { ...cur, move: msg.move };
 }
 
 // One-shot actions (place, cell) are cleared after each tick; movement persists until changed.
 export function tickRoom(room, dt) {
   const g = room.game;
   stepGame(g, dt, room.inputs);
-  for (const inp of Object.values(room.inputs)) { inp.place = false; delete inp.cell; }
+  for (const inp of Object.values(room.inputs)) { inp.place = false; delete inp.cell; delete inp.move; }
   const ev = g.events; g.events = [];
   return ev;
 }

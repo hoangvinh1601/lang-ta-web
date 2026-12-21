@@ -4,7 +4,13 @@ import { ITEMS } from './modes.js';
 
 // humans: [{ id, name, team? }]. Missing seats are filled with bots.
 export function createMatch(config, humans = []) {
-  const n = config.boardSize, players = [];
+  const n = config.boardSize, players = makePlayers(config, humans);
+  return { config, n, board: emptyBoard(n), kinds: new Array(n * n).fill(''), owners: new Array(n * n).fill(''), players, turn: 1, moves: 0, turnTime: 0, winner: 0, line: null, over: false };
+}
+
+// Seats humans on the emptier team, then fills the rest with bots. Shared by every game.
+export function makePlayers(config, humans = []) {
+  const players = [];
   const seats = { 1: config.teamSize, 2: config.teamSize };
   for (const h of humans) {
     const team = h.team && seats[h.team] > 0 ? h.team : (seats[1] >= seats[2] ? 1 : 2);
@@ -15,7 +21,7 @@ export function createMatch(config, humans = []) {
   for (const team of [1, 2]) {
     for (let k = 0; k < seats[team]; k++) players.push({ id: `bot${team}-${k}`, name: botName(team, k), team, bot: true, points: 0 });
   }
-  return { config, n, board: emptyBoard(n), kinds: new Array(n * n).fill(''), owners: new Array(n * n).fill(''), players, turn: 1, moves: 0, turnTime: 0, winner: 0, line: null, over: false };
+  return players;
 }
 
 const BOT_NAMES = ['Tí Lém', 'Bé Sen', 'Cu Tèo', 'Mít', 'Bin', 'Na', 'Bơ', 'Su'];

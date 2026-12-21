@@ -2,10 +2,13 @@
 import { createVillageView } from '../render/village3d.js';
 import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, stepPlayer, nearestNpc, activity } from '../game/village.js';
 import { keys, makeStick, steer, dragToTurn } from './input.js';
+import { GAMES } from '../core/modes.js';
+
+const GAME_NAME = Object.fromEntries(Object.entries(GAMES).map(([k, v]) => [k, v.name]));
 
 const pickLine = (n) => n.lines[Math.floor(Math.random() * n.lines.length)];
 
-export function createVillage({ onCaro, onMenu, onEnter, onAvatar }) {
+export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   const root = document.querySelector('#village'), canvas = root.querySelector('canvas');
   const view = createVillageView(canvas);
   const stick = makeStick(root.querySelector('.stick'));
@@ -25,7 +28,7 @@ export function createVillage({ onCaro, onMenu, onEnter, onAvatar }) {
     const a = activity(n, s.t);
     if (a.busy) { say(n.id, `${n.wait} (còn ${Math.ceil(a.left)} giây)`, 3); return; }
     say(n.id, pickLine(n), 5);
-    if (n.action === 'caro') setTimeout(() => running && onCaro(), 1200);
+    if (n.game) setTimeout(() => running && onGame(n.game), 1200);
   }
 
   talkBtn.onclick = () => near && interact(near);
@@ -56,7 +59,7 @@ export function createVillage({ onCaro, onMenu, onEnter, onAvatar }) {
     view.draw(s, dt);
     near = s.intro || !active ? null : nearestNpc(s.player, s.t);
     talkBtn.hidden = !near;
-    if (near) talkBtn.textContent = near.action === 'caro' ? `Chơi Caro với ${near.name}` : `Nói chuyện với ${near.name}`;
+    if (near) talkBtn.textContent = near.game ? `Chơi ${GAME_NAME[near.game]} với ${near.name}` : `Nói chuyện với ${near.name}`;
     placeBubbles();
     frame = requestAnimationFrame(tick);
   }

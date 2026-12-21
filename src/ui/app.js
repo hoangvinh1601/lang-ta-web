@@ -1,7 +1,8 @@
 // Screens: home (3 styles) -> game list -> setup (PK, team size, level, online) -> play.
-import { STYLES, PK, TEAMS, ITEMS, makeConfig } from '../core/modes.js';
+import { STYLES, PK, TEAMS, ITEMS, GAMES as GAME_INFO, makeConfig } from '../core/modes.js';
 import { localSession, onlineSession, defaultServer } from '../net/session.js';
 import { drawBoard } from '../render/board2d.js';
+import { drawOaq, hitOaq, drawGanh, hitGanh } from '../render/folk2d.js';
 import { makeStick, steer, dragToTurn } from './input.js';
 import { createVillage } from './village-screen.js';
 import { createCreator } from './creator.js';
@@ -11,11 +12,13 @@ const $ = (s) => document.querySelector(s);
 const STYLE_HINT = { classic: 'Bàn cờ giấy, một chọi một với máy', duel: 'Ra sân, tự đi tìm đồ vật làm quân', team: 'Đấu đội 2, 3 hay 4 người' };
 const GAMES = [
   { id: 'caro', name: 'Caro', icon: '⭕', ready: true },
-  { id: 'o-an-quan', name: 'Ô ăn quan', icon: '🪨' },
+  { id: 'o-an-quan', name: 'Ô ăn quan', icon: '🪨', ready: true },
+  { id: 'co-ganh', name: 'Cờ gánh', icon: '♟️', ready: true },
   { id: 'nhay-day', name: 'Nhảy dây', icon: '🪢' },
-  { id: 'co-cho', name: 'Cờ chó', icon: '🐕' },
+  { id: 'keo-co', name: 'Kéo co', icon: '💪' },
+  { id: 'nem-con', name: 'Ném còn', icon: '🎯' },
 ];
-const pick = { style: 'classic', pk: 'solo', teamSize: 2, level: 1 };
+const pick = { game: 'caro', style: 'classic', pk: 'solo', teamSize: 2, level: 1 };
 const itemName = (id) => ITEMS.find((i) => i.id === id)?.name || '';
 
 // 'village' hides every overlay screen; 'play' also pauses the village behind the match.
@@ -34,15 +37,22 @@ const creator = createCreator($('#creator'), (av) => {
 });
 const openCreator = () => { creator.open(avatar); show('creator'); };
 // First visit: make your character right after entering the village.
-const village = createVillage({ onCaro: () => show('home'), onMenu: () => show('games'), onEnter: () => { if (!loadAvatar()) openCreator(); }, onAvatar: openCreator });
+const village = createVillage({ onGame: openModes, onMenu: () => show('games'), onEnter: () => { if (!loadAvatar()) openCreator(); }, onAvatar: openCreator });
 village.setAvatar(avatar);
 
-// Modes for the chosen game (Caro for now; every game will offer the same three)
-for (const [id, st] of Object.entries(STYLES)) {
-  const b = document.createElement('button');
-  b.innerHTML = `${st.name}<small>${STYLE_HINT[id]}</small>`;
-  b.onclick = () => { pick.style = id; openSetup(); };
-  $('#modes').append(b);
+// The same three modes for every game; the 3D field is built game by game.
+function openModes(game) {
+  pick.game = game;
+  $('#home h2').textContent = GAME_INFO[game].name;
+  $('#modes').innerHTML = '';
+  for (const [id, st] of Object.entries(STYLES)) {
+    const soon = st.arena && !GAME_INFO[game].arena;
+    const b = document.createElement('button');
+    b.innerHTML = `${st.name}<small>${soon ? 'Sân 3D cho trò này sắp có, giờ chơi trên bàn' : STYLE_HINT[id]}</small>`;
+    b.onclick = () => { pick.style = id; openSetup(); };
+    $('#modes').append(b);
+  }
+  show('home');
 }
 
 // Game list (Caro first; the rest reuse the same modes later)
@@ -50,7 +60,7 @@ for (const g of GAMES) {
   const b = document.createElement('button');
   b.innerHTML = `<span>${g.icon}</span>${g.name}${g.ready ? '' : '<small>Sắp có</small>'}`;
   b.disabled = !g.ready;
-  b.onclick = () => show('home');
+  b.onclick = () => openModes(g.id);
   $('#game-cards').append(b);
 }
 
@@ -67,7 +77,7 @@ function seg(name, options) {
 }
 
 function openSetup() {
-  $('#setup-title').textContent = `Caro · ${STYLES[pick.style].name}`;
+  $('#setup-title').textContent = `${GAME_INFO[pick.game].name} · ${STYLES[pick.style].name}`;
   seg('pk', Object.entries(PK));
   seg('teamSize', [[2, '2 vs 2'], [3, '3 vs 3'], [4, '4 vs 4']]);
   seg('level', [[1, 'Dễ'], [2, 'Khó']]);
@@ -134,7 +144,8 @@ async function play(session) {
   show('play');
   freshCanvas();
   $('#result').hidden = true;
-  run.classic = !session.room ? !STYLES[pick.style].arena : !STYLES[session.room.config.style].arena;
+  const cfg = session.room?.config || config();
+  run.classic = !STYLES[cfg.style].arena || !GAME_INFO[cfg.game || 'caro'].arena;
   $('#play').classList.toggle('classic', run.classic);
   if (!run.classic) {
     const mine = run;
@@ -195,6 +206,8 @@ function drawClassic(s) {
   const ctx = canvas.getContext('2d'), b = boardRect();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (s.game === 'o-an-quan') return drawOaq(ctx, s, b, run.me?.team);
+  if (s.game === 'co-ganh') return drawGanh(ctx, s, b, run.sel ?? -1);
   ctx.translate(b.x, b.y);
   drawBoard(ctx, s, b.size);
 }
@@ -202,7 +215,16 @@ function drawClassic(s) {
 function classicTap(e) {
   const s = run.session.state(), me = run.me, b = boardRect();
   if (!s || !me || s.over || s.turn !== me.team) return;
-  const x = (e.clientX * devicePixelRatio - b.x) / b.size, y = (e.clientY * devicePixelRatio - b.y) / b.size;
+  const px = e.clientX * devicePixelRatio, py = e.clientY * devicePixelRatio;
+  if (s.game === 'o-an-quan') { const m = hitOaq(s, b, px, py, me.team); if (m) run.session.play(m); return; }
+  if (s.game === 'co-ganh') { // tap your piece, then a highlighted point
+    const i = hitGanh(b, px, py);
+    if (i < 0) return;
+    if (s.s.b[i] === me.team) run.sel = i;
+    else if (run.sel >= 0) { run.session.play({ from: run.sel, to: i }); run.sel = -1; }
+    return;
+  }
+  const x = (px - b.x) / b.size, y = (py - b.y) / b.size;
   if (x < 0 || y < 0 || x >= 1 || y >= 1) return;
   const cell = Math.floor(y * s.n) * s.n + Math.floor(x * s.n);
   if (+s.board[cell]) return;
@@ -212,7 +234,9 @@ function classicTap(e) {
 function hud(s, me) {
   const t = TEAMS[s.turn];
   const timer = s.turnLeft ? ` · ${Math.ceil(s.turnLeft)}s` : '';
-  $('#turn').innerHTML = s.over ? '' : `<span class="dot" style="background:${t.color}"></span>Lượt đội ${t.name}${me && me.team === s.turn ? ' (bạn)' : ''}${timer}`;
+  const who = s.current ? s.players.find((p) => p.id === s.current) : null; // turn games rotate team members
+  const mine = who ? who.id === me?.id : me && me.team === s.turn;
+  $('#turn').innerHTML = s.over ? '' : `<span class="dot" style="background:${t.color}"></span>Lượt đội ${t.name}${who && !mine ? `: ${escapeHtml(who.name)}` : ''}${mine ? ' (bạn)' : ''}${timer}`;
   if (me) $('#carry').textContent = me.carry ? `Đang cầm: ${itemName(me.carry)}` : `Đi tìm đồ màu ${TEAMS[me.team].name}`;
 }
 

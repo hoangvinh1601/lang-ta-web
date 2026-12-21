@@ -58,18 +58,18 @@ export const PROPS = [
   ...[[34, 72, 0.9, 'thatch'], [30, 62, 1.4, 'thatch']].map(([x, z, rot, roof]) => ({ kind: 'house', x, z, rot, roof, r: 3.4 })),
 ];
 
-// Villagers. activity: busy seconds, free seconds; they only chat when free. action 'caro' opens the game menu.
+// Villagers. activity: busy seconds, free seconds; they only chat when free. game: opens that game's modes.
 export const NPCS = [
-  { id: 'ti-lem', name: 'Tí Lém', look: { outfit: 'ba-lo', shirt: 0x3fae4f, hat: 'none' }, move: { type: 'still', x: -4, z: -8.5 }, action: 'caro',
+  { id: 'ti-lem', name: 'Tí Lém', look: { outfit: 'ba-lo', shirt: 0x3fae4f, hat: 'none' }, move: { type: 'still', x: -4, z: -8.5 }, game: 'caro',
     lines: ['Ê, làm ván caro không? Chơi bàn giấy hay ra sân đối kháng đều được!'] },
-  { id: 'ba-nam', name: 'Bà Năm', look: { outfit: 'ba-ba', shirt: 0x8e5aa8, hair: 0xdddddd }, move: { type: 'still', x: 24, z: -9 }, action: 'soon',
-    lines: ['Ô ăn quan dưới gốc đa nè cháu. Bà đang dọn sân, mai mốt chơi nghen.'] },
+  { id: 'ba-nam', name: 'Bà Năm', look: { outfit: 'ba-ba', shirt: 0x8e5aa8, hair: 0xdddddd }, move: { type: 'still', x: 24, z: -9 }, game: 'o-an-quan',
+    lines: ['Ngồi xuống gốc đa chơi ô ăn quan với bà nghen cháu!'] },
   { id: 'be-sen', name: 'Bé Sen', look: { outfit: 'ao-dai', shirt: 0xff8fb1, hat: 'none' }, move: { type: 'still', x: -16, z: 44 }, jump: true,
     activity: { name: 'nhảy dây', busy: 14, free: 9 }, wait: 'Đợi tụi em nhảy xong lượt này đã nha!',
     lines: ['Nhảy dây với tụi em hông? Tới số mười là thắng!'] },
   { id: 'ong-tu', name: 'Ông Tư', look: { outfit: 'ba-ba', shirt: 0xf2f2f2, pants: 0x3a3a3a, hat: 'none', hair: 0xcccccc }, move: { type: 'still', x: 9, z: -7.3 }, paper: true,
-    activity: { name: 'đọc báo', busy: 12, free: 10, offset: 5 }, wait: 'Ông đọc hết trang này đã nghen.',
-    lines: ['Báo nói năm nay được mùa, bà con vui lắm.', 'Cháu biết làm thơ hông? Bữa nào thi đối với ông.'] },
+    activity: { name: 'đọc báo', busy: 12, free: 10, offset: 5 }, wait: 'Ông đọc hết trang này đã nghen.', game: 'co-ganh',
+    lines: ['Đọc báo xong rồi, làm ván cờ gánh với ông không?'] },
   { id: 'ba-ba', name: 'Bà Ba', look: { outfit: 'ba-ba', shirt: 0x4f8f5a, hat: 'khan' }, move: { type: 'still', x: -8.5, z: 20.5 }, cooking: true,
     activity: { name: 'nấu cơm', busy: 16, free: 10, offset: 3 }, wait: 'Nồi cơm sắp chín rồi, đợi bà chút xíu.',
     lines: ['Cơm chín rồi nè, ở lại ăn với bà không con?'] },

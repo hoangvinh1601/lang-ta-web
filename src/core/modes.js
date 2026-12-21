@@ -16,14 +16,22 @@ export const ITEMS = [
   { id: 'doi-guoc', name: 'Đôi guốc' },
 ];
 
-export function makeConfig({ style = 'classic', teamSize = 1, pk = 'solo', level = 1, boardSize = 15, turnSeconds = 25 } = {}) {
+// Games that share these modes. arena: has the 3D đối kháng field yet.
+export const GAMES = {
+  caro: { name: 'Caro', arena: true },
+  'o-an-quan': { name: 'Ô ăn quan', arena: false },
+  'co-ganh': { name: 'Cờ gánh', arena: false },
+};
+
+export function makeConfig({ game = 'caro', style = 'classic', teamSize = 1, pk = 'solo', level = 1, boardSize = 15, turnSeconds = 25 } = {}) {
+  if (!GAMES[game]) throw new Error(`Unknown game: ${game}`);
   if (!STYLES[style]) throw new Error(`Unknown style: ${style}`);
   if (!PK[pk]) throw new Error(`Unknown pk: ${pk}`);
   const size = style === 'team' ? Math.min(4, Math.max(2, teamSize | 0)) : 1;
   return {
-    style, pk, teamSize: size,
+    game, style, pk, teamSize: size,
     level: level === 2 ? 2 : 1,
     boardSize: Math.min(19, Math.max(9, boardSize | 0)),
-    turnSeconds: STYLES[style].arena ? turnSeconds : 0,
+    turnSeconds: STYLES[style].arena && GAMES[game].arena ? turnSeconds : 0,
   };
 }

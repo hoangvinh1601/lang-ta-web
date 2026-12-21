@@ -61,7 +61,7 @@ summary { font-weight: 800; cursor: pointer; }
 .vstick { position: absolute; left: 24px; bottom: max(24px, env(safe-area-inset-bottom)); }
 .talk { position: absolute; right: 20px; bottom: max(28px, env(safe-area-inset-bottom)); }
 .screen .modes, .screen .panel, .screen .cards { margin-top: 4vh; }
-.creator { grid-template-columns: minmax(180px, 1fr) 2fr; align-items: start; }
+.creator { width: min(880px, 100%); grid-template-columns: minmax(200px, 1fr) 2fr; align-items: start; }
 .creator .preview { width: 100%; aspect-ratio: 3 / 4; background: linear-gradient(#cdefff, #fff8e1); border-radius: 14px; border: 3px solid var(--ink); touch-action: none; }
 .creator label { display: grid; gap: 4px; font-weight: 800; margin-bottom: 8px; }
 .choices { display: grid; gap: 10px; margin: 10px 0 14px; }
