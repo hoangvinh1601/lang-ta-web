@@ -206,10 +206,11 @@ export const COLLIDERS = [
 // the first obstacle behind the player and rises to look down when pulled close.
 export const CAM = { back: 8.5, height: 6.2, min: 2.2 };
 const camR = (o) => o.cam || CANOPY[o.kind] || o.r + 0.4;
+const CAM_ONLY = gate ? [{ x: gate.x, z: gate.z, cam: 3.6 }] : []; // the gate roof: walk under it, but the camera must not sit in it
 export function cameraSpot(x, z, yaw) {
   const bx = -Math.sin(yaw), bz = -Math.cos(yaw);
   let d = CAM.back;
-  for (const o of COLLIDERS) {
+  for (const o of [...COLLIDERS, ...CAM_ONLY]) {
     const R = camR(o) + 0.4, ox = o.x - x, oz = o.z - z, along = ox * bx + oz * bz;
     if (along < -R || along > d + R) continue;
     const side2 = ox * ox + oz * oz - along * along;

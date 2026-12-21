@@ -54,9 +54,9 @@ export function drawOaq(ctx, s, r, myTeam, ui = {}) {
   }
   // the hand: stones still to drop, floating over the current square
   if (step) {
-    const c = L.cellOf(step.i), x = c.x + c.w / 2, y = (step.i < 6 && !isQuan(step.i) ? c.y + c.h : c.y) + (step.i < 6 && !isQuan(step.i) ? 26 : -26);
+    const c = L.cellOf(step.i), x = Math.min(Math.max(c.x + c.w / 2, r.x + L.cw), r.x + r.size - L.cw), y = L.top + L.ch; // on the line between the rows, by the current square
     const text = { pick: `Bốc ${step.hand} viên`, drop: step.hand ? `Còn ${step.hand} viên` : 'Hết sỏi trên tay', eat: `Ăn ${step.v} điểm!`, end: step.why === 'quan' ? 'Gặp ô quan, dừng' : 'Hai ô trống, mất lượt' }[step.k];
-    bubble(ctx, x, y, text, Math.round(L.cw * 0.2), step.k === 'eat' ? '#eb4b3d' : '#3b2a1e');
+    bubble(ctx, x, y, text, Math.round(L.cw * 0.15), step.k === 'eat' ? '#eb4b3d' : '#3b2a1e');
   }
   if (myTurn && ui.sel >= 0) for (const a of oaqArrows(r, ui.sel)) {
     ctx.fillStyle = '#2f80ed'; roundRect(ctx, a.x, a.y, a.w, a.h, 14); ctx.fill();

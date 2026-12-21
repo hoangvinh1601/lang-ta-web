@@ -1,6 +1,7 @@
 // Small map in the corner of the village screen; tap it to open the big map.
 import { PROPS, ROADS, RIVER, RADIUS, NPCS, npcPos } from '../game/village.js';
 import { SPOTS } from '../game/life.js';
+import { GAMES } from '../core/modes.js';
 
 const COL = { house: '#b5651d', dinh: '#c0392b', school: '#e0a030', chua: '#d35400', mieu: '#d35400', field: '#5aa848', pond: '#3fb8e6', stage: '#9b59b6', kiln: '#8e5a3a' };
 
@@ -18,8 +19,11 @@ export function drawMinimap(cv, me, t, big) {
     const c = COL[p.kind]; if (!c || !p.r) continue;
     x.fillStyle = c; const r = Math.max(2, p.r * k); x.fillRect(X(p.x) - r, X(p.z) - r, r * 2, r * 2);
   }
-  x.fillStyle = '#6b3f1d';
-  for (const s of SPOTS) x.fillRect(X(s.x) - 2, X(s.z) - 2, 4, 4);
+  for (const s of SPOTS) { // garden and fishing spots brown, pebble piles grey with a yellow ring
+    const stone = s.kind === 'pile' || s.kind === 'big';
+    x.fillStyle = stone ? '#8d8d96' : '#6b3f1d'; x.beginPath(); x.arc(X(s.x), X(s.z), stone ? (big ? 4 : 2.5) : 2, 0, 7); x.fill();
+    if (stone) { x.strokeStyle = '#ffd54a'; x.lineWidth = 1.5; x.stroke(); }
+  }
   for (const v of NPCS) {
     const q = npcPos(v, t); x.fillStyle = v.game ? '#ffd54a' : '#ffffff';
     x.beginPath(); x.arc(X(q.x), X(q.z), v.game ? (big ? 5 : 3.5) : 2, 0, 7); x.fill();
@@ -27,10 +31,18 @@ export function drawMinimap(cv, me, t, big) {
   }
   if (big) {
     x.font = 'bold 13px system-ui'; x.textAlign = 'center'; x.fillStyle = '#3b2412';
-    const label = (s, a, b) => { x.fillStyle = '#ffffffcc'; const w = x.measureText(s).width + 8; x.fillRect(X(a) - w / 2, X(b) - 10, w, 16); x.fillStyle = '#3b2412'; x.fillText(s, X(a), X(b) + 2); };
+    const placed = [];
+    const label = (s, a, b) => { // nudge a label up or down until it overlaps no other label
+      const w = x.measureText(s).width + 8, cx = X(a);
+      for (const dy of [0, -18, 18, -36, 36, -54, 54]) {
+        const y = X(b) + dy, box = [cx - w / 2, y - 10, w, 16];
+        if (placed.some((o) => box[0] < o[0] + o[2] && o[0] < box[0] + box[2] && box[1] < o[1] + o[3] && o[1] < box[1] + box[3])) continue;
+        placed.push(box); x.fillStyle = '#ffffffdd'; x.fillRect(...box); x.fillStyle = '#3b2412'; x.fillText(s, cx, y + 2); return;
+      }
+    };
     label('Đình làng', 0, -33); label('Làng Ta', 0, 30);
     for (const p of PROPS) if (p.kind === 'sign') label(p.text.charAt(0) + p.text.slice(1).toLowerCase(), p.x, p.z + 5);
-    for (const v of NPCS) if (v.game) { const q = npcPos(v, t); label(v.name, q.x, q.z - 4); }
+    for (const v of NPCS) if (v.game) { const q = npcPos(v, t); label(`${v.name}: ${GAMES[v.game].name}`, q.x, q.z - 4); }
   }
   // me: a red arrow pointing where I face
   const a = me.face, px = X(me.x), pz = X(me.z), s = big ? 9 : 6;

@@ -211,7 +211,7 @@ function tick(now) {
 // Square boards fit the height; Ô ăn quan is a long strip, so it fits the width.
 function boardRect(wide = false) {
   const w = canvas.width, h = canvas.height;
-  if (wide) { const size = Math.min(w * 0.94, (h - 120 * devicePixelRatio) * 2.9); return { x: (w - size) / 2, y: (h - size) / 2 + 20 * devicePixelRatio, size }; }
+  if (wide) { const size = Math.min(w * 0.94, (h - 170 * devicePixelRatio) / 0.45); return { x: (w - size) / 2, y: (h - size) / 2 - 10 * devicePixelRatio, size }; } // room for arrows and scores
   const size = Math.min(w, h - 80 * devicePixelRatio) * 0.94;
   return { x: (w - size) / 2, y: (h - size) / 2 + 30 * devicePixelRatio, size };
 }
@@ -224,7 +224,7 @@ function watchMoves(r, s, dt) {
     r.seenMove = s.moveNo;
     const { team, move, before } = s.last;
     if (s.game === 'o-an-quan') { const log = []; OAQ.sow(OAQ.clone(before), team, move, log); r.queue.push(...log); }
-    if (s.game === 'co-ganh') { const after = GANH.clone(before); GANH.apply(after, team, move); r.fx = { ...move, turned: after.b.map((v, i) => (before.b[i] && v !== before.b[i] ? i : -1)).filter((i) => i >= 0), left: 2.2 }; }
+    if (s.game === 'co-ganh') { const after = GANH.clone(before); GANH.apply(after, team, move); r.fx = { ...move, turned: after.b.map((v, i) => (before.b[i] && v && v !== before.b[i] ? i : -1)).filter((i) => i >= 0), left: 2.2 }; }
   }
   if (r.queue.length && (r.stepT = (r.stepT || 0) + dt) > STEP_TIME[r.queue[0].k]) { r.queue.shift(); r.stepT = 0; }
   if (r.fx && (r.fx.left -= dt) <= 0) r.fx = null;
@@ -270,8 +270,9 @@ function hud(s, me) {
   const timer = s.turnLeft ? ` · ${Math.ceil(s.turnLeft)}s` : '';
   const who = s.current ? s.players.find((p) => p.id === s.current) : null; // turn games rotate team members
   const mine = who ? who.id === me?.id : me && me.team === s.turn;
-  $('#turn').innerHTML = s.over ? '' : `<span class="dot" style="background:${t.color}"></span>Lượt đội ${t.name}${who && !mine ? `: ${escapeHtml(who.name)}` : ''}${mine ? ' (bạn)' : ''}${timer}`;
-  if (me) $('#carry').textContent = me.carry ? `Đang cầm: ${itemName(me.carry)}` : `Đi tìm đồ màu ${TEAMS[me.team].name}`;
+  $('#turn').innerHTML = s.over ? '' : run.classic && busyReplaying(run) ? 'Đang xem lại nước vừa đi' : `<span class="dot" style="background:${t.color}"></span>Lượt đội ${t.name}${who && !mine ? `: ${escapeHtml(who.name)}` : ''}${mine ? ' (bạn)' : ''}${timer}`;
+  const HOW = { 'o-an-quan': 'Chạm một ô của bạn, rồi chọn Rải trái hoặc Rải phải', 'co-ganh': 'Chạm quân của bạn, rồi chạm điểm vàng để đi', caro: 'Chạm ô trống để đặt quân' };
+  if (me) $('#carry').textContent = run.classic ? (busyReplaying(run) ? 'Đang rải… chạm để xem nhanh' : HOW[s.game] || '') : me.carry ? `Đang cầm: ${itemName(me.carry)}` : `Đi tìm đồ màu ${TEAMS[me.team].name}`;
 }
 
 function result(s, me) {

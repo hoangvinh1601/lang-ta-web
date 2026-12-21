@@ -10,7 +10,7 @@ const oaqBoard = (c, big = { 0: 1, 6: 1 }) => ({ c, big, score: { 1: 0, 2: 0 } }
 // A lesson that shows a move: the chosen piece first, then the board after, with what changed.
 function ganhMove(before, move) {
   const after = GANH.clone(before); GANH.apply(after, 1, move);
-  const turned = after.b.map((v, i) => (before.b[i] && v !== before.b[i] ? i : -1)).filter((i) => i >= 0);
+  const turned = after.b.map((v, i) => (before.b[i] && v && v !== before.b[i] ? i : -1)).filter((i) => i >= 0);
   return (t) => (t % 4.5 < 1.6 ? { s: before, sel: move.from } : { s: after, fx: { ...move, turned } });
 }
 // A lesson that replays a sowing move step by step, looping.
@@ -69,7 +69,7 @@ export function openTutorial(game) {
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
     const v = steps[k].show((performance.now() - t0) / 1000), wide = game === 'o-an-quan';
-    const size = wide ? Math.min(w * 0.94, h * 2.2) : Math.min(w, h) * 0.86, r = { x: (w - size) / 2, y: (h - size) / 2, size };
+    const size = wide ? Math.min(w * 0.94, h / 0.5) : Math.min(w, h) * 0.86, r = { x: (w - size) / 2, y: (h - size) / 2, size };
     const snap = { s: v.s, turn: 1, over: false };
     if (wide) drawOaq(ctx, snap, r, 1, { sel: v.sel ?? -1, anim: v.anim });
     else drawGanh(ctx, snap, r, v.sel ?? -1, v.fx);

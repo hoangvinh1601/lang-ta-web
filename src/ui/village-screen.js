@@ -15,7 +15,9 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   const view = createVillageView(canvas);
   const stick = makeStick(root.querySelector('.stick'));
   const talkBtn = root.querySelector('#talk'), layer = root.querySelector('.bubbles');
-  const s = { t: 0, player: { ...SPAWN }, moving: false, intro: true };
+  // ?at=x,z starts somewhere else (for testing a spot)
+  const at = new URLSearchParams(location.search).get('at')?.split(',').map(Number);
+  const s = { t: 0, player: at?.length === 2 && at.every(Number.isFinite) ? { ...SPAWN, x: at[0], z: at[1] } : { ...SPAWN }, moving: false, intro: true };
   const bubbles = new Map();
   let running = false, active = true, last = 0, frame = 0, nextChat = 3, nextLoa = 8, near = null;
   // Village life: money, bag, garden, fishing, market, gifts (saved on this device).
