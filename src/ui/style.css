@@ -96,3 +96,4 @@ summary { font-weight: 800; cursor: pointer; }
 .swing { position: relative; height: 34px; background: #f7e8c4; border-radius: 17px; border: 2px solid #3b2a1e; overflow: hidden; }
 .swing i { position: absolute; top: 0; bottom: 0; background: #9fe07c; }
 .swing b { position: absolute; top: 2px; bottom: 2px; width: 6px; margin-left: -3px; background: #eb4b3d; border-radius: 3px; }
+.dir-btns { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 12px; z-index: 4; }

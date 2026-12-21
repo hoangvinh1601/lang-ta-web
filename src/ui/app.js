@@ -88,6 +88,7 @@ function seg(name, options) {
 function openSetup(board = false, pvp = false) {
   $('#setup-title').textContent = `${GAME_INFO[pick.game].name} · ${board ? (pvp ? 'PK 1-1' : 'Đấu với máy') : STYLES[pick.style].name}`;
   $('#pk-field').hidden = board; $('#level-field').hidden = pvp; $('#vs-bot').hidden = pvp;
+  $('#view-field').hidden = !board; pick.view3d ??= true; seg('view3d', [[false, 'Bàn giấy 2D'], [true, 'Bàn 3D (tay bốc, quân bay)']]);
   $('#online').open = pvp;
   seg('pk', Object.entries(PK));
   seg('teamSize', [[2, '2 vs 2'], [3, '3 vs 3'], [4, '4 vs 4']]);
@@ -147,7 +148,7 @@ function freshCanvas() {
   const c = canvas.cloneNode();
   canvas.replaceWith(c);
   canvas = c;
-  dragToTurn(c, () => run?.view?.view, (e) => { if (run && !run.view) classicTap(e); });
+  dragToTurn(c, () => run?.view?.view, (e) => { if (run && !run.view) classicTap(e); else if (run?.board3d) boardTap(e); });
 }
 
 async function play(session) {
@@ -161,7 +162,14 @@ async function play(session) {
   run.classic = !STYLES[cfg.style].arena || !GAME_INFO[cfg.game || 'caro'].arena;
   $('#play').classList.toggle('classic', run.classic);
   $('#shove').hidden = run.classic || cfg.style !== 'team';
-  if (!run.classic) {
+  run.board3d = run.classic && cfg.game !== 'caro' && pick.view3d;
+  $('#play').classList.toggle('board3d', !!run.board3d);
+  if (run.board3d) {
+    const mine = run;
+    const { createBoard3D } = await import('../render/board3d.js');
+    if (run !== mine) return;
+    run.view = createBoard3D(canvas, cfg.game);
+  } else if (!run.classic) {
     const mine = run;
     const { createArenaView } = await import('../render/arena3d.js');
     if (run !== mine) return;
@@ -197,7 +205,8 @@ function tick(now) {
   const s = r.session.state();
   if (s) {
     const me = s.players.find((p) => p.id === r.session.me);
-    if (r.view) {
+    if (r.board3d) r.view.draw(s, me?.team, dt, { sel: r.sel });
+    else if (r.view) {
       if (!r.me && me) r.view.view.yaw = me.team === 1 ? Math.PI : 0;
       r.session.move(...steer(r.view.view, stick, dt));
       r.view.draw(s, r.session.me, dt);
@@ -232,7 +241,23 @@ function watchMoves(r, s, dt) {
   if (r.queue.length && (r.stepT = (r.stepT || 0) + dt) > STEP_TIME[r.queue[0].k]) { r.queue.shift(); r.stepT = 0; }
   if (r.fx && (r.fx.left -= dt) <= 0) r.fx = null;
 }
-const busyReplaying = (r) => r.queue.length > 0;
+const busyReplaying = (r) => r.queue.length > 0 || !!r.view?.busy?.();
+
+// 3D boards: tap a piece/pit; Ô ăn quan then asks which way with two buttons.
+function boardTap(e) {
+  const r = run, s = r.session.state(), me = r.me;
+  if (r.view.busy()) { r.view.skip(); return; }
+  if (!s || !me || s.over || s.turn !== me.team) return;
+  const i = r.view.pick(e.clientX, e.clientY);
+  if (i < 0) return;
+  if (s.game === 'co-ganh') {
+    if (s.s.b[i] === me.team) r.sel = i;
+    else if (r.sel >= 0) { r.session.play({ from: r.sel, to: i }); r.sel = -1; }
+  } else if (OAQ.PITS[me.team].includes(i) && s.s.c[i]) r.sel = i;
+  dirButtons();
+}
+function dirButtons() { $('.dir-btns').hidden = !(run?.board3d && run.session.state()?.game === 'o-an-quan' && run.sel >= 0); }
+for (const [id, dir] of [['#dir-left', -1], ['#dir-right', 1]]) $(id).onclick = () => { if (run?.sel >= 0) { run.session.play({ pit: run.sel, dir }); run.sel = -1; dirButtons(); } };
 
 function drawClassic(s) {
   const ctx = canvas.getContext('2d'), b = boardRect(s.game === 'o-an-quan');

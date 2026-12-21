@@ -77,7 +77,7 @@ export function createVillageView(canvas) {
     } else {
       cam.yaw += angleDiff(view.yaw, cam.yaw) * Math.min(1, dt * 10); // drag turns ease in
       const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), p = player.position;
-      player.visible = !view.firstPerson;
+      player.visible = !view.firstPerson && cam.d > 1.9; // squeezed right up behind you: see past your head
       if (view.firstPerson) {
         camera.position.set(p.x + fx * 0.3, 1.7, p.z + fz * 0.3);
         camera.lookAt(p.x + fx * 6, 1.4, p.z + fz * 6);
@@ -86,8 +86,9 @@ export function createVillageView(canvas) {
         const want = cameraSpot(p.x, p.z, cam.yaw).d;
         cam.d += (want - cam.d) * Math.min(1, dt * (want < cam.d ? 14 : 2.5));
         const sh = cam.shake > 0 ? (cam.shake -= dt, Math.sin(t * 60) * cam.shake * 0.6) : 0;
-        camera.position.set(p.x - fx * cam.d + sh, camHeight(cam.d), p.z - fz * cam.d);
-        camera.lookAt(p.x + fx * 2.5, 1.2, p.z + fz * 2.5);
+        const up = p.y > 0 ? p.y : 0; // on a buffalo or up a tree
+        camera.position.set(p.x - fx * cam.d + sh, camHeight(cam.d) + up, p.z - fz * cam.d);
+        camera.lookAt(p.x + fx * 2.5, 1.2 + up, p.z + fz * 2.5);
       }
       stage.follow(p.x, p.z, dt);
     }
