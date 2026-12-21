@@ -197,13 +197,16 @@ function tick(now) {
   r.frame = requestAnimationFrame(tick);
 }
 
-function boardRect() {
-  const w = canvas.width, h = canvas.height, size = Math.min(w, h - 80 * devicePixelRatio) * 0.94;
+// Square boards fit the height; Ô ăn quan is a long strip, so it fits the width.
+function boardRect(wide = false) {
+  const w = canvas.width, h = canvas.height;
+  if (wide) { const size = Math.min(w * 0.94, (h - 120 * devicePixelRatio) * 2.9); return { x: (w - size) / 2, y: (h - size) / 2 + 20 * devicePixelRatio, size }; }
+  const size = Math.min(w, h - 80 * devicePixelRatio) * 0.94;
   return { x: (w - size) / 2, y: (h - size) / 2 + 30 * devicePixelRatio, size };
 }
 
 function drawClassic(s) {
-  const ctx = canvas.getContext('2d'), b = boardRect();
+  const ctx = canvas.getContext('2d'), b = boardRect(s.game === 'o-an-quan');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (s.game === 'o-an-quan') return drawOaq(ctx, s, b, run.me?.team);
@@ -213,7 +216,7 @@ function drawClassic(s) {
 }
 
 function classicTap(e) {
-  const s = run.session.state(), me = run.me, b = boardRect();
+  const s = run.session.state(), me = run.me, b = boardRect(s?.game === 'o-an-quan');
   if (!s || !me || s.over || s.turn !== me.team) return;
   const px = e.clientX * devicePixelRatio, py = e.clientY * devicePixelRatio;
   if (s.game === 'o-an-quan') { const m = hitOaq(s, b, px, py, me.team); if (m) run.session.play(m); return; }
