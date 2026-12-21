@@ -9,8 +9,8 @@ Kiểm trên Chrome máy tính, hai link công khai. Chưa kiểm trên điện 
 | T2 | Web | Bong bóng lời thoại của dân làng nằm dưới hàng nút trên cùng | Nhỏ | Mở |
 | T3 | Web | Camera lúc vào làng đứng sát lưng, nhân vật chiếm một phần ba màn hình | Vừa | Mở |
 | T4 | Web | Ô ăn quan bắt nhặt đủ 50 sỏi mới chơi được, người mới bị chặn | Vừa | Mở |
-| T5 | Godot | Màu bị bạc trắng trên trình duyệt | Lớn | Đã sửa lần 2, chờ kiểm |
-| T6 | Godot | Camera xuyên mái nhà gần chỗ xuất phát (mảng cam che nửa dưới) | Vừa | Mở |
+| T5 | Godot | Màu bị bạc trắng trên trình duyệt | Lớn | Đã sửa, đã kiểm trên Chrome |
+| T6 | Godot | Camera xuyên mái nhà gần chỗ xuất phát (mảng cam che nửa dưới) | Vừa | Đã sửa: mái cổng ẩn khi camera ở ngay trên |
 | T7 | Godot | Thiếu so với web: mặt và nón, màu áo, việc làng, trò chơi trong làng, bản đồ nhỏ, nhạc, cài đặt, lưu | Lớn | Mở |
 | T8 | Cả hai | Chưa kiểm trên điện thoại thật và Safari | Vừa | Mở |
 
