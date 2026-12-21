@@ -33,7 +33,7 @@ export function createBoard3D(canvas, game, opts = {}) {
     pointer.x = hit.x; pointer.z = hit.z; pointer.on = true; return true;
   }
   const ctx = { me, foe, pointer, shake, opts };
-  canvas.addEventListener('pointerdown', (e) => { if (!toWorld(e)) return; canvas.setPointerCapture?.(e.pointerId); pointer.down = true; g.press?.(ctx); });
+  canvas.addEventListener('pointerdown', (e) => { if (!toWorld(e)) return; canvas.setPointerCapture?.(e.pointerId); pointer.down = true; if (g.busy()) g.skip(); else g.press?.(ctx); });
   canvas.addEventListener('pointermove', (e) => { toWorld(e); });
   canvas.addEventListener('pointerup', () => { pointer.down = false; g.release?.(ctx); });
   canvas.addEventListener('pointerleave', () => { pointer.on = false; });
@@ -239,7 +239,7 @@ function oaqBoard(scene, TOP) {
 function makeHand(skin = SKIN) {
   const g = new THREE.Group();
   g.add(part(new THREE.BoxGeometry(0.62, 0.2, 0.7), skin, 0, 0, 0));
-  g.add(part(new THREE.CylinderGeometry(0.34, 0.38, 0.9, 12), 0xf7f2e4, 0, 0.05, 0.75, { outline: 0.03 })).children.at(-1).rotation.x = Math.PI / 2; // áo sleeve
+  g.add(part(new THREE.CylinderGeometry(0.3, 0.33, 0.5, 12), 0xf7f2e4, 0, 0.05, 0.6, { outline: 0.03 })).children.at(-1).rotation.x = Math.PI / 2; // áo sleeve
   g.fingers = [];
   for (let i = 0; i < 4; i++) {
     const pivot = new THREE.Group(); pivot.position.set(-0.23 + i * 0.155, 0, -0.33);
@@ -247,7 +247,7 @@ function makeHand(skin = SKIN) {
     g.add(pivot); g.fingers.push(pivot);
   }
   const th = part(new THREE.CapsuleGeometry(0.075, 0.26, 4, 8), skin, 0.38, -0.02, -0.1); th.rotation.set(0, 0.6, 1.2); g.add(th);
-  g.grip = 0; g.scale.setScalar(1.5);
+  g.grip = 0; g.scale.setScalar(1.05);
   return g;
 }
 

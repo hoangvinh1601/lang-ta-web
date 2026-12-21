@@ -317,9 +317,11 @@ function hud(s, me) {
   const timer = s.turnLeft ? ` · ${Math.ceil(s.turnLeft)}s` : '';
   const who = s.current ? s.players.find((p) => p.id === s.current) : null; // turn games rotate team members
   const mine = who ? who.id === me?.id : me && me.team === s.turn;
-  $('#turn').innerHTML = s.over ? '' : run.classic && busyReplaying(run) ? 'Đang xem lại nước vừa đi' : `<span class="dot" style="background:${t.color}"></span>Lượt đội ${t.name}${who && !mine ? `: ${escapeHtml(who.name)}` : ''}${mine ? ' (bạn)' : ''}${timer}`;
+  $('#turn').innerHTML = s.over ? '' : run.classic && !run.board3d && busyReplaying(run) ? 'Đang xem lại nước vừa đi' : `<span class="dot" style="background:${t.color}"></span>Lượt đội ${t.name}${who && !mine ? `: ${escapeHtml(who.name)}` : ''}${mine ? ' (bạn)' : ''}${timer}`;
   const HOW = { 'o-an-quan': 'Chạm một ô của bạn, rồi chọn Rải trái hoặc Rải phải', 'co-ganh': 'Chạm quân của bạn, rồi chạm điểm vàng để đi', caro: 'Chạm ô trống để đặt quân', 'keo-co': 'Bấm Kéo! thật nhanh (hoặc phím cách)', 'nhay-day': 'Bấm Nhảy! khi dây quét sát đất', 'nem-con': 'Bấm Ném! khi kim nằm trong vùng xanh' };
-  if (me) $('#carry').textContent = run.classic ? (busyReplaying(run) ? (s.game === 'o-an-quan' ? 'Đang rải… chạm để xem nhanh' : 'Đang xem nước vừa đi') : HOW[s.game] || '') : me.carry ? `Đang cầm: ${itemName(me.carry)}` : `Đi tìm đồ màu ${TEAMS[me.team].name}`;
+  const HOW3D = { 'co-ganh': 'Nhấn giữ quân của bạn, kéo tới điểm trống cạnh đó rồi thả tay', 'o-an-quan': 'Nhấn ô của bạn để bốc sỏi, đưa tay sang trái hoặc phải, rồi rải theo ô sáng' };
+  if (me && run.board3d) $('#carry').textContent = busyReplaying(run) ? 'Đối thủ đang đi, chạm để xem nhanh' : HOW3D[s.game];
+  else if (me) $('#carry').textContent = run.classic ? (busyReplaying(run) ? (s.game === 'o-an-quan' ? 'Đang rải… chạm để xem nhanh' : 'Đang xem nước vừa đi') : HOW[s.game] || '') : me.carry ? `Đang cầm: ${itemName(me.carry)}` : `Đi tìm đồ màu ${TEAMS[me.team].name}`;
 }
 
 function result(s, me) {
