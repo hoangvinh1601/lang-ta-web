@@ -1,0 +1,15 @@
+import fs from 'fs';
+import * as THREE from 'three';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+globalThis.FileReader = class { readAsArrayBuffer(b) { b.arrayBuffer().then((r) => { this.result = r; this.onloadend?.(); }); } readAsDataURL(b) { b.arrayBuffer().then((r) => { this.result = 'data:application/octet-stream;base64,' + Buffer.from(r).toString('base64'); this.onloadend?.(); }); } };
+const [src, dst] = process.argv.slice(2);
+const buf = fs.readFileSync(src);
+const obj = new FBXLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
+const box = new THREE.Box3().setFromObject(obj);
+console.log('size', box.getSize(new THREE.Vector3()), 'anims', obj.animations.map((a) => a.name + ':' + a.duration.toFixed(2)));
+obj.traverse((o) => { if (o.isMesh) console.log('mesh', o.name, (Array.isArray(o.material) ? o.material : [o.material]).map((m) => m.name + ' ' + m.color.getHexString())); });
+const keep = obj.animations.filter((a) => /\|(Idle|Walk)$/.test(a.name)); keep.forEach((a) => (a.name = a.name.split('|')[1].toLowerCase()));
+const bones = []; obj.traverse((o) => o.isBone && bones.push(o.name)); console.log('bones', bones.join(' '));
+const out = await new GLTFExporter().parseAsync(obj, { binary: true, animations: keep });
+fs.writeFileSync(dst, Buffer.from(out)); console.log('wrote', out.byteLength);

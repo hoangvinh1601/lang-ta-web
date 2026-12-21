@@ -2,6 +2,7 @@
 // Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
 import { THREE, part, tpart, toon, toonTex, waterMat, ripples, createStage, island, palm, bamboo, bush, house, dinh, banyan, haystack, buffalo, dog, bicycle, lantern, bunting, chibi, animateChibi } from './models.js';
 import { ready, kitPiece, kitInstances } from './kit.js';
+import { animateBuffalo, tickHerd } from './people.js';
 import { NPCS, PROPS, ROADS, RIVER, RADIUS, NATURE, isFree, cameraSpot, camHeight, npcPos, activity, isMoving } from '../game/village.js';
 import { SPOTS, CROPS } from '../game/life.js';
 
@@ -58,7 +59,7 @@ export function createVillageView(canvas) {
       g.position.set(q.x, 0, q.z);
       const near = !busy && Math.hypot(s.player.x - q.x, s.player.z - q.z) < 6;
       g.rotation.y = moving ? q.face : near ? Math.atan2(s.player.x - q.x, s.player.z - q.z) : q.face;
-      animateChibi(g.userData.body, t, moving && !n.bicycle);
+      animateChibi(g.userData.body, t, moving && !n.bicycle, n.bicycle || n.paper ? 'sit' : busy && (n.cooking || n.craft) ? 'interact-right' : n.fishing ? 'holding-right' : null);
       g.userData.anim?.(t, busy);
     }
     for (const p of plots.values()) if (p.mark) { p.mark.rotation.y = t * 2; p.mark.position.y = 1.4 + Math.sin(t * 3) * 0.12; }
@@ -66,8 +67,9 @@ export function createVillageView(canvas) {
     // swimming sits low in the water, riding sits on the buffalo, climbing lifts you up the trunk
     const y = s.player.swim ? -0.95 + Math.sin(t * 4) * 0.06 : s.player.ride ? 0.95 : s.lift || 0;
     player.position.set(s.player.x, y, s.player.z); player.rotation.y = cam.face;
-    animateChibi(player, t, s.moving || s.working);
+    animateChibi(player, t, s.moving, s.working ? 'interact-right' : s.player.ride ? 'sit' : null);
     mount.visible = !!s.player.ride; mount.position.set(s.player.x, 0, s.player.z); mount.rotation.y = cam.face;
+    animateBuffalo(mount, s.moving); tickHerd(t);
     for (const b of targets) { b.rotation.y = t * 2; b.position.y = 7 + Math.sin(t * 3) * 0.3; }
     if (s.intro) {
       const a = t * 0.1;
@@ -118,7 +120,7 @@ function extras(n, g, c) {
   if (n.buffalo) {
     const b = buffalo(); b.position.z = 1.9; g.add(b);
     g.add(part(new THREE.BoxGeometry(0.1, 0.1, 1.3), 0x7a4b1f, 0, 0.6, 1.0));
-    return (t, busy) => { b.position.y = busy ? Math.abs(Math.sin(t * 6)) * 0.05 : 0; arms[0].rotation.x = arms[1].rotation.x = busy ? -0.9 : 0; };
+    return (t, busy) => { animateBuffalo(b, busy); arms[0].rotation.x = arms[1].rotation.x = busy ? -0.9 : 0; };
   }
   if (n.jump) {
     const holders = [-1.7, 1.7].map((x) => { const h = chibi({ outfit: 'ba-lo', shirt: x < 0 ? 0x2f80ed : 0xffb02e, hat: 'none', scale: 0.85 }); h.position.x = x; h.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; g.add(h); return h; });

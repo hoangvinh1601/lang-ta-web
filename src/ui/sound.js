@@ -1,0 +1,40 @@
+// Background music (Pixabay tracks, compressed to small mono mp3) and a few Kenney RPG Audio sounds (CC0).
+// Music starts on the first tap or key (browsers block sound before that); the choice is kept on this device.
+const BASE = new URL('../../assets/audio/', import.meta.url);
+export const TRACKS = [
+  ['bai-1', 'Sáo trúc'], ['bai-2', 'Làng quê lãng mạn'], ['bai-3', 'Việt Nam tươi sáng'],
+  ['bai-4', 'Mặt hồ chiều'], ['bai-5', 'Hành trình Việt Nam'], ['bai-6', 'Khúc trống ra trận'],
+];
+const KEY = 'langta.music';
+const SFX = {
+  step: ['footstep00', 'footstep02', 'footstep04', 'footstep06'], coin: ['handleCoins', 'handleCoins2'],
+  cloth: ['cloth1'], page: ['bookFlip1'], door: ['doorOpen_1'], close: ['doorClose_1'], chop: ['chop'], pot: ['metalPot1'], drop: ['dropLeather'],
+};
+const music = new Audio(); music.loop = true; music.volume = 0.35;
+let pick = Number(localStorage.getItem(KEY) ?? 0), started = false;
+const cache = new Map();
+
+function playTrack() {
+  if (pick < 0) { music.pause(); return; }
+  music.src = new URL(`music/${TRACKS[pick][0]}.mp3`, BASE).href;
+  music.play().catch(() => {});
+}
+
+// Next track, then off, then the first again. Returns the label to show on the button.
+export function nextTrack() {
+  pick = pick + 1 >= TRACKS.length ? -1 : pick + 1;
+  localStorage.setItem(KEY, String(pick)); started = true; playTrack();
+  return trackLabel();
+}
+export const trackLabel = () => (pick < 0 ? 'Nhạc: tắt' : `Nhạc: ${TRACKS[pick][1]}`);
+
+export function sound(kind, volume = 0.5) {
+  const list = SFX[kind]; if (!list) return;
+  const name = list[(Math.random() * list.length) | 0];
+  if (!cache.has(name)) cache.set(name, new URL(`sfx/${name}.mp3`, BASE).href);
+  const a = new Audio(cache.get(name)); a.volume = volume; a.play().catch(() => {});
+}
+
+const start = () => { if (!started) { started = true; playTrack(); } };
+addEventListener('pointerdown', start, { once: true });
+addEventListener('keydown', start, { once: true });

@@ -323,6 +323,12 @@ export function haystack() { // rơm: a round straw dome on a pole
 }
 
 export function buffalo() {
+  const b = people.buffalo?.();
+  if (b) return b;
+  const g = drawnBuffalo(); g.userData.parts = [...g.children]; people.herd.add(g);
+  return g;
+}
+function drawnBuffalo() {
   const g = new THREE.Group();
   const body = part(cap(0.55, 1.1), 0x5b5b66, 0, 0.95, 0); body.rotation.x = Math.PI / 2; g.add(body);
   g.add(part(sph(0.42, 12, 10), 0x5b5b66, 0, 1.15, 1.05));
@@ -388,7 +394,18 @@ export function beacon(team) {
 
 // Original chibi villager in Vietnamese clothes. outfit: 'ba-ba' (áo bà ba + quần dài), 'ao-dai' (áo dài with
 // flower pattern and long front/back panels), 'ba-lo' (kid's tank top + shorts). hat: 'la' | 'coi' | 'khan' | 'none'.
-export function chibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, hat = 'la', hair = 0x3b2a1e, skin = 0xffdcc0, ring = null, scale = 1, mood = 'happy',
+// Once people.js has loaded the animated characters it fills these in, and every chibi becomes one.
+export const people = { make: null, animate: null, waiting: new Set(), buffalo: null, herd: new Set() };
+
+export function chibi(look = {}) {
+  const p = people.make?.(look);
+  if (p) return p;
+  const g = drawnChibi(look);
+  if (!people.make) { g.userData.look = look; g.userData.parts = [...g.children]; people.waiting.add(g); }
+  return g;
+}
+
+function drawnChibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, hat = 'la', hair = 0x3b2a1e, skin = 0xffdcc0, ring = null, scale = 1, mood = 'happy',
   face = 'tron', eyes = 'tron', brows = mood === 'fierce' ? 'rau' : 'cong', mouth = 'cuoi', hairStyle = 'ngan', blush = true, lips = 0x8a2f2f, beard = 0, old = false } = {}) {
   const g = new THREE.Group();
   const css = `#${shirt.toString(16).padStart(6, '0')}`;
@@ -468,11 +485,24 @@ export function chibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, ha
   else if (mouth === 'mim') m = part(new THREE.BoxGeometry(0.1, 0.018, 0.02), lips, 0, -0.17, 0.47, { outline: 0 });
   else { m = part(new THREE.TorusGeometry(0.055, 0.016, 6, 12, Math.PI), lips, 0, -0.17, 0.46, { outline: 0 }); m.rotation.z = mood === 'fierce' ? 0 : Math.PI; }
   head.add(m);
+  if (old) for (const y of [0.24, 0.29]) head.add(part(new THREE.BoxGeometry(0.2, 0.012, 0.01), 0xc79a7a, 0, y, 0.455 - (y - 0.24) * 0.4, { outline: 0 })); // forehead lines
+  headGear(head, { hat, hair, hairStyle, beard });
+  if (ring !== null) {
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 28), new THREE.MeshBasicMaterial({ color: ring, side: THREE.DoubleSide }));
+    r.rotation.x = -Math.PI / 2; r.position.y = 0.04; g.add(r);
+  }
+  g.userData = { arms, legs, head, torso };
+  g.scale.setScalar(scale);
+  return g;
+}
+
+// Hats and beards on a head centred at the origin with radius 0.5. Shared by the drawn chibi and the
+// animated characters (people.js), which hang the same pieces on their head bone.
+export function headGear(head, { hat = 'none', hair = 0x3b2a1e, hairStyle, beard = 0 } = {}) {
   if (beard) { // moustache and a goatee for the old men
     for (const x of [-1, 1]) { const mo = part(new THREE.CapsuleGeometry(0.03, 0.12, 4, 8), beard, x * 0.08, -0.11, 0.47, { outline: 0.02 }); mo.rotation.z = x * 1.25; head.add(mo); }
     const goatee = part(new THREE.ConeGeometry(0.1, 0.3, 10), beard, 0, -0.42, 0.36, { outline: 0.03 }); goatee.rotation.x = Math.PI + 0.35; head.add(goatee);
   }
-  if (old) for (const y of [0.24, 0.29]) head.add(part(new THREE.BoxGeometry(0.2, 0.012, 0.01), 0xc79a7a, 0, y, 0.455 - (y - 0.24) * 0.4, { outline: 0 })); // forehead lines
   if (hat === 'la') {
     const cone = tpart(new THREE.ConeGeometry(1.0, 0.7, 36, 1, true), 'straw', '#f3d27a', 0, 0.55, 0);
     const rim = part(new THREE.TorusGeometry(0.99, 0.025, 6, 36), 0xd9a441, 0, 0.21, 0, { outline: 0 }); rim.rotation.x = Math.PI / 2; head.add(rim);
@@ -493,17 +523,11 @@ export function chibi({ outfit = 'ba-ba', shirt = 0x2f80ed, pants = 0x2b2b3a, ha
   } else if (hairStyle === 'ngan') {
     const tuft = part(sph(0.16, 8, 6), hair, 0, 0.5, -0.05); tuft.scale.set(1, 1.3, 1); head.add(tuft);
   }
-  if (ring !== null) {
-    const r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 28), new THREE.MeshBasicMaterial({ color: ring, side: THREE.DoubleSide }));
-    r.rotation.x = -Math.PI / 2; r.position.y = 0.04; g.add(r);
-  }
-  g.userData = { arms, legs, head, torso };
-  g.scale.setScalar(scale);
-  return g;
 }
 
 // Walk cycle: swing arms and legs, small bounce. Idle: gentle breathing.
-export function animateChibi(c, t, moving) {
+export function animateChibi(c, t, moving, act) {
+  if (c.userData.mixer) return people.animate(c, t, moving, act);
   const { arms, legs, head } = c.userData, s = moving ? Math.sin(t * 12) * 0.6 : 0;
   arms[0].rotation.x = s; arms[1].rotation.x = -s;
   legs[0].rotation.x = -s * 0.8; legs[1].rotation.x = s * 0.8;

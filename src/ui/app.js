@@ -9,6 +9,8 @@ import { TUTORIAL, openTutorial } from './tutorial.js';
 import { makeStick, steer, dragToTurn } from './input.js';
 import { createVillage } from './village-screen.js';
 import { createCreator } from './creator.js';
+import { readyPeople } from '../render/people.js';
+readyPeople().catch((e) => console.warn('people', e)); // animated villagers; the drawn ones stay if this fails
 import { loadAvatar, saveAvatar, DEFAULT_AVATAR } from '../game/avatar.js';
 
 const $ = (s) => document.querySelector(s);

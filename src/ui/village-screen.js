@@ -6,6 +6,7 @@ import { keys, makeStick, steer, dragToTurn } from './input.js';
 import { GAMES } from '../core/modes.js';
 import { createJobs } from './village-jobs.js';
 import { ITEMS, SHOP, SPOTS, SPOT_RANGE, OAQ_SET, hasOaqSet, pickStones, stoneWait, loadLife, saveLife, buy, sell, plant, harvest, plotState, fish, gift, reward } from '../game/life.js';
+import { sound, nextTrack, trackLabel } from './sound.js';
 
 const GAME_NAME = Object.fromEntries(Object.entries(GAMES).map(([k, v]) => [k, v.name]));
 
@@ -20,12 +21,13 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   const at = new URLSearchParams(location.search).get('at')?.split(',').map(Number);
   const s = { t: 0, player: at?.length === 2 && at.every(Number.isFinite) ? { ...SPAWN, x: at[0], z: at[1] } : { ...SPAWN }, moving: false, intro: true, vel: { x: 0, z: 0 } };
   const bubbles = new Map();
-  let running = false, active = true, last = 0, frame = 0, nextChat = 3, nextLoa = 8, near = null;
+  let stepT = 0, running = false, active = true, last = 0, frame = 0, nextChat = 3, nextLoa = 8, near = null;
   // Village life: money, bag, garden, fishing, market, gifts (saved on this device).
   const life = loadLife(), clock = () => Date.now() / 1000; // wall clock: crops grow while you are away
   const actBtn = root.querySelector('#act'), xuChip = root.querySelector('#xu'), bagBox = root.querySelector('#bag');
   let spot = null, extra = null, fishing = false, plotTimer = 0;
-  const save = () => { saveLife(life); xuChip.textContent = `${life.xu} xu`; };
+  let xuWas = life.xu;
+  const save = () => { saveLife(life); xuChip.textContent = `${life.xu} xu`; if (life.xu !== xuWas) sound('coin', 0.6); xuWas = life.xu; };
   save();
   const nearSpot = () => SPOTS.find((p) => Math.hypot(p.x - s.player.x, p.z - s.player.z) < SPOT_RANGE) || null;
 
@@ -92,6 +94,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   const camBtn = root.querySelector('#cam-btn');
   const toggleCam = () => { view.view.firstPerson = !view.view.firstPerson; camBtn.textContent = `Góc nhìn: ${view.view.firstPerson ? 'thứ 1' : 'thứ 3'}`; };
   camBtn.onclick = toggleCam;
+  const musicBtn = root.querySelector('#music-btn'); musicBtn.textContent = trackLabel(); musicBtn.onclick = () => { musicBtn.textContent = nextTrack(); };
   addEventListener('keydown', (e) => { if (running && active && !s.intro && e.code === 'KeyV') toggleCam(); });
   // minimap: tap to open the big map, tap again to close
   const mini = root.querySelector('#minimap');
@@ -138,6 +141,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       const k = Math.min(1, dt * (Math.hypot(mx, mz) > 0.05 ? 10 : 14));
       s.vel.x += (mx - s.vel.x) * k; s.vel.z += (mz - s.vel.z) * k;
       s.moving = Math.hypot(s.vel.x, s.vel.z) > 0.08;
+      if (s.moving && !s.player.swim && !s.player.ride && (stepT -= dt) <= 0) { sound('step', 0.25); stepT = 0.36; }
       const step = stepPlayer(s.player, s.vel.x, s.vel.z, dt, s.t);
       s.player = step.p;
       if (step.event?.type === 'rope') { say(step.event.npc, 'Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!', 2.5); say('me', 'Bị dây quất văng ra!', 1.5); view.shake(0.35); }

@@ -1,5 +1,6 @@
 // Character creator options. An avatar is plain data, saved on this device (later: per account).
 export const AVATAR_OPTIONS = {
+  body: [['nam', 'Dáng nam'], ['nu', 'Dáng nữ']],
   face: [['tron', 'Tròn'], ['trai-xoan', 'Trái xoan'], ['vuong', 'Vuông']],
   eyes: [['tron', 'Mắt tròn'], ['cuoi', 'Mắt cười'], ['dai', 'Mắt dài'], ['mi', 'Mắt mi cong']],
   brows: [['cong', 'Mày cong'], ['thang', 'Mày thẳng'], ['rau', 'Mày rậm']],
@@ -17,7 +18,7 @@ export const AVATAR_COLORS = {
 };
 
 export const DEFAULT_AVATAR = {
-  name: 'Bạn', face: 'tron', eyes: 'tron', brows: 'cong', mouth: 'cuoi', hairStyle: 'ngan', outfit: 'ba-ba', hat: 'la', blush: true,
+  name: 'Bạn', body: 'nam', face: 'tron', eyes: 'tron', brows: 'cong', mouth: 'cuoi', hairStyle: 'ngan', outfit: 'ba-ba', hat: 'la', blush: true,
   skin: 0xffdcc0, hair: 0x3b2a1e, shirt: 0xeb4b3d, lips: 0x8a2f2f,
 };
 

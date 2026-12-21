@@ -4,6 +4,7 @@
 import { ITEMS, SPOTS, SPOT_NAME, DECOR_SLOTS } from '../game/life.js';
 import * as J from '../game/jobs.js';
 import { createInterior } from '../render/interior3d.js';
+import { sound } from './sound.js';
 
 const JOB_KINDS = new Set(['plough', 'transplant', 'dance', 'ride', 'paper', 'catch', 'rent', 'build']);
 
@@ -88,6 +89,7 @@ export function createJobs({ root, s, life, say, save, view, clock }) {
     return false;
   }
   function quiz(q, title, intro) {
+    sound('page', 0.5);
     open(`<h3>${title}</h3><p>${intro.replace('{first}', q.first)}</p>${q.second ? `<p class="verse">${q.first}<br>${q.second}</p>` : ''}`
       + q.options.map((o, i) => `<button data-pick="${i}">${o}</button>`).join(''));
     box.onclick = (e) => {
@@ -108,14 +110,14 @@ export function createJobs({ root, s, life, say, save, view, clock }) {
     let k = 0, t0 = performance.now(), raf = 0;
     const move = (now) => { k = 0.5 + 0.5 * Math.sin((now - t0) / 260); needle.style.left = `${k * 100}%`; raf = requestAnimationFrame(move); };
     raf = requestAnimationFrame(move);
-    box.querySelector('[data-grab]').onclick = () => { cancelAnimationFrame(raf); const r = J.grabFish(life, k); save(); box.querySelector('p').textContent = r.ok ? `Chụp được ${ITEMS[r.item].name.toLowerCase()}!` : r.reason; };
+    box.querySelector('[data-grab]').onclick = () => { cancelAnimationFrame(raf); const r = J.grabFish(life, k); sound('drop', 0.5); save(); box.querySelector('p').textContent = r.ok ? `Chụp được ${ITEMS[r.item].name.toLowerCase()}!` : r.reason; };
   }
 
   // ---- your house ----
   let interior = null;
   function enterHome() {
     open('<h3>Nhà của bạn</h3><canvas class="room"></canvas><div class="decor"></div>');
-    const cv = box.querySelector('canvas'); interior?.dispose(); interior = createInterior(cv);
+    sound('door', 0.5); const cv = box.querySelector('canvas'); interior?.dispose(); interior = createInterior(cv);
     const draw = () => {
       interior.resize(cv.clientWidth, cv.clientHeight); interior.show(life.home.decor);
       const have = Object.keys(life.bag).filter((k) => ITEMS[k].decor);

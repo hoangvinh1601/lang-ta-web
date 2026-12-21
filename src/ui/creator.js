@@ -3,7 +3,7 @@ import { AVATAR_OPTIONS, AVATAR_COLORS, normalizeAvatar } from '../game/avatar.j
 import { createPreview } from '../render/preview3d.js';
 
 const TABS = [
-  ['Khuôn mặt', ['face', 'eyes', 'brows', 'mouth'], ['skin']],
+  ['Khuôn mặt', ['body', 'face', 'eyes', 'brows', 'mouth'], ['skin']],
   ['Tóc', ['hairStyle'], ['hair']],
   ['Trang điểm', ['blush'], ['lips']],
   ['Trang phục', ['outfit', 'hat'], ['shirt']],
