@@ -1,0 +1,29 @@
+// Game modes shared by every mini-game. Outer menu: 3 styles. Inside a game: PK cá nhân or theo team.
+export const STYLES = {
+  classic: { name: 'Đơn truyền thống', arena: false },
+  duel: { name: 'Đơn đối kháng', arena: true },
+  team: { name: 'Team đối kháng', arena: true },
+};
+export const PK = { solo: 'PK cá nhân', team: 'PK theo team' };
+export const TEAMS = { 1: { name: 'Xanh', color: '#2f80ed' }, 2: { name: 'Đỏ', color: '#eb4b3d' } };
+// Pieces are village items; each team has the same set in its own colour.
+export const ITEMS = [
+  { id: 'non-la', name: 'Nón lá' },
+  { id: 'gao-dua', name: 'Gáo dừa' },
+  { id: 'trai-buoi', name: 'Trái bưởi' },
+  { id: 'con-dieu', name: 'Con diều' },
+  { id: 'am-tra', name: 'Ấm trà' },
+  { id: 'doi-guoc', name: 'Đôi guốc' },
+];
+
+export function makeConfig({ style = 'classic', teamSize = 1, pk = 'solo', level = 1, boardSize = 15, turnSeconds = 25 } = {}) {
+  if (!STYLES[style]) throw new Error(`Unknown style: ${style}`);
+  if (!PK[pk]) throw new Error(`Unknown pk: ${pk}`);
+  const size = style === 'team' ? Math.min(4, Math.max(2, teamSize | 0)) : 1;
+  return {
+    style, pk, teamSize: size,
+    level: level === 2 ? 2 : 1,
+    boardSize: Math.min(19, Math.max(9, boardSize | 0)),
+    turnSeconds: STYLES[style].arena ? turnSeconds : 0,
+  };
+}

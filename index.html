@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Làng Ta – trò chơi dân gian</title>
+<meta name="description" content="Làng Ta: trò chơi dân gian Việt Nam. Caro đối kháng: đi tìm đồ vật làng quê để đặt quân.">
+<link rel="stylesheet" href="src/ui/style.css">
+</head>
+<body>
+<main id="app">
+  <section id="home" class="screen">
+    <h1 class="logo">Làng Ta</h1>
+    <p class="tag">Trò chơi dân gian, chơi một mình hay cùng bạn bè</p>
+    <div class="modes" id="modes"></div>
+  </section>
+
+  <section id="games" class="screen" hidden>
+    <header class="bar"><button class="back" data-go="home">‹ Về</button><h2 id="games-title"></h2></header>
+    <div class="cards" id="game-cards"></div>
+  </section>
+
+  <section id="setup" class="screen" hidden>
+    <header class="bar"><button class="back" data-go="games">‹ Về</button><h2 id="setup-title"></h2></header>
+    <form id="setup-form" class="panel">
+      <fieldset><legend>Cách tính điểm</legend><div class="seg" data-name="pk"></div></fieldset>
+      <fieldset id="size-field"><legend>Số người mỗi đội</legend><div class="seg" data-name="teamSize"></div></fieldset>
+      <fieldset><legend>Máy chơi</legend><div class="seg" data-name="level"></div></fieldset>
+      <fieldset><legend>Tên của bạn</legend><input name="name" maxlength="16" value="Bạn" autocomplete="nickname"></fieldset>
+      <button type="submit" class="big">Chơi với máy</button>
+      <details id="online">
+        <summary>Chơi với bạn qua mạng (thử nghiệm)</summary>
+        <label>Máy chủ <input name="server"></label>
+        <div class="row"><button type="button" id="create-room">Tạo phòng</button></div>
+        <div class="row"><input name="room" placeholder="Mã phòng" maxlength="5" autocapitalize="characters"><button type="button" id="join-room">Vào phòng</button></div>
+      </details>
+    </form>
+  </section>
+
+  <section id="lobby" class="screen" hidden>
+    <header class="bar"><button class="back" id="leave-lobby">‹ Rời phòng</button><h2>Phòng <span id="room-code"></span></h2></header>
+    <div class="panel"><p>Gửi mã phòng cho bạn bè. Chỗ trống sẽ có máy chơi thay.</p><ul id="room-players"></ul><button class="big" id="start-room">Bắt đầu</button><p id="wait-host" hidden>Đợi chủ phòng bắt đầu…</p></div>
+  </section>
+
+  <section id="play" class="screen play" hidden>
+    <canvas id="view"></canvas>
+    <div class="hud">
+      <button class="back" id="quit">‹</button>
+      <div id="turn" class="chip"></div>
+      <div id="carry" class="chip"></div>
+    </div>
+    <canvas id="mini" width="150" height="150"></canvas>
+    <div id="stick" class="stick"><div></div></div>
+    <div class="actions"><button id="cam">Góc nhìn</button><button id="drop" class="big">Đặt quân</button></div>
+    <div id="result" class="panel result" hidden></div>
+  </section>
+  <p id="toast" class="toast" hidden></p>
+</main>
+<script type="module" src="src/ui/app.js"></script>
+</body>
+</html>
