@@ -34,8 +34,8 @@ export function bake(scene, before) {
     if (!shown || !m.matrixWorld.equals(was)) continue;
     const g = m.geometry, vc = plain(m.material), attrs = vc ? 'position,normal,color' : KEEP.filter((k) => g.attributes[k]).join(',');
     if (!g.attributes.normal) continue;
-    const p = new THREE.Vector3().setFromMatrixPosition(m.matrixWorld);
-    const key = [vc ? 'vc' : m.material.uuid, attrs, !!g.index, m.castShadow, m.receiveShadow, Math.floor(p.x / CELL), Math.floor(p.z / CELL)].join('|');
+    const p = new THREE.Vector3().setFromMatrixPosition(m.matrixWorld), cell = vc ? CELL : CELL * 2.5; // textured models are fewer and spread out: bigger squares
+    const key = [vc ? 'vc' : m.material.uuid, attrs, !!g.index, m.castShadow, m.receiveShadow, Math.floor(p.x / cell), Math.floor(p.z / cell)].join('|');
     (groups.get(key) || groups.set(key, []).get(key)).push(m);
   }
   let pieces = 0, merged = 0, perf_skip = 0;
