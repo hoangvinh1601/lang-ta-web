@@ -143,7 +143,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     if (Math.hypot(q.x - s.player.x, q.z - s.player.z) < 6) interact(n); else say(n.id, 'Lại đây chơi nè!', 2.5);
   });
 
-  let splashT = 0;
+  let splashT = 0, coveredDt = 0;
   function tick(now) {
     if (!running) return;
     const dt = Math.min(0.1, (now - last) / 1000 || 0);
@@ -163,7 +163,10 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       if (step.event?.type === 'rope') { say(step.event.npc, 'Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!', 2.5); say('me', 'Bị dây quất văng ra!', 1.5); view.shake(0.35); }
     }
     chatter();
-    view.draw(s, dt);
+    // a menu over the village (character, bag, settings): redraw it about 8 times a second, not every frame, so the
+    // blurred view behind and the menu's own 3D preview never ask the GPU for two full scenes at once
+    coveredDt += dt;
+    if (active || s.intro || coveredDt > 0.12) { view.draw(s, coveredDt, !active && !s.intro); coveredDt = 0; }
     near = s.intro || !active ? null : nearestNpc(s.player, s.t);
     talkBtn.hidden = !near;
     spot = s.intro ? null : nearSpot();

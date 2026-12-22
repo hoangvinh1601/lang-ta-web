@@ -25,8 +25,9 @@ export function snapshot(roots, keep) {
   return list;
 }
 
-// Merge what stood still since `before` (a snapshot). Returns how many meshes went into how many pieces.
-export function bake(scene, before) {
+// Merge what stood still since `before` (a snapshot), a little at a time: about 8 ms of work, then the browser draws a
+// frame, so merging never freezes the page. Resolves with how many meshes went into how many pieces.
+export async function bake(scene, before) {
   const groups = new Map();
   for (const [m, was] of before) {
     if (!m.parent || !m.visible) continue;
@@ -39,8 +40,11 @@ export function bake(scene, before) {
     (groups.get(key) || groups.set(key, []).get(key)).push(m);
   }
   let pieces = 0, merged = 0, perf_skip = 0;
+  let t0 = performance.now();
   for (const list of groups.values()) {
     if (list.length < 2) continue;
+    if (performance.now() - t0 > 8) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
+    if (list.some((m) => !m.parent)) continue; // something moved or went away while we waited
     const vc = plain(list[0].material);
     const geos = list.map((m) => {
       const c = m.geometry.clone(); c.morphAttributes = {};

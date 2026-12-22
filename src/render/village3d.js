@@ -43,7 +43,7 @@ export function createVillageView(canvas) {
       ...live.roofs.values(), ...live.swings.map((w) => w.seat), ...live.bells.map((b) => b.bell), ...live.gates.map((g) => g.hinge)]);
     if (plotProp) keep.add(plotProp);
     const before = snapshot(scene.children.filter((c) => !keep.has(c)), keep);
-    setTimeout(() => { if (!new URLSearchParams(location.search).has('nobake')) Object.assign(perf, bake(scene, before)); }, 1500);
+    setTimeout(() => { if (!new URLSearchParams(location.search).has('nobake')) bake(scene, before).then((r) => Object.assign(perf, r)); }, 1500);
   });
   ready(KIT.stones).then(() => { // Quaternius pebbles in place of the drawn ones on each Ô ăn quan pile
     for (const p of plots.values()) {
@@ -91,7 +91,7 @@ export function createVillageView(canvas) {
     for (const b of live.bells) { if (b.ring) { b.v = 2.2; b.ring = false; } b.v += -9.8 * Math.sin(b.a) * dt; b.v *= 1 - dt * 0.8; b.a += b.v * dt; b.bell.rotation.x = b.a; }
     for (const g of live.gates) { const near = Math.hypot(s.player.x - g.x, s.player.z - g.z) < 2.4; g.a += ((near ? 1.6 : 0) - g.a) * Math.min(1, dt * 4); g.hinge.rotation.y = g.a; }
   }
-  function draw(s, dt) {
+  function draw(s, dt, covered = false) { // covered: a menu is over the village, drawn a few times a second only
     const t = s.t;
     for (const n of NPCS) {
       const g = npcs.get(n.id), q = npcPos(n, t), moving = isMoving(n, t), busy = activity(n, t).busy;
@@ -152,7 +152,9 @@ export function createVillageView(canvas) {
     }
     const sm = stage.renderer.shadowMap; sm.autoUpdate = false; sm.needsUpdate = s.moving || (perf.frame = (perf.frame || 0) + 1) % 2 === 0; // every frame while you move (a stale shadow trails and smears), every other frame standing still
     stage.renderer.render(scene, camera);
-    const inf = stage.renderer.info; perf.fps += ((dt > 0 ? 1 / dt : 60) - perf.fps) * 0.05; // what the frame cost, for tests and the debug line
+    const inf = stage.renderer.info;
+    if (covered) return; // the quality steps judge only the village as you play it
+    perf.fps += ((dt > 0 ? 1 / dt : 60) - perf.fps) * 0.05; // what the frame cost, for tests and the debug line
     perf.slow = Math.max(0, (perf.slow || 0) + (perf.fps < 40 ? dt : -dt * 0.5)); // under 40 fps for 3 s: step the quality down
     perf.age = (perf.age || 0) + dt; // judge only after the models are in and merged
     if (perf.slow > 3 && (perf.step || 0) < 3 && perf.age > 10) { perf.step = (perf.step || 0) + 1; stage.lower(perf.step); perf.slow = 0; }
