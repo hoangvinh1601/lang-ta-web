@@ -3,6 +3,7 @@
 // and handed out as clones sized to a target height so they match the collision data.
 import { THREE, toonOf, toonVC } from './models.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
+import { SimplifyModifier } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/modifiers/SimplifyModifier.js';
 
 const BASE = new URL('../../assets/models/', import.meta.url);
 const file = (n) => n.startsWith('vn/') ? `${n}.gltf` : `${n.includes('/') ? n : 'kenney/' + n}.glb`; // vn/: our village kit (tools in lang-ta-godot), metres, shared textures
@@ -62,17 +63,30 @@ export async function ready(names) {
 
 // Many copies of one model in a few draw calls (grass, flowers): one InstancedMesh per part.
 // list: [{ x, z, rot, h, thin }] with h the height of each copy (thin < 1 squeezes it sideways).
-export function kitInstances(name, list) {
+// a copy drawn hundreds of times keeps its outline with far fewer triangles (cached per model part)
+const simpler = new Map();
+function lowPoly(geo, maxTris) {
+  const n = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+  if (!maxTris || n <= maxTris) return geo;
+  if (!simpler.has(geo.uuid)) {
+    let g = null;
+    try { g = new SimplifyModifier().modify(geo, Math.floor(geo.attributes.position.count * (1 - maxTris / n))); } catch (e) { g = geo; }
+    simpler.set(geo.uuid, g);
+  }
+  return simpler.get(geo.uuid);
+}
+export function kitInstances(name, list, maxTris = 120) {
   const p = loaded.get(name);
   if (!p || !list.length) return null;
   const g = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   p.scene.updateMatrixWorld(true);
-  const cells = new Map(); // one batch per 30 m square, so the camera skips the batches it can't see
-  for (const c of list) { const key = `${Math.floor(c.x / 30)},${Math.floor(c.z / 30)}`; (cells.get(key) || cells.set(key, []).get(key)).push(c); }
+  const cells = new Map(); // one batch per 60 m square, so the camera skips the batches it can't see
+  for (const c of list) { const key = `${Math.floor(c.x / 60)},${Math.floor(c.z / 60)}`; (cells.get(key) || cells.set(key, []).get(key)).push(c); }
   p.scene.traverse((o) => {
     if (!o.isMesh) return;
+    const geo = lowPoly(o.geometry, maxTris);
     for (const part of cells.values()) {
-      const inst = new THREE.InstancedMesh(o.geometry, o.material, part.length);
+      const inst = new THREE.InstancedMesh(geo, o.material, part.length);
       part.forEach((c, i) => {
         const k = c.h / p.size.y, th = c.thin || 1;
         m4.compose(new THREE.Vector3(c.x, -p.minY * k, c.z), q.setFromAxisAngle(up, c.rot), new THREE.Vector3(k * th, k, k * th)).multiply(o.matrixWorld);
