@@ -124,12 +124,16 @@ export function createVillageView(canvas) {
     } else {
       cam.yaw += angleDiff(view.yaw, cam.yaw) * Math.min(1, dt * 10); // drag turns ease in
       const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), p = player.position;
+      const under = !indoors && !view.firstPerson ? nearBuilding(p.x, p.z) : null;
       player.visible = !view.firstPerson; if (player.userData.hat) player.userData.hat.visible = cam.d > 4; // close behind you: the nón lá would fill the view
       if (view.firstPerson) {
         camera.position.set(p.x + fx * 0.3, 1.7, p.z + fz * 0.3);
         camera.lookAt(p.x + fx * 6, 1.4, p.z + fz * 6);
       } else if (indoors) { // the roof lifts away and the camera looks down into the room
         camera.position.set(p.x - fx * 3.4, p.y + 5.2, p.z - fz * 3.4);
+        camera.lookAt(p.x, p.y + 0.9, p.z);
+      } else if (under) { // under the eaves: that whole roof lifts away and the camera looks down nearly overhead, so no wall comes between
+        camera.position.set(p.x - fx * 1.6, p.y + 7, p.z - fz * 1.6);
         camera.lookAt(p.x, p.y + 0.9, p.z);
       } else {
         // slide in fast when something is behind, back out slowly: no popping
@@ -142,7 +146,7 @@ export function createVillageView(canvas) {
       }
       stage.follow(p.x, p.z, dt);
       // roofs: the one you are under, and any between the camera and you, lift away
-      const hide = new Set(); if (indoors) hide.add(indoors);
+      const hide = new Set(); if (indoors) hide.add(indoors); if (under) hide.add(under);
       { const b = !view.firstPerson && nearBuilding(camera.position.x, camera.position.z); if (b && camera.position.y < 6.5) hide.add(b); } // only the roof the camera is inside lifts away, whole; one merely in between stays
       for (const [P, roof] of live.roofs) roof.visible = !hide.has(P);
     }
