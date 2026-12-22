@@ -89,6 +89,21 @@ Tham khảo phong cách (không chép): khối bo tròn như đất nặn, cửa
 
 Hồi quy: web 70/70, Godot 26/0, village_smoke, folk_smoke, camera 5 chỗ. Chrome: Godot 32 khung hình (như vòng 15), web 50.
 
+## 1g. Vòng 17 (22/12 chiều): mở game làm cả máy giật, màn hình chớp đen
+Nguyên nhân: lúc mở, card đồ họa laptop phải dựng và biên dịch mọi thứ trong một khung hình; khung quá dài thì Windows khởi động lại đồ họa (chớp đen).
+
+| # | Việc | Cách làm | Đo trên Chrome của bạn | Kết quả |
+|---|---|---|---|---|
+| Z1 | Godot: làng hiện dần | Mỗi khung chỉ hiện vài phần, gần trước xa sau, trong khoảng 50 khung | Lần mở sau: khung dài nhất 0,9 giây | Pass |
+| Z2 | Godot trình duyệt: nhẹ hơn | Bỏ khử răng cưa MSAA, bóng 1024 lọc nhẹ, ánh trời nhỏ; PC vẫn đầy đủ | 32 khung hình, như trước | Pass |
+| Z3 | Màn chờ | Màu trời thay vì đen | Chrome | Pass |
+| Z4 | Không đánh thức card rời, đồ họa bị ngắt thì báo và tải lại | Cả hai bản | Kiểm cấu hình | Pass (chưa gặp ngắt thật) |
+| Z5 | Web: mở nhẹ rồi mới tăng | Mật độ điểm ảnh 1, bóng 1024; lên đầy đủ sau 6 giây mượt | Chrome | Pass |
+| Z6 | Web: gộp mô hình không đứng hình | Chia việc gộp thành từng lát 8 ms | Khung dài nhất 1,8 giây xuống 0,19 giây | Pass |
+| Z7 | Web: bảng tạo nhân vật đè lên làng | Làng sau bảng chỉ vẽ lại 8 lần mỗi giây, không tính vào giảm chất lượng | Không còn tụt xuống tắt bóng | Pass |
+
+Còn lại: lần mở Godot đầu tiên vẫn có vài khung khoảng 1 giây (card đồ họa biên dịch từng loại bề mặt). Lần mở sau nhanh vì đã lưu.
+
 ## 2. Người chơi – góp ý (đối chiếu dữ liệu thị trường)
 | # | Góp ý | Dựa vào | Ưu tiên |
 |---|-------|---------|---------|
