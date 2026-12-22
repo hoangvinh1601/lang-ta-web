@@ -104,6 +104,18 @@ Nguyên nhân: lúc mở, card đồ họa laptop phải dựng và biên dịch
 
 Còn lại: lần mở Godot đầu tiên vẫn có vài khung khoảng 1 giây (card đồ họa biên dịch từng loại bề mặt). Lần mở sau nhanh vì đã lưu.
 
+## 1h. Vòng 18 (22/12 tối): nhân vật vỡ, camera cạnh nhà
+| # | Việc | Nguyên nhân | Cách làm | Kiểm tra | Kết quả |
+|---|---|---|---|---|---|
+| A1 | Khe trắng trên người | Lưới bị giảm mặt trước khi hàn đường nối: 1.117 đến 2.144 cạnh hở mỗi người | Nặn lại nhân vật thành từng mảnh kín (`tools/chibi_build.py` trong lang-ta-godot), không dùng ảnh dán | `tests/people.test.js`: không mảnh nào có cạnh hở; mọi kiểu trong bảng tạo nhân vật và 21 dân làng đủ mảnh | Pass |
+| A2 | Mảng xám trên áo | Đổi màu áo bằng cách dò màu trên ảnh | Mỗi mảnh một ô màu, đổi trực tiếp | Ảnh 8 góc | Pass |
+| A3 | Quần, da lòi qua áo khi chạy, cúi | Vạt áo quá ít điểm nên cắt ngang chỗ gập | Thêm điểm ở hông, bỏ phần da và quần nằm khuất trong áo | Ảnh 5 bộ đồ × 15 động tác | Pass (áo dài lúc cúi gặt còn vài chấm nhỏ) |
+| A4 | Camera nhìn từ trên xuống, nhà bị cắt khi đứng cạnh tường | Mã cũ cố ý giở mái và đưa camera lên đầu | `src/game/camera.js`: giữ góc nhìn, tự tìm độ nghiêng thoáng; nhà chắn thì cả căn mờ như kính; trong nhà mái và tường phía camera mờ | `tests/camera.test.js`: khoảng 2.500 góc quanh 32 công trình và 1.500 chỗ ngẫu nhiên, luôn thấy người | Pass |
+| A5 | Cây to, lũy tre che người | Không có | Lá và thân mở một vòng quanh người chơi | Ảnh gốc đa, lũy tre, dừa | Pass |
+| A6 | Web: trường làng to gấp đôi, đi xuyên tường | Giữ tỉ lệ của hình tạm | Trả về 1:1 | Ảnh | Pass |
+| A7 | Bóng răng cưa | Bộ lọc bóng Godot bản web ở mức thấp nhất | Tăng một mức, máy mượt thì dùng bản đồ bóng 2.048 | Ảnh phóng to | Pass |
+| A8 | Godot: kéo co hai đội quay lưng vào nhau | Sai góc quay | Quay mặt vào nhau, dây ngang tay | Ảnh | Pass |
+
 ## 2. Người chơi – góp ý (đối chiếu dữ liệu thị trường)
 | # | Góp ý | Dựa vào | Ưu tiên |
 |---|-------|---------|---------|

@@ -4,11 +4,11 @@ const PANTS = [0x6b4226, 0x33302f, 0x2f4a78, 0xf2ead8, 0x8a8f98, 0xb89464]; // t
 export const isFemale = (l) => l.body ? l.body === 'nu' : ['ao-dai', 'tu-than'].includes(l.outfit) || ['bim', 'dai', 'bui'].includes(l.hairStyle);
 
 const OUTFIT = { // clothes, trousers (men / women), and the skin that shows
-  'ba-ba': ['ao-ba-ba', 'quan-xan', 'quan-dai', 'tay', 'ban-chan'],
-  'ao-dai': ['ao-dai', 'quan-ao-dai', 'quan-ao-dai', 'tay', 'ban-chan'],
-  'tu-than': ['ao-tu-than', 'vay', 'vay', 'tay', 'nguc', 'ban-chan'],
-  'hoc-tro': ['ao-hoc-tro', 'quan-dai', 'quan-dai', 'canh-tay', 'ban-chan'],
-  'ba-lo': ['ao-ba-lo', 'quan-dui', 'quan-dui', 'than', 'cang-chan'],
+  'ba-ba': ['ao-ba-ba', 'quan-xan', 'quan-dai', 'tay'],
+  'ao-dai': ['ao-dai', 'quan-ao-dai', 'quan-ao-dai', 'tay'],
+  'tu-than': ['ao-tu-than', 'vay', 'vay', 'tay', 'nguc'],
+  'hoc-tro': ['ao-hoc-tro', 'quan-dai', 'quan-dai', 'canh-tay'],
+  'ba-lo': ['ao-ba-lo', 'quan-dui', 'quan-dui', 'than'],
 };
 const HAT = { la: 'non-la', 'quai-thao': 'non-quai-thao', khan: 'khan', coi: 'non-coi' };
 
@@ -22,7 +22,7 @@ export function pieces(l) {
 const mix = (a, b, k) => [16, 8, 0].reduce((o, s) => o | Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k) << s, 0);
 export function colours(l) {
   const skin = l.skin ?? 0xffcfa6, hair = l.hair ?? 0x3b2a1e, own = l.shirt ?? 0x2f80ed, plain = ['ba-lo', 'hoc-tro'].includes(l.outfit), shirt = plain ? 0xfaf7f0 : own;
-  const pants = { 'ao-dai': 0xfaf5ea, 'ba-lo': own, 'hoc-tro': 0x27508f, 'tu-than': 0x38303a }[l.outfit] ?? l.pants ?? PANTS[l.variant ?? (isFemale(l) ? 1 : 0)];
+  const pants = { 'ao-dai': 0xfaf5ea, 'ba-lo': own, 'hoc-tro': 0x27508f, 'tu-than': 0x38303a }[l.outfit] ?? l.pants ?? PANTS[Math.abs(l.variant ?? (isFemale(l) ? 1 : 0)) % PANTS.length];
   return { skin, hair, shirt, trim: mix(shirt, 0x3a1c10, plain ? 0.12 : 0.24), button: 0xfff3d6, pants, pantsTrim: mix(pants, 0x1a1008, 0.2), shoe: 0x8a5a34,
     straw: 0xf3d58a, strawTrim: 0xdcb05a, strawIn: 0xc99a4c, coi: 0x6b8e3a, scarf: l.scarf ?? 0xf2efe6, red: 0xdc3227, yem: 0xfbf0dc, sash: 0x4f9e52,
     ink: 0x2a1a14, iris: 0x6b4028, white: 0xffffff, brow: mix(hair, 0x1d1410, 0.35), beard: l.beard || hair, lips: l.lips ?? 0xb8453a, mouth: 0x7a2424, tongue: 0xf0817a, blush: mix(skin, 0xff6f6f, 0.45) };

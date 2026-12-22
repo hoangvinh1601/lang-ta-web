@@ -12,7 +12,7 @@ export function createActionView(canvas, game, avatar) {
   const view = { yaw: 0, firstPerson: false };
   const people = new Map();
   const person = (p, me) => {
-    if (!people.has(p.id)) { const c = chibi(p.id === me && avatar ? { ...avatar, ring: 0xffd54a } : { outfit: 'ba-lo', shirt: SHIRT[p.team], hat: 'none' }); scene.add(c); people.set(p.id, c); }
+    if (!people.has(p.id)) { const c = chibi(p.id === me && avatar ? { ...avatar, ring: 0xffd54a } : { outfit: 'ba-ba', shirt: SHIRT[p.team], hat: 'none' }); scene.add(c); people.set(p.id, c); }
     return people.get(p.id);
   };
   let t = 0;
@@ -53,7 +53,7 @@ function tug(scene) {
       }
       const a = hands[1] ?? S.rope - 1.4, b = hands[2] ?? S.rope + 1.4, sag = 0.45 + (0.04 - 0.45) * ten, pts = [];
       for (let i = 0; i <= SEGS; i++) {
-        const x = a - 6 + (b - a + 12) * (i / SEGS); let y = 0.95;
+        const x = a - 6 + (b - a + 12) * (i / SEGS); let y = 0.76;
         if (x > a && x < b) { const v = (x - a) / (b - a); y -= sag * 4 * v * (1 - v); }
         pts.push(new THREE.Vector3(x, y, 0));
       }
@@ -63,7 +63,7 @@ function tug(scene) {
         m.quaternion.setFromUnitVectors(up, dir3.copy(p1).sub(p0).normalize());
       }
       const v = Math.min(1, Math.max(0, (S.rope - a) / Math.max(0.01, b - a)));
-      ribbon.position.set(S.rope, 0.95 - sag * 4 * v * (1 - v) - 0.25, 0);
+      ribbon.position.set(S.rope, 0.76 - sag * 4 * v * (1 - v) - 0.25, 0);
     },
   };
 }

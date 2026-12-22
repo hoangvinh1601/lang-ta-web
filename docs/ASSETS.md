@@ -11,8 +11,8 @@ Cảm ơn Kenney (www.kenney.nl).
 - The user downloaded it; we split the one diorama mesh into pieces in `assets/models/pw/` (chua-mot-cot, ruong-bac-thang, palm, tree-round, tree-tall, bush).
 - The 4K palette texture is baked into one colour per face (COLOR_0), so no image ships with the game. Total about 410 KB.
 
-## Kenney Mini Characters (CC0)
-- `assets/models/people/`: 13 characters converted by `tools/people.py` (no texture, colour and clothing region per vertex), clips in `anims.glb`.
+## Villagers (ours)
+- `assets/models/rig/chibi.glb`: our own sculpt, built by `tools/chibi_build.py` in lang-ta-godot (closed pieces, one flat colour each, no pictures). Proportions follow our two Tripo chibis; the moves are Quaternius Universal Animation Library clips (CC0) re-fitted to the skeleton.
 
 ## Quaternius
 - Farm Animals (CC0): the cow, turned into the buffalo by `tools/fbx2glb.mjs` (`assets/models/animals/trau.glb`).

@@ -19,7 +19,7 @@ Làng quê Bắc Bộ 1975–2000, hoạt hình 3D sáng và ấm. Bản đồ l
 ## Tương tác với môi trường
 | Tương tác | Cách làm | Godot | Web |
 |---|---|---|---|
-| Vào nhà | đi qua cửa (rộng 1,6 m); mái nhà ẩn khi vào trong, camera nhìn từ trên xuống; bước lên nền nhà | có | có |
+| Vào nhà | đi qua cửa (rộng 1,6 m); khi vào trong, mái và bức tường phía camera mờ đi; bước lên nền nhà | có | có |
 | Ngồi chõng, ghế | đứng gần, bấm E (nút hành động); bấm lại để đứng dậy | có | có |
 | Đánh đu | xích đu cạnh sân đình; ghế đu đưa, người chơi ngồi trên ghế | có | có |
 | Đánh chuông | gác chuông cạnh chùa; chuông lắc, tiếng boong | có | có |
