@@ -164,8 +164,8 @@ export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { //
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; // richer colours, softer highlights
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(warm ? 0xf4e3c4 : 0xbfe9ff, 60, 140);
-  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 24, 12), new THREE.ShaderMaterial({
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 170); // nothing past the fog is drawn
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(160, 24, 12), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: 'varying float h; void main(){ vec3 top=vec3(.32,.66,.98), mid=vec3(.62,.86,1.), low=WARM; gl_FragColor=vec4(mix(mix(low,mid,smoothstep(0.,.25,h)),top,smoothstep(.25,.9,h)),1.); }',
@@ -202,6 +202,12 @@ export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { //
       sea.position.y = -0.7 + Math.sin(t * 0.8) * 0.05;
     },
     resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); },
+    // a slow machine: fewer pixels first, then a smaller shadow map, then no shadows (step 0 is full quality)
+    lower(step) {
+      if (step === 1) { const c = renderer.domElement; renderer.setPixelRatio(Math.min(1, renderer.getPixelRatio())); renderer.setSize(c.clientWidth, c.clientHeight, false); }
+      if (step === 2 && sun.shadow.map) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map.dispose(); sun.shadow.map = null; }
+      if (step === 3) { renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
+    },
     dispose() { renderer.dispose(); },
   };
 }

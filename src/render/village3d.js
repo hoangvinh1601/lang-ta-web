@@ -2,6 +2,7 @@
 // Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
 import { THREE, part, tpart, toon, toonTex, waterMat, ripples, createStage, island, palm, bamboo, bush, house, dinh, banyan, haystack, buffalo, dog, bicycle, lantern, bunting, chibi, animateChibi } from './models.js';
 import { ready, kitPiece, kitInstances } from './kit.js';
+import { snapshot, bake } from './bake.js';
 import { sound } from '../ui/sound.js';
 import { animateBuffalo, tickHerd } from './people.js';
 import { NPCS, PROPS, ROADS, RIVER, RADIUS, NATURE, WALLED, isFree, insideOf, groundY, cameraSpot, camHeight, npcPos, activity, isMoving } from '../game/village.js';
@@ -10,7 +11,7 @@ import { SPOTS, CROPS } from '../game/life.js';
 export function createVillageView(canvas) {
   const stage = createStage(canvas, { shadowSpan: 30, warm: true });
   const { scene, camera } = stage;
-  build(scene);
+  const loaded = build(scene);
   const npcs = new Map();
   for (const n of NPCS) {
     const g = new THREE.Group(), c = chibi({ ...n.look, ring: null });
@@ -34,7 +35,15 @@ export function createVillageView(canvas) {
   }
   const cam = { yaw: Math.PI, d: 8.5, face: 0 }; // what the screen shows, eased towards view and the player
   const ray = new THREE.Raycaster(), v = new THREE.Vector3();
-  const plots = buildSpots(scene);
+  const pre = new Set(scene.children), plots = buildSpots(scene), spotGroups = scene.children.filter((c) => !pre.has(c));
+  // once the models are in, merge whatever stands still (two looks 1.5 s apart) into a few big meshes
+  loaded.then(() => {
+    const keep = new Set([...npcs.values(), player, mount, ...targets, ...spotGroups,
+      ...live.roofs.values(), ...live.swings.map((w) => w.seat), ...live.bells.map((b) => b.bell), ...live.gates.map((g) => g.hinge)]);
+    if (plotProp) keep.add(plotProp);
+    const before = snapshot(scene.children.filter((c) => !keep.has(c)), keep);
+    setTimeout(() => { if (!new URLSearchParams(location.search).has('nobake')) Object.assign(perf, bake(scene, before)); }, 1500);
+  });
   ready(KIT.stones).then(() => { // Quaternius pebbles in place of the drawn ones on each Ô ăn quan pile
     for (const p of plots.values()) {
       if (!p.heap) continue;
@@ -138,6 +147,8 @@ export function createVillageView(canvas) {
     }
     stage.renderer.render(scene, camera);
     const inf = stage.renderer.info; perf.fps += ((dt > 0 ? 1 / dt : 60) - perf.fps) * 0.05; // what the frame cost, for tests and the debug line
+    perf.slow = Math.max(0, (perf.slow || 0) + (perf.fps < 40 ? dt : -dt * 0.5)); // under 40 fps for 3 s: step the quality down
+    if (perf.slow > 3 && (perf.step || 0) < 3 && t > 6) { perf.step = (perf.step || 0) + 1; stage.lower(perf.step); perf.slow = 0; }
     Object.assign(perf, { calls: inf.render.calls, tris: inf.render.triangles, geos: inf.memory.geometries, pr: stage.renderer.getPixelRatio(), objects: scene.children.length });
   }
 
@@ -312,7 +323,7 @@ function build(scene) {
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const free = (x, z) => isFree(x, z) && !NATURE.some((n) => Math.hypot(n.x - x, n.z - z) < n.r + 0.3);
   flowers(scene, free, rnd);
-  ready([...Object.values(KIT).flat(), ...VN]).then(() => {
+  const loaded = ready([...Object.values(KIT).flat(), ...VN]).then(() => {
     const pick = (list, i) => list[i % list.length];
     spots.forEach(({ g, n }, i) => {
       const k = KIT[n.kind], o = kitPiece(pick(k, i), SIZE[n.kind](n));
@@ -361,6 +372,7 @@ function build(scene) {
   horizon(scene);
   scene.add(bunting({ x: -9, z: -2 }, { x: 9, z: -2 }, 3.4));
   for (const x of [-9, 9]) { const l = lantern(); l.position.set(x, 0, -2); scene.add(l); }
+  return loaded;
 }
 
 // Kenney Nature Kit models for each kind, and how big to make them (matching village.js colliders)
