@@ -2,6 +2,7 @@
 // Polygon World - Vietnam, names starting pw/) loaded once, recoloured with our toon shading,
 // and handed out as clones sized to a target height so they match the collision data.
 import { THREE, toonOf, toonVC } from './models.js';
+const GLOW = { 'den-cua': new THREE.MeshBasicMaterial({ color: 0xffc46b }), 'den-long': new THREE.MeshBasicMaterial({ color: 0xf0482a }) };
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 import { SimplifyModifier } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/modifiers/SimplifyModifier.js';
 
@@ -29,6 +30,7 @@ function prepare(scene) {
     }
     const list = Array.isArray(o.material) ? o.material : [o.material];
     const mats = list.map((m) => { // Quaternius MegaKit leaves and bark keep their painted textures
+      if (GLOW[m.name]) return GLOW[m.name]; // lit windows and red lanterns: unlit, so they glow by day too
       if (!m.map) return toonOf(warm(m.color));
       const t = toonOf(m.color).clone(); t.map = m.map; t.alphaTest = m.alphaTest || 0; t.side = m.side; return t;
     });
