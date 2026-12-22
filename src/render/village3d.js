@@ -156,6 +156,8 @@ export function createVillageView(canvas) {
     perf.slow = Math.max(0, (perf.slow || 0) + (perf.fps < 40 ? dt : -dt * 0.5)); // under 40 fps for 3 s: step the quality down
     perf.age = (perf.age || 0) + dt; // judge only after the models are in and merged
     if (perf.slow > 3 && (perf.step || 0) < 3 && perf.age > 10) { perf.step = (perf.step || 0) + 1; stage.lower(perf.step); perf.slow = 0; }
+    perf.good = perf.fps > 56 ? (perf.good || 0) + dt : 0; // smooth for 6 s once settled: allow full quality (once)
+    if (perf.good > 6 && perf.age > 12 && !perf.step && !perf.raised) { perf.raised = true; stage.raise(); }
     Object.assign(perf, { calls: inf.render.calls, tris: inf.render.triangles, geos: inf.memory.geometries, pr: stage.renderer.getPixelRatio(), objects: scene.children.length });
   }
 

@@ -157,8 +157,17 @@ export function ripples(r, count = 3) {
 
 // Renderer, sky, light and shadows shared by every 3D screen.
 export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { // warm: golden afternoon light (the village)
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(pixelRatio());
+  // powerPreference default: never wake a laptop's second GPU (the switch can flash the whole screen black)
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'default' });
+  // the village starts light (one pixel per screen pixel, a small shadow map) and only goes up once the machine
+  // has kept a smooth frame rate for a while: opening the game never asks a laptop GPU for everything at once
+  renderer.setPixelRatio(warm ? Math.min(1, pixelRatio()) : pixelRatio());
+  canvas.addEventListener('webglcontextlost', (e) => { // the browser dropped the graphics: say so and reload, never a blank screen
+    e.preventDefault();
+    const d = document.createElement('div'); d.textContent = 'Máy đang bận đồ họa, Làng Ta tải lại sau giây lát…';
+    d.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#8fd8ff;color:#3b2a1e;font:600 20px sans-serif;z-index:99';
+    document.body.append(d); setTimeout(() => location.reload(), 2500);
+  });
   renderer.shadowMap.enabled = shadows();
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; // richer colours, softer highlights
@@ -176,7 +185,7 @@ export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { //
   scene.add(new THREE.HemisphereLight(warm ? 0xfff0d6 : 0xdff4ff, warm ? 0x9fc85e : 0x8fcf6a, 1.4));
   const sun = new THREE.DirectionalLight(warm ? 0xffdca8 : 0xfff1d6, warm ? 2.5 : 2.2);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(warm ? 1024 : 2048, warm ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -shadowSpan, right: shadowSpan, top: shadowSpan, bottom: -shadowSpan, near: 1, far: 120 });
   sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3; // clean shadows: no stripes, no gaps
   scene.add(sun, sun.target);
@@ -203,6 +212,11 @@ export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { //
     },
     resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); },
     // a slow machine: fewer pixels first, then a smaller shadow map, then no shadows (step 0 is full quality)
+    // a machine that keeps up: full sharpness and the big shadow map (the village starts without them)
+    raise() {
+      const c = renderer.domElement; renderer.setPixelRatio(pixelRatio()); renderer.setSize(c.clientWidth, c.clientHeight, false);
+      if (shadows() && sun.shadow.map && sun.shadow.mapSize.x < 2048) { sun.shadow.mapSize.set(2048, 2048); sun.shadow.map.dispose(); sun.shadow.map = null; }
+    },
     lower(step) {
       if (step === 1) { const c = renderer.domElement; renderer.setPixelRatio(Math.min(1, renderer.getPixelRatio())); renderer.setSize(c.clientWidth, c.clientHeight, false); }
       if (step === 2 && sun.shadow.map) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map.dispose(); sun.shadow.map = null; }
