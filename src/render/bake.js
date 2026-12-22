@@ -38,7 +38,7 @@ export function bake(scene, before) {
     const key = [vc ? 'vc' : m.material.uuid, attrs, !!g.index, m.castShadow, m.receiveShadow, Math.floor(p.x / CELL), Math.floor(p.z / CELL)].join('|');
     (groups.get(key) || groups.set(key, []).get(key)).push(m);
   }
-  let pieces = 0, merged = 0;
+  let pieces = 0, merged = 0, perf_skip = 0;
   for (const list of groups.values()) {
     if (list.length < 2) continue;
     const vc = plain(list[0].material);
@@ -50,15 +50,24 @@ export function bake(scene, before) {
         for (let i = 0; i < n; i++) { a[i * 3] = col.r * (old ? old.getX(i) : 1); a[i * 3 + 1] = col.g * (old ? old.getY(i) : 1); a[i * 3 + 2] = col.b * (old ? old.getZ(i) : 1); }
         c.setAttribute('color', new THREE.BufferAttribute(a, 3));
       }
+      for (const k of Object.keys(c.attributes)) { // models mix 8-, 16- and 32-bit attributes; merging needs one kind
+        const at = c.attributes[k];
+        if (!(at.array instanceof Float32Array) || at.normalized || at.isInterleavedBufferAttribute) {
+          const f = new Float32Array(at.count * at.itemSize);
+          for (let i = 0; i < at.count; i++) for (let j = 0; j < at.itemSize; j++) f[i * at.itemSize + j] = at.getComponent(i, j);
+          c.setAttribute(k, new THREE.BufferAttribute(f, at.itemSize));
+        }
+      }
+      if (c.attributes.color?.itemSize === 4) { const at = c.attributes.color, f = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) { f[i * 3] = at.getX(i); f[i * 3 + 1] = at.getY(i); f[i * 3 + 2] = at.getZ(i); } c.setAttribute('color', new THREE.BufferAttribute(f, 3)); }
       return c.applyMatrix4(m.matrixWorld);
     });
     const geo = mergeGeometries(geos, false);
     geos.forEach((c) => c.dispose());
-    if (!geo) continue;
+    if (!geo) { perf_skip++; continue; }
     const big = new THREE.Mesh(geo, vc ? toonVC() : list[0].material);
     big.castShadow = list[0].castShadow; big.receiveShadow = list[0].receiveShadow; big.matrixAutoUpdate = false;
     scene.add(big); pieces++; merged += list.length;
     for (const m of list) { if (m.children.length) m.geometry = EMPTY; else m.parent.remove(m); }
   }
-  return { merged, pieces };
+  return { merged, pieces, failed: perf_skip };
 }
