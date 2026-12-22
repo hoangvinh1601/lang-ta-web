@@ -9,7 +9,7 @@ input { border: 3px solid var(--ink); border-radius: 12px; padding: .45em .7em; 
 [hidden] { display: none !important; }
 .screen { position: absolute; inset: 0; background: rgba(40, 90, 60, .35); backdrop-filter: blur(3px); padding: max(16px, env(safe-area-inset-top)) 16px 16px; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .logo { font-size: clamp(48px, 12vw, 96px); margin: 8vh 0 0; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke; text-shadow: 0 6px 0 var(--ink); letter-spacing: 1px; }
-.tag { margin: 0; font-weight: 700; background: #ffffffcc; padding: .3em .9em; border-radius: 99px; }
+.tagline { margin: 0; font-weight: 700; background: #ffffffcc; padding: .3em .9em; border-radius: 99px; }
 .modes { display: grid; gap: 14px; width: min(420px, 100%); margin-top: 3vh; }
 .modes button { font-size: 1.25em; padding: .8em; text-align: left; }
 .modes button small { display: block; font-size: .65em; font-weight: 600; opacity: .75; }
