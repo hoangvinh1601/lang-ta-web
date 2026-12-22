@@ -146,6 +146,7 @@ export function createVillageView(canvas) {
       for (let i = 0; i < 6 && !view.firstPerson; i++) { const k = i / 6, b = nearBuilding(camera.position.x + (p.x - camera.position.x) * k, camera.position.z + (p.z - camera.position.z) * k); if (b && camera.position.y + (p.y - camera.position.y) * k < 6.5) hide.add(b); }
       for (const [P, roof] of live.roofs) roof.visible = !hide.has(P);
     }
+    const sm = stage.renderer.shadowMap; sm.autoUpdate = false; sm.needsUpdate = (perf.frame = (perf.frame || 0) + 1) % 2 === 0; // shadows redrawn every other frame
     stage.renderer.render(scene, camera);
     const inf = stage.renderer.info; perf.fps += ((dt > 0 ? 1 / dt : 60) - perf.fps) * 0.05; // what the frame cost, for tests and the debug line
     perf.slow = Math.max(0, (perf.slow || 0) + (perf.fps < 40 ? dt : -dt * 0.5)); // under 40 fps for 3 s: step the quality down

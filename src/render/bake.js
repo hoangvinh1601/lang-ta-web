@@ -2,13 +2,16 @@
 // 40 m square, so the GPU draws a few hundred big pieces instead of thousands of small ones.
 // What moves or hides (roofs, the swing seat, the bell, gate leaves, NPCs, ripples) is left alone:
 // the caller passes those as `keep`, and anything whose place changes between two looks is skipped too.
-import { THREE } from './models.js';
+import { THREE, toonVC } from './models.js';
 import { mergeGeometries } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js';
 
 const CELL = 40;
 const KEEP = ['position', 'normal', 'uv', 'color'];
 const EMPTY = new THREE.BufferGeometry(); // a mesh that still carries children keeps its place but draws nothing
 EMPTY.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); EMPTY.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0);
+
+// a toon material with no picture and nothing see-through: its colour can live in the vertices
+const plain = (mat) => mat.isMeshToonMaterial && !mat.map && !mat.transparent && mat.side !== THREE.BackSide;
 
 // Meshes under `roots` that may be merged, with their world matrix now.
 export function snapshot(roots, keep) {
@@ -29,20 +32,30 @@ export function bake(scene, before) {
     if (!m.parent || !m.visible) continue;
     let up = m.parent, shown = true; while (up) { if (!up.visible) shown = false; up = up.parent; }
     if (!shown || !m.matrixWorld.equals(was)) continue;
-    const g = m.geometry, attrs = KEEP.filter((k) => g.attributes[k]).join(',');
+    const g = m.geometry, vc = plain(m.material), attrs = vc ? 'position,normal,color' : KEEP.filter((k) => g.attributes[k]).join(',');
     if (!g.attributes.normal) continue;
     const p = new THREE.Vector3().setFromMatrixPosition(m.matrixWorld);
-    const key = [m.material.uuid, attrs, !!g.index, m.castShadow, m.receiveShadow, Math.floor(p.x / CELL), Math.floor(p.z / CELL)].join('|');
+    const key = [vc ? 'vc' : m.material.uuid, attrs, !!g.index, m.castShadow, m.receiveShadow, Math.floor(p.x / CELL), Math.floor(p.z / CELL)].join('|');
     (groups.get(key) || groups.set(key, []).get(key)).push(m);
   }
   let pieces = 0, merged = 0;
   for (const list of groups.values()) {
     if (list.length < 2) continue;
-    const geos = list.map((m) => { const c = m.geometry.clone(); for (const k of Object.keys(c.attributes)) if (!KEEP.includes(k)) c.deleteAttribute(k); c.morphAttributes = {}; return c.applyMatrix4(m.matrixWorld); });
+    const vc = plain(list[0].material);
+    const geos = list.map((m) => {
+      const c = m.geometry.clone(); c.morphAttributes = {};
+      for (const k of Object.keys(c.attributes)) if (!KEEP.includes(k) || (vc && k === 'uv')) c.deleteAttribute(k);
+      if (vc) { // the material's colour moves into the vertices, so every plain-coloured piece shares one material
+        const n = c.attributes.position.count, col = m.material.color, old = c.attributes.color, a = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { a[i * 3] = col.r * (old ? old.getX(i) : 1); a[i * 3 + 1] = col.g * (old ? old.getY(i) : 1); a[i * 3 + 2] = col.b * (old ? old.getZ(i) : 1); }
+        c.setAttribute('color', new THREE.BufferAttribute(a, 3));
+      }
+      return c.applyMatrix4(m.matrixWorld);
+    });
     const geo = mergeGeometries(geos, false);
     geos.forEach((c) => c.dispose());
     if (!geo) continue;
-    const big = new THREE.Mesh(geo, list[0].material);
+    const big = new THREE.Mesh(geo, vc ? toonVC() : list[0].material);
     big.castShadow = list[0].castShadow; big.receiveShadow = list[0].receiveShadow; big.matrixAutoUpdate = false;
     scene.add(big); pieces++; merged += list.length;
     for (const m of list) { if (m.children.length) m.geometry = EMPTY; else m.parent.remove(m); }
