@@ -171,7 +171,8 @@ export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { //
     fragmentShader: 'varying float h; void main(){ vec3 top=vec3(.32,.66,.98), mid=vec3(.62,.86,1.), low=WARM; gl_FragColor=vec4(mix(mix(low,mid,smoothstep(0.,.25,h)),top,smoothstep(.25,.9,h)),1.); }',
   }));
   sky.material.fragmentShader = sky.material.fragmentShader.replace('WARM', warm ? 'vec3(.99,.9,.74)' : 'vec3(.93,.97,1.)');
-  scene.add(sky);
+  sky.frustumCulled = false; sky.onBeforeRender = (r, sc, cam) => { sky.position.copy(cam.position); sky.updateMatrixWorld(); }; // centred on the camera, so the far plane never cuts a hole in it
+  scene.add(sky); scene.background = new THREE.Color(0x52a8f5);
   scene.add(new THREE.HemisphereLight(warm ? 0xfff0d6 : 0xdff4ff, warm ? 0x9fc85e : 0x8fcf6a, 1.4));
   const sun = new THREE.DirectionalLight(warm ? 0xffdca8 : 0xfff1d6, warm ? 2.5 : 2.2);
   sun.castShadow = true;
@@ -196,7 +197,6 @@ export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { //
     follow(x, z, dt) {
       t += dt;
       sun.position.set(x + 18, 30, z + 12); sun.target.position.set(x, 0, z);
-      sky.position.set(x, 0, z);
       for (const c of clouds) { c.position.x += dt * 1.2; if (c.position.x > x + 90) c.position.x = x - 90; }
       for (const f of tickers) f(dt);
       sea.position.y = -0.7 + Math.sin(t * 0.8) * 0.05;
