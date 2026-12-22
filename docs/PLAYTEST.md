@@ -60,6 +60,21 @@ Máy kiểm: Chrome trên máy bạn (Intel Iris Xe, màn 1536×730, phóng 125%
 | W8 | Kiểm toàn bộ | Web 70/70, Godot 26/26 + chạy thử làng và trò chơi, 1.000 người chơi: 0 lỗi, 0 rớt, độ trễ p95 75 ms | Chạy lại sau sửa | Đạt |
 | W9 | Điện thoại thật | Không có máy | | Chưa kiểm |
 
+## 1e. Vòng 15 (22/12 trưa): góp ý của bạn, kiểm lại từng dòng
+Máy kiểm: Chrome trên máy bạn (Intel Iris Xe, 1536×730, phóng 125%), ảnh dựng Godot trên máy chủ (OpenGL và Vulkan Forward+).
+
+| # | Góp ý | Nguyên nhân / cách sửa | Cách kiểm | Kết quả |
+|---|---|---|---|---|
+| X1 | Cử động như khối | Da gắn xương cứng theo khối: dựng lại bằng trọng số mềm (heat), hàn mép, vùng đầu chỉ theo đầu/cổ. Chân bước rộng hơn 1,3–1,4 lần | Ảnh tư thế 8 động tác, 2 chibi | Pass |
+| X2 | Con chó nhảy lò cò | Thay chó vẽ tay bằng chó Shiba Quaternius (CC0), có đi, phi, đứng | Ảnh Godot giữa lúc Tũn chạy: chó phi theo | Pass (web + Godot) |
+| X3 | Di chuyển nhòe, lag | (1) Tốc độ 6 m/giây nhưng chân chạy clip đi bộ: chân trượt. Nay chạy 4,2 m/giây, clip chạy tăng tốc theo tốc độ (đo bằng tests/_stride.gd), Shift chạy nhanh 5,8. (2) Web: bóng chỉ vẽ cách khung, nay vẽ mỗi khung khi chạy. (3) Web: nền cỏ có sợi 1 điểm ảnh rung khi đi, đã bỏ. (4) Godot: camera đuổi theo trễ, nay đi liền với nhân vật | Chơi bằng phím trong Chrome, ảnh giữa lúc chạy | Pass |
+| X4 | Godot lag, đi không đúng ý | Đi theo hướng camera, tăng tốc và dừng êm. Đo trong Chrome: W 3,3 giây đi 13,5 m đúng hướng. Khung hình 32–35 (cảnh gần như trống vẫn chỉ 43): giới hạn của Godot chạy trên trình duyệt, MSAA không ảnh hưởng | Đo trong Chrome | Pass điều khiển; khung hình giới hạn ở trình duyệt |
+| X5 | Godot chưa khác web | Thêm: nước gợn sóng lấp lánh, mây trôi, chim én, bướm. Bản Windows chuyển Forward+: bóng mềm tiếp xúc, ánh sáng dội, ánh rực nhẹ, cảnh xa nhòe | Ảnh so sánh OpenGL và Forward+ | Pass (bản Windows chưa chạy trên máy Windows thật) |
+| X6 | Web: lỗ đen trên trời ở màn mở đầu (tìm thấy khi kiểm) | Vòm trời đặt quanh làng bị mặt phẳng xa cắt; nay đặt quanh camera | Chrome | Pass |
+| X7 | NPC Godot thiếu động tác (tìm thấy khi kiểm) | Dữ liệu xuất sang Godot thiếu các cờ câu cá, thả diều, xe đạp, chó: nay xuất đủ | village_smoke | Pass |
+
+Hồi quy: web 70/70, Godot 26/0, village_smoke, folk_smoke, 996 người chơi 0 lỗi (p95 75 ms), camera 5 chỗ (tường, mái hiên, trong nhà, đình, cây đa).
+
 ## 2. Người chơi – góp ý (đối chiếu dữ liệu thị trường)
 | # | Góp ý | Dựa vào | Ưu tiên |
 |---|-------|---------|---------|
