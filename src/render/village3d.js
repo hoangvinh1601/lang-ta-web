@@ -12,6 +12,7 @@ export function createVillageView(canvas) {
   const stage = createStage(canvas, { shadowSpan: 30, warm: true });
   const { scene, camera } = stage;
   const loaded = build(scene);
+  Object.defineProperty(perf, 'scene', { value: scene, configurable: true }); // for the debug console, not saved
   const npcs = new Map();
   for (const n of NPCS) {
     const g = new THREE.Group(), c = chibi({ ...n.look, ring: null });
