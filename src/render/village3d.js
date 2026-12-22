@@ -101,7 +101,7 @@ export function createVillageView(canvas) {
       g.position.set(q.x, groundY(q.x, q.z), q.z);
       const near = !busy && Math.hypot(s.player.x - q.x, s.player.z - q.z) < 6;
       g.rotation.y = moving ? q.face : near ? Math.atan2(s.player.x - q.x, s.player.z - q.z) : q.face;
-      animateChibi(g.userData.body, t, false, npcMove(n, moving, busy));
+      animateChibi(g.userData.body, t, false, npcMove(n, moving, busy), moving ? n.move.speed || 1 : 0);
       g.userData.anim?.(t, busy);
     }
     for (const p of plots.values()) if (p.mark) { p.mark.rotation.y = t * 2; p.mark.position.y = 1.4 + Math.sin(t * 3) * 0.12; }
@@ -112,7 +112,7 @@ export function createVillageView(canvas) {
     const y = s.player.swim ? -0.95 + Math.sin(t * 4) * 0.06 : s.player.ride ? 0.95 : s.player.wade ? -0.45 : s.seatY ?? (s.lift || 0) + feet;
     if (s.seat?.face != null) cam.face = s.seat.face;
     player.position.set(s.player.x, y, s.player.z); player.rotation.y = cam.face;
-    animateChibi(player, t, s.moving && !s.seat, s.working ? 'interact-right' : s.player.ride || s.seat ? 'sit' : null);
+    animateChibi(player, t, s.moving && !s.seat, s.working ? 'interact-right' : s.player.ride || s.seat ? 'sit' : null, s.speed || 0);
     mount.visible = !!s.player.ride; mount.position.set(s.player.x, 0, s.player.z); mount.rotation.y = cam.face;
     animateBuffalo(mount, s.moving); tickHerd(t);
     for (const b of targets) { b.rotation.y = t * 2; b.position.y = 7 + Math.sin(t * 3) * 0.3; }
@@ -150,7 +150,7 @@ export function createVillageView(canvas) {
       { const b = !view.firstPerson && nearBuilding(camera.position.x, camera.position.z); if (b && camera.position.y < 6.5) hide.add(b); } // only the roof the camera is inside lifts away, whole; one merely in between stays
       for (const [P, roof] of live.roofs) roof.visible = !hide.has(P);
     }
-    const sm = stage.renderer.shadowMap; sm.autoUpdate = false; sm.needsUpdate = (perf.frame = (perf.frame || 0) + 1) % 2 === 0; // shadows redrawn every other frame
+    const sm = stage.renderer.shadowMap; sm.autoUpdate = false; sm.needsUpdate = s.moving || (perf.frame = (perf.frame || 0) + 1) % 2 === 0; // every frame while you move (a stale shadow trails and smears), every other frame standing still
     stage.renderer.render(scene, camera);
     const inf = stage.renderer.info; perf.fps += ((dt > 0 ? 1 / dt : 60) - perf.fps) * 0.05; // what the frame cost, for tests and the debug line
     perf.slow = Math.max(0, (perf.slow || 0) + (perf.fps < 40 ? dt : -dt * 0.5)); // under 40 fps for 3 s: step the quality down

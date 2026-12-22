@@ -2,7 +2,7 @@ import { openSettings } from './settings.js';
 import { progress } from '../game/daily.js';
 // First screen: walk around the village, talk to villagers, Tí Lém opens Caro.
 import { createVillageView } from '../render/village3d.js';
-import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, stepPlayer, nearestNpc, activity } from '../game/village.js';
+import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, stepPlayer, SPEED, SPRINT, nearestNpc, activity } from '../game/village.js';
 import { drawMinimap } from '../render/minimap.js';
 import { keys, makeStick, steer, dragToTurn } from './input.js';
 import { GAMES } from '../core/modes.js';
@@ -155,6 +155,8 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       s.vel.x += (mx - s.vel.x) * k; s.vel.z += (mz - s.vel.z) * k;
       s.moving = Math.hypot(s.vel.x, s.vel.z) > 0.08;
       if (s.moving && !s.player.swim && !s.player.ride && (stepT -= dt) <= 0) { sound('step', 0.25); stepT = 0.36; }
+      s.player.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      s.speed = Math.hypot(s.vel.x, s.vel.z) * (s.player.sprint ? SPRINT : SPEED) * (s.player.wade || s.player.swim ? 0.55 : 1);
       const step = stepPlayer(s.player, s.seat ? 0 : s.vel.x, s.seat ? 0 : s.vel.z, dt, s.t); // seated: the action button gets you up
       s.player = step.p;
       if (s.player.wade && s.moving && (splashT -= dt) <= 0) { sound('splash', 0.35); splashT = 0.5; }

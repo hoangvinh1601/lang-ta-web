@@ -4,7 +4,8 @@ import { SPOTS } from './life.js';
 export const RADIUS = 92;            // walkable island
 export const SPAWN = { x: 0, z: 41, face: Math.PI }; // far enough inside the gate that the camera starts at full distance
 export const TALK_RANGE = 4;
-export const SPEED = 6;
+export const SPEED = 4.2; // a chibi's jog: the run clip at 2.6x keeps the feet planted
+export const SPRINT = 5.8; // holding Shift
 export const BODY = 0.7;             // radius of a person
 export const RIVER = { x0: 38, x1: 44, bridge: 2.2 }; // river band, bridge at z in [-bridge, bridge]
 
@@ -292,7 +293,7 @@ export function stepPlayer(p, mx, mz, dt, t = 0) {
   const len = Math.hypot(mx, mz);
   if (len > 1) { mx /= len; mz /= len; }
   if (len > 0.05) q.face = Math.atan2(mx, mz);
-  const speed = SPEED * (p.swim || p.wade ? 0.55 : p.ride ? 1.5 : 1); // swimming and wading are slow, the buffalo is quick
+  const speed = (p.sprint ? SPRINT : SPEED) * (p.swim || p.wade ? 0.55 : p.ride ? 1.5 : 1); // swimming and wading are slow, the buffalo is quick
   q.x += (mx * speed + (q.kx || 0)) * dt; q.z += (mz * speed + (q.kz || 0)) * dt;
   q.kx = (q.kx || 0) * Math.max(0, 1 - dt * 5); q.kz = (q.kz || 0) * Math.max(0, 1 - dt * 5);
   const d0 = Math.hypot(q.x, q.z);

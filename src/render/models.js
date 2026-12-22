@@ -78,14 +78,14 @@ const PAINT = {
     for (let r = 8; r < 128; r += 16) { x.beginPath(); for (let c = 0; c <= 128; c += 8) x.lineTo(c, r + Math.sin((c + r * 3) / 12) * 3); x.stroke(); }
     for (let i = 0; i < 30; i++) { x.fillStyle = '#ffffff88'; x.fillRect((i * 43) % 128, (i * 71) % 128, 3, 1); }
   },
-  meadow(x) { // soft light and dark patches plus scattered blades, placed at random so no rows show
+  meadow(x) { // soft light and dark patches, placed at random so no rows show
     let seed = 5; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 128;
     for (let i = 0; i < 22; i++) {
       const cx = r(), cy = r(), rad = 14 + r() / 5, g = x.createRadialGradient(cx, cy, 1, cx, cy, rad);
       g.addColorStop(0, i % 2 ? '#a3e07f55' : '#5fae4855'); g.addColorStop(1, '#00000000');
       x.fillStyle = g; for (const [dx, dy] of [[0, 0], [128, 0], [-128, 0], [0, 128], [0, -128]]) { x.save(); x.translate(dx, dy); x.fillRect(-dx, -dy, 128, 128); x.restore(); }
     }
-    for (let i = 0; i < 700; i++) { x.fillStyle = ['#6fbf55', '#8fd96c', '#5aa848', '#a5e284'][i % 4]; x.fillRect(r(), r(), 1, 2 + (i % 3)); }
+    // no single-pixel blades: at 3 cm wide on the ground they shimmered and smeared as you walked; tufts are real models
   },
   grass(x) {
     for (let i = 0; i < 700; i++) { x.fillStyle = ['#79c95c', '#8fd96c', '#6cbf52', '#9be07a'][i % 4]; x.fillRect((i * 53) % 128, (i * 97) % 128, 2, 4); }
@@ -546,8 +546,8 @@ export function headGear(head, { hat = 'none', hair = 0x3b2a1e, hairStyle, beard
 }
 
 // Walk cycle: swing arms and legs, small bounce. Idle: gentle breathing.
-export function animateChibi(c, t, moving, act) {
-  if (c.userData.mixer) return people.animate(c, t, moving, act);
+export function animateChibi(c, t, moving, act, speed = 0) {
+  if (c.userData.mixer) return people.animate(c, t, moving, act, speed);
   const { arms, legs, head } = c.userData, s = moving ? Math.sin(t * 12) * 0.6 : 0;
   arms[0].rotation.x = s; arms[1].rotation.x = -s;
   legs[0].rotation.x = -s * 0.8; legs[1].rotation.x = s * 0.8;

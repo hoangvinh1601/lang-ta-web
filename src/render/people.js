@@ -57,10 +57,13 @@ function makeChibi(l = {}, g = new THREE.Group()) {
 }
 
 // Walk when moving, idle otherwise; act names another clip (sit, pick-up, interact-right, ...).
-function animate(c, t, moving, act) {
+// metres a second each stepping clip covers at 1x (the chibis' short legs, measured in the Godot build's tests/_stride.gd)
+const CLIP_SPEED = { run: 1.6, walk: 0.45, carry: 0.43, sprint: 2 };
+function animate(c, t, moving, act, speed = 0) {
   const u = c.userData, dt = u.last === null ? 0 : Math.min(0.1, Math.max(0, t - u.last)); u.last = t;
-  const want = u.actions[act] ? act : moving ? 'walk' : 'idle';
-  if (want !== u.cur) { u.actions[want].reset().fadeIn(0.2).play(); u.actions[u.cur].fadeOut(0.2); u.cur = want; }
+  const want = u.actions[act] ? act : moving ? 'run' : 'idle';
+  if (want !== u.cur) { u.actions[want].reset().fadeIn(0.15).play(); u.actions[u.cur].fadeOut(0.15); u.cur = want; }
+  u.actions[want].timeScale = speed > 0 && CLIP_SPEED[want] ? Math.min(3, Math.max(0.7, speed / CLIP_SPEED[want])) : 1; // feet keep pace with the ground
   u.mixer.update(dt);
 }
 
