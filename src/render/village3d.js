@@ -137,6 +137,8 @@ export function createVillageView(canvas) {
       for (const [P, roof] of live.roofs) roof.visible = !hide.has(P);
     }
     stage.renderer.render(scene, camera);
+    const inf = stage.renderer.info; perf.fps += ((dt > 0 ? 1 / dt : 60) - perf.fps) * 0.05; // what the frame cost, for tests and the debug line
+    Object.assign(perf, { calls: inf.render.calls, tris: inf.render.triangles, geos: inf.memory.geometries, pr: stage.renderer.getPixelRatio(), objects: scene.children.length });
   }
 
   function screenPos(x, y, z) {
@@ -391,6 +393,7 @@ function houseExtras(P) { // the yard in front, and the rent sign
   if (P.rent) { g.add(signBoard('CHO THUÊ · 20 XU', 3.4, 0, 2.2, 5.2)); g.add(part(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), 0x7a4b1f, 0, 1.1, 5.1)); }
   return g;
 }
+export const perf = (globalThis.langtaPerf = { fps: 60 });
 export const live = { roofs: new Map(), swings: [], bells: [], gates: [] }; // parts that move or hide, found once the kit loads
 // Round water with a sandy bank, flowing ripples (the đình pond, the pagoda's pond).
 function pondOf(r, bank = 0.8) {
