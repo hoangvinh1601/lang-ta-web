@@ -75,6 +75,20 @@ Máy kiểm: Chrome trên máy bạn (Intel Iris Xe, 1536×730, phóng 125%), �
 
 Hồi quy: web 70/70, Godot 26/0, village_smoke, folk_smoke, 996 người chơi 0 lỗi (p95 75 ms), camera 5 chỗ (tường, mái hiên, trong nhà, đình, cây đa).
 
+## 1f. Vòng 16 (22/12 chiều): làm đẹp theo ảnh tham khảo (phong cách mô hình đồ chơi)
+Tham khảo phong cách (không chép): khối bo tròn như đất nặn, cửa sổ sáng ấm, viền sáng, bóng mềm, nhiều chi tiết nhỏ.
+
+| # | Việc | Cách làm | Cách kiểm | Kết quả |
+|---|---|---|---|---|
+| Y1 | Khối bo tròn | Bộ nhà làng (nhà, đình, trường, sạp, cổng, giếng...) bo 1 nấc ở cạnh khối to, pháp tuyến theo diện tích; thanh mảnh giữ nguyên. Tổng mặt 6.532 lên 11.488 | Ảnh trưng bày nhà tranh và đình | Pass |
+| Y2 | Sáng ấm | Ô cửa sổ phát sáng vàng, đèn lồng đỏ ở hiên nhà và đình; nắng ấm, nền trời mát | Ảnh OpenGL và Forward+ | Pass |
+| Y3 | Chất liệu đất nặn | Bóng mềm, viền sáng ấm quanh nhà và người | Ảnh | Pass |
+| Y4 | Chi tiết nhỏ | Chậu hoa ở hiên, chậu quất hai bên bậc đình | Ảnh | Pass |
+| Y5 | Giao diện | Chữ Nunito (OFL, đủ dấu tiếng Việt), nút bo tròn, bóng mềm, nổi khi rê chuột, lún khi bấm; chữ trên đầu dân làng cùng kiểu | Chrome | Pass |
+| Y6 | Bản web | Cùng bộ nhà mới, cửa sổ và đèn lồng sáng | Chrome: 50 khung hình | Pass |
+
+Hồi quy: web 70/70, Godot 26/0, village_smoke, folk_smoke, camera 5 chỗ. Chrome: Godot 32 khung hình (như vòng 15), web 50.
+
 ## 2. Người chơi – góp ý (đối chiếu dữ liệu thị trường)
 | # | Góp ý | Dựa vào | Ưu tiên |
 |---|-------|---------|---------|
