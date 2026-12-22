@@ -80,8 +80,8 @@ export function kitInstances(name, list, maxTris = 120) {
   if (!p || !list.length) return null;
   const g = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   p.scene.updateMatrixWorld(true);
-  const cells = new Map(); // one batch per 60 m square, so the camera skips the batches it can't see
-  for (const c of list) { const key = `${Math.floor(c.x / 60)},${Math.floor(c.z / 60)}`; (cells.get(key) || cells.set(key, []).get(key)).push(c); }
+  const cells = new Map(); // one batch per 90 m square, so the camera skips the batches it can't see
+  for (const c of list) { const key = `${Math.floor(c.x / 90)},${Math.floor(c.z / 90)}`; (cells.get(key) || cells.set(key, []).get(key)).push(c); }
   p.scene.traverse((o) => {
     if (!o.isMesh) return;
     const geo = lowPoly(o.geometry, maxTris);
