@@ -1,52 +1,57 @@
-// Animated villagers: the rigged Tripo3D chibi (below), with the shirt colour of their look and real clips.
+// Animated villagers: sculpted chibis dressed from their look, with motion-capture clips.
 // Until the files load, chibi() draws the simple shapes; then every chibi already made is upgraded in place.
-import { THREE, people, headGear } from './models.js';
+import { THREE, people } from './models.js';
+import { pieces, colours, FACE, ON_HEAD } from '../game/dress.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneRig } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/SkeletonUtils.js';
 
 const BASE = new URL('../../assets/models/animals/', import.meta.url);
 
-// Which body: an explicit look.body, else guessed from the clothes and hair.
-const isFemale = (l) => l.body ? l.body === 'nu' : ['ao-dai', 'tu-than'].includes(l.outfit) || ['bim', 'dai', 'bui'].includes(l.hairStyle);
-
-// The Tripo3D chibi, rigged in Blender by lang-ta-godot/tools/rig_chibi.py: one boy, one girl, their own clips
-// (idle, walk, run, sit, pull, holding-both, interact-right, jump, wave, climb). The shirt takes the look's colour.
+// The villagers: assets/models/rig/chibi.glb (sculpted by lang-ta-godot/tools/chibi_build.py) holds one skeleton, its
+// moves, and closed pieces: head, faces, hair, clothes, hats. A look picks its pieces and colours (game/dress.js);
+// here they become one coloured mesh, so each villager is a single draw with nothing painted from a picture.
 const RIG = new URL('../../assets/models/rig/', import.meta.url);
-const CHIBI_H = 1.75;                     // a head shorter than a door
-const SHIRT_HUE = { nam: 0.55, nu: 0.92 };  // the colour each shirt is painted in
-const rigs = {}, shirts = new Map();
-function shirtTexture(kind, hex) { // the model's picture with the shirt repainted (hue swap on the shirt's own colour)
-  const key = `${kind}:${hex}`; if (shirts.has(key)) return shirts.get(key);
-  const src = rigs[kind].map.image, cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
-  const cx = cv.getContext('2d'); cx.drawImage(src, 0, 0); const img = cx.getImageData(0, 0, cv.width, cv.height), d = img.data;
-  const to = new THREE.Color(hex), hsl = {}, c = new THREE.Color();
-  for (let i = 0; i < d.length; i += 4) {
-    c.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255); c.getHSL(hsl);
-    const dh = Math.abs(((hsl.h - SHIRT_HUE[kind] + 1.5) % 1) - 0.5);
-    if (dh > 0.09 || hsl.s < 0.18) continue;
-    const m = Math.min(1, (0.09 - dh) / 0.04) * Math.min(1, (hsl.s - 0.18) / 0.14), v = Math.max(d[i], d[i + 1], d[i + 2]) / 255 / 0.85;
-    d[i] += (Math.min(255, to.r * 255 * v) - d[i]) * m; d[i + 1] += (Math.min(255, to.g * 255 * v) - d[i + 1]) * m; d[i + 2] += (Math.min(255, to.b * 255 * v) - d[i + 2]) * m;
+const CHIBI_H = 1.72;                     // a head shorter than a door (the hat goes on top)
+let rig = null; const dressed = new Map();
+const matte = new THREE.MeshLambertMaterial({ vertexColors: true });
+matte.onBeforeCompile = (s) => { // shade never goes black, and a soft rim of light like a lit clay toy
+  s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * ( 0.20 + 0.32 * pow( 1.0 - max( dot( normal, normalize( vViewPosition ) ), 0.0 ), 3.0 ) );\n#include <opaque_fragment>');
+};
+function dress(l) {
+  const names = pieces(l), col = colours(l), key = JSON.stringify([names, col, l.face]);
+  if (dressed.has(key)) return dressed.get(key);
+  const parts = names.flatMap((n) => Object.entries(rig.pieces[n]).map(([slot, g]) => ({ n, slot, g }))), c = new THREE.Color();
+  const out = new THREE.BufferGeometry(), count = parts.reduce((s, p) => s + p.g.attributes.position.count, 0), colour = new Float32Array(count * 3);
+  for (const [name, T] of [['position', Float32Array], ['normal', Float32Array], ['skinIndex', Uint8Array], ['skinWeight', Uint8Array]]) {
+    const size = parts[0].g.attributes[name].itemSize, all = new T(count * size); let at = 0;
+    for (const p of parts) { all.set(p.g.attributes[name].array, at); at += p.g.attributes[name].array.length; }
+    out.setAttribute(name, new THREE.BufferAttribute(all, size, name === 'skinWeight'));
   }
-  cx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(cv); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; shirts.set(key, tex); return tex;
+  const index = [], pos = out.attributes.position.array, k = FACE[l.face]; let base = 0;
+  for (const { n, slot, g } of parts) {
+    const m = g.attributes.position.count; c.set(col[slot]);
+    for (let i = base; i < base + m; i++) {
+      colour.set([c.r, c.g, c.b], i * 3);
+      if (k && ON_HEAD.test(n) && pos[i * 3 + 1] > 0.6) { pos[i * 3] *= k[0]; pos[i * 3 + 1] = 0.6 + (pos[i * 3 + 1] - 0.6) * k[1]; pos[i * 3 + 2] *= k[2]; }
+    }
+    for (const i of g.index.array) index.push(i + base);
+    base += m;
+  }
+  out.setAttribute('color', new THREE.BufferAttribute(colour, 3)); out.setIndex(index);
+  dressed.set(key, out); return out;
 }
 function makeChibi(l = {}, g = new THREE.Group()) {
-  const kind = isFemale(l) ? 'nu' : 'nam', R = rigs[kind];
-  if (!R) return null;
-  const m = cloneRig(R.scene), tall = { thap: 0.9, cao: 1.1 }[l.height] || 1, wide = { gay: 0.88, tron: 1.15 }[l.build] || 1;
+  if (!rig) return null;
+  const m = cloneRig(rig.scene), tall = { thap: 0.9, cao: 1.1 }[l.height] || 1, wide = { gay: 0.88, tron: 1.15 }[l.build] || 1, bones = {};
   m.scale.set(CHIBI_H * wide, CHIBI_H * tall, CHIBI_H * wide);
-  const map = l.shirt != null ? shirtTexture(kind, l.shirt) : R.map, bones = {};
-  m.traverse((o) => { if (o.isSkinnedMesh) { o.material = new THREE.MeshToonMaterial({ map }); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } if (o.isBone) bones[o.name.replace('.', '')] = o; }); // three.js drops the dot: upperarm.L is upperarmL
-  if (kind === 'nu' && ['la', 'quai-thao'].includes(l.hat)) { // her nón lá on the head bone (the boy's is part of his model)
-    const hat = new THREE.Group(); hat.position.set(0, 0.44, 0.01); hat.scale.setScalar(0.38); headGear(hat, { hat: l.hat, strap: false }); bones.head.add(hat);
-  }
+  m.traverse((o) => { if (o.isSkinnedMesh) { o.geometry = dress(l); o.material = matte; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } if (o.isBone) bones[o.name.replace('.', '')] = o; }); // three.js drops the dot: upperarm.L is upperarmL
   g.add(m);
   if (l.ring != null) {
     const r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 28), new THREE.MeshBasicMaterial({ color: l.ring, side: THREE.DoubleSide }));
     r.rotation.x = -Math.PI / 2; r.position.y = 0.04; g.add(r);
   }
   const mixer = new THREE.AnimationMixer(m), actions = {};
-  for (const c of R.clips) actions[c.name] = mixer.clipAction(c);
+  for (const c of rig.clips) actions[c.name] = mixer.clipAction(c);
   actions.idle?.play();
   const ud = g.userData;
   (ud.arms ||= []).splice(0, 2, bones.upperarmR, bones.upperarmL);
@@ -57,8 +62,8 @@ function makeChibi(l = {}, g = new THREE.Group()) {
 }
 
 // Walk when moving, idle otherwise; act names another clip (sit, pick-up, interact-right, ...).
-// metres a second each stepping clip covers at 1x (the chibis' short legs, measured in the Godot build's tests/_stride.gd)
-const CLIP_SPEED = { run: 1.6, walk: 0.45, carry: 0.43, sprint: 2 };
+// metres a second each stepping clip covers at 1x (measured in the Godot build's tests/_stride.gd)
+const CLIP_SPEED = { run: 2.0, walk: 0.5, carry: 0.56, sprint: 2.5 };
 function animate(c, t, moving, act, speed = 0) {
   const u = c.userData, dt = u.last === null ? 0 : Math.min(0.1, Math.max(0, t - u.last)); u.last = t;
   const want = u.actions[act] ? act : moving ? 'run' : 'idle';
@@ -131,12 +136,16 @@ let loading = null;
 export function readyPeople() {
   if (loading) return loading;
   const loader = new GLTFLoader();
-  loading = Promise.all([loader.loadAsync(new URL('trau.glb', BASE).href), ...['nam', 'nu'].map((k) => loader.loadAsync(new URL(`chibi-${k}.glb`, RIG).href)), loader.loadAsync(new URL('cho.glb', BASE).href)]).then(([c, nam, nu, dg]) => {
+  loading = Promise.all([loader.loadAsync(new URL('trau.glb', BASE).href), loader.loadAsync(new URL('chibi.glb', RIG).href), loader.loadAsync(new URL('cho.glb', BASE).href)]).then(([c, body, dg]) => {
     cow = c; shiba = dg;
     people.dog = () => makeDog();
     for (const g of people.dogs) { for (const p of g.userData.parts) g.remove(p); makeDog(g); }
     people.dogs.clear();
-    for (const [k, gl] of [['nam', nam], ['nu', nu]]) { let map = null; gl.scene.traverse((o) => { if (o.isSkinnedMesh) map = o.material.map; }); rigs[k] = { scene: gl.scene, clips: gl.animations, map }; }
+    const meshes = []; body.scene.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
+    rig = { scene: body.scene, clips: body.animations, pieces: {} };
+    for (const o of meshes) (rig.pieces[o.name.replace(/_\d+$/, '')] ||= {})[o.material.name] = o.geometry; // three.js numbers repeated names
+    for (const o of meshes.slice(1)) o.removeFromParent();
+    rig.scene.add(meshes[0]); // one skin on the skeleton; each villager gives it their own geometry
     people.buffalo = () => makeBuffalo();
     for (const g of people.herd) { for (const p of g.userData.parts) g.remove(p); makeBuffalo(g); }
     people.herd.clear();

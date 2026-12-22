@@ -3,11 +3,11 @@ import { AVATAR_OPTIONS, AVATAR_COLORS, normalizeAvatar } from '../game/avatar.j
 import { createPreview } from '../render/preview3d.js';
 
 const TABS = [
-  ['Dáng người', ['body', 'variant', 'height', 'build'], ['skin']],
+  ['Dáng người', ['body', 'height', 'build'], ['skin']],
   ['Khuôn mặt', ['face', 'eyes', 'brows', 'mouth'], []],
   ['Tóc', ['hairStyle'], ['hair']],
   ['Trang điểm', ['blush'], ['lips']],
-  ['Trang phục', ['outfit', 'hat'], ['shirt']],
+  ['Trang phục', ['outfit', 'variant', 'hat'], ['shirt']],
 ];
 const COLOR_LABEL = { skin: 'Màu da', hair: 'Màu tóc', lips: 'Màu môi', shirt: 'Màu áo' };
 
