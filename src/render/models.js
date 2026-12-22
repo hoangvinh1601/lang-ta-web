@@ -349,7 +349,13 @@ function drawnBuffalo() {
   return g;
 }
 
-export function dog() {
+export function dog() { // the Shiba Inu model once it loads; the drawn dog until then
+  const d = people.dog?.();
+  if (d) return d;
+  const g = drawnDog(); g.userData.parts = [...g.children]; people.dogs.add(g);
+  return g;
+}
+function drawnDog() {
   const g = new THREE.Group();
   const b = part(cap(0.2, 0.4), 0xc98a3a, 0, 0.4, 0); b.rotation.x = Math.PI / 2; g.add(b);
   g.add(part(sph(0.22, 10, 8), 0xc98a3a, 0, 0.6, 0.38));
@@ -403,7 +409,7 @@ export function beacon(team) {
 // Original chibi villager in Vietnamese clothes. outfit: 'ba-ba' (áo bà ba + quần dài), 'ao-dai' (áo dài with
 // flower pattern and long front/back panels), 'ba-lo' (kid's tank top + shorts). hat: 'la' | 'coi' | 'khan' | 'none'.
 // Once people.js has loaded the animated characters it fills these in, and every chibi becomes one.
-export const people = { make: null, animate: null, waiting: new Set(), buffalo: null, herd: new Set() };
+export const people = { make: null, animate: null, waiting: new Set(), buffalo: null, herd: new Set(), dog: null, dogs: new Set() };
 
 export function chibi(look = {}) {
   const p = people.make?.(look);

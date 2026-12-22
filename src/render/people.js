@@ -94,6 +94,20 @@ function makeBuffalo(g = new THREE.Group()) {
   herd.add(g);
   return g;
 }
+// Dog: Quaternius Shiba Inu (CC0, via Poly Pizza): walks, gallops, sniffs, with real four-legged gaits
+let shiba = null;
+function makeDog(g = new THREE.Group()) {
+  const m = cloneRig(shiba.scene);
+  m.scale.setScalar(0.24); // the model is about 4 m nose to tail: this makes it a 1 m village dog
+  m.traverse((o) => { if (o.isMesh) { o.material = new THREE.MeshToonMaterial({ color: o.material.color }); o.castShadow = true; o.frustumCulled = false; } });
+  g.add(m);
+  const mixer = new THREE.AnimationMixer(m), actions = {};
+  for (const c of shiba.animations) actions[c.name.replace('-loop', '')] = mixer.clipAction(c);
+  actions.Idle?.play();
+  Object.assign(g.userData, { mixer, actions, cur: 'Idle', want: g.userData.want || 'Idle', last: null });
+  herd.add(g);
+  return g;
+}
 export const BUFF = { hornY: 0.25, hornZ: 0.05 };
 export function animateBuffalo(b, moving) { if (b.userData.mixer) b.userData.want = moving ? 'walk' : 'idle'; }
 export function tickHerd(t) {
@@ -114,8 +128,11 @@ let loading = null;
 export function readyPeople() {
   if (loading) return loading;
   const loader = new GLTFLoader();
-  loading = Promise.all([loader.loadAsync(new URL('trau.glb', BASE).href), ...['nam', 'nu'].map((k) => loader.loadAsync(new URL(`chibi-${k}.glb`, RIG).href))]).then(([c, nam, nu]) => {
-    cow = c;
+  loading = Promise.all([loader.loadAsync(new URL('trau.glb', BASE).href), ...['nam', 'nu'].map((k) => loader.loadAsync(new URL(`chibi-${k}.glb`, RIG).href)), loader.loadAsync(new URL('cho.glb', BASE).href)]).then(([c, nam, nu, dg]) => {
+    cow = c; shiba = dg;
+    people.dog = () => makeDog();
+    for (const g of people.dogs) { for (const p of g.userData.parts) g.remove(p); makeDog(g); }
+    people.dogs.clear();
     for (const [k, gl] of [['nam', nam], ['nu', nu]]) { let map = null; gl.scene.traverse((o) => { if (o.isSkinnedMesh) map = o.material.map; }); rigs[k] = { scene: gl.scene, clips: gl.animations, map }; }
     people.buffalo = () => makeBuffalo();
     for (const g of people.herd) { for (const p of g.userData.parts) g.remove(p); makeBuffalo(g); }

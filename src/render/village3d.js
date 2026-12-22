@@ -241,7 +241,7 @@ function extras(n, g, c) {
   }
   if (n.dogChase) {
     const d = dog(); d.position.set(-1.4, 0, -1.4); g.add(d);
-    return (t) => { d.position.y = Math.abs(Math.sin(t * 14)) * 0.1; };
+    return (t, busy) => { d.userData.want = busy ? 'Gallop' : 'Idle'; }; // gallops after Tũn round the yard, sits by him on his break
   }
   if (n.singing) return (t, busy) => { arms[0].rotation.z = busy ? -0.6 - Math.sin(t * 2) * 0.3 : 0; arms[1].rotation.z = busy ? 0.6 + Math.sin(t * 2) * 0.3 : 0; c.userData.head.rotation.z = busy ? Math.sin(t * 1.5) * 0.1 : 0; };
   if (n.craft) return (t, busy) => { arms[0].rotation.x = arms[1].rotation.x = busy ? -0.9 + Math.sin(t * (n.craft === 'code' ? 18 : 5)) * 0.2 : 0; };
