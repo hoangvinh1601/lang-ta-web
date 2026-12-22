@@ -101,7 +101,7 @@ export function createVillageView(canvas) {
       g.position.set(q.x, groundY(q.x, q.z), q.z);
       const near = !busy && Math.hypot(s.player.x - q.x, s.player.z - q.z) < 6;
       g.rotation.y = moving ? q.face : near ? Math.atan2(s.player.x - q.x, s.player.z - q.z) : q.face;
-      animateChibi(g.userData.body, t, moving && !n.bicycle, n.bicycle || n.paper ? 'sit' : busy && (n.cooking || n.craft) ? 'interact-right' : n.fishing ? 'holding-right' : null);
+      animateChibi(g.userData.body, t, false, npcMove(n, moving, busy));
       g.userData.anim?.(t, busy);
     }
     for (const p of plots.values()) if (p.mark) { p.mark.rotation.y = t * 2; p.mark.position.y = 1.4 + Math.sin(t * 3) * 0.12; }
@@ -143,7 +143,7 @@ export function createVillageView(canvas) {
       stage.follow(p.x, p.z, dt);
       // roofs: the one you are under, and any between the camera and you, lift away
       const hide = new Set(); if (indoors) hide.add(indoors);
-      for (let i = 0; i < 6 && !view.firstPerson; i++) { const k = i / 6, b = nearBuilding(camera.position.x + (p.x - camera.position.x) * k, camera.position.z + (p.z - camera.position.z) * k); if (b && camera.position.y + (p.y - camera.position.y) * k < 6.5) hide.add(b); }
+      { const b = !view.firstPerson && nearBuilding(camera.position.x, camera.position.z); if (b && camera.position.y < 6.5) hide.add(b); } // only the roof the camera is inside lifts away, whole; one merely in between stays
       for (const [P, roof] of live.roofs) roof.visible = !hide.has(P);
     }
     const sm = stage.renderer.shadowMap; sm.autoUpdate = false; sm.needsUpdate = (perf.frame = (perf.frame || 0) + 1) % 2 === 0; // shadows redrawn every other frame
@@ -407,6 +407,17 @@ function houseExtras(P) { // the yard in front, and the rent sign
   const g = new THREE.Group(); g.add(yard(P, true));
   if (P.rent) { g.add(signBoard('CHO THUÊ · 20 XU', 3.4, 0, 2.2, 5.2)); g.add(part(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), 0x7a4b1f, 0, 1.1, 5.1)); }
   return g;
+}
+// What each villager's body does: the motion-capture moves (walk, carry a pole, fish, kneel at the wheel, chat…)
+export function npcMove(n, moving, busy) {
+  if (n.bicycle) return 'sit';
+  if (moving) return n.carryPole ? 'carry' : (n.move?.speed || 1) > 2 ? 'run' : 'walk';
+  if (n.paper) return 'sit';
+  if (n.fishing || n.kite) return 'fish';
+  if (n.craft) return busy ? (n.craft === 'pottery' ? 'kneel-work' : 'interact-right') : 'idle';
+  if (n.cooking) return busy ? 'interact-right' : 'idle';
+  if (n.singing || n.shop) return 'talk';
+  return n.look?.old ? 'fold-arms' : 'idle';
 }
 export const perf = (globalThis.langtaPerf = { fps: 60 });
 export const live = { roofs: new Map(), swings: [], bells: [], gates: [] }; // parts that move or hide, found once the kit loads
