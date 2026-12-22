@@ -45,6 +45,21 @@ Kiểm trên Chrome máy tính, hai link công khai. Chưa kiểm trên điện 
 | V10 | Dùng skill test, kiểm toàn bộ | Web 70/70, Godot 26 test + 2 bài chạy thử làng và trò chơi, 1.000 người chơi: 0 lỗi, 0 rớt, độ trễ p95 72 ms | Chạy lại sau mỗi lần sửa | Đạt |
 | V11 | Điện thoại thật | Không có máy thật | | Chưa kiểm |
 
+## 1d. Vòng 14 (22/12 sáng): góp ý của bạn, kiểm lại từng dòng
+Máy kiểm: Chrome trên máy bạn (Intel Iris Xe, màn 1536×730, phóng 125%).
+
+| # | Góp ý | Nguyên nhân / cách sửa | Cách kiểm | Kết quả |
+|---|-------|------------------------|-----------|---------|
+| W1 | Dân làng cử động giả (kéo co, leo cây, câu cá) | Bộ xương cũ chỉ 11 xương, động tác tự đặt tay. Nay 22 xương và 24 động tác quay thật từ Quaternius Universal Animation Library 1 và 2 (CC0, không tốn credit Meshy/Tripo): đi, chạy, ngồi, nói chuyện, câu cá, cấy, gặt, tưới, gánh, cuốc, ném, khoanh tay… Kéo co và leo cây làm lại | Ảnh từng động tác hai góc; chơi thật bản web | Đạt |
+| W2 | Bản web lag | 1.484 lệnh vẽ mỗi khung. Gộp vật đứng yên theo ô 40 m (màu phẳng dùng chung một vật liệu), trâu 106 phần còn 3, lũy tre và cỏ rút gọn, không vẽ quá tầm sương, tự hạ chất lượng khi chậm | Chrome máy bạn: 26 → 52–55 khung/giây ở chất lượng cao | Đạt |
+| W3 | Godot lag | Đo: chậm ở phần xử lý mỗi khung của Godot trên trình duyệt (cảnh trống cũng chỉ 48 khung/giây). Bỏ đếm nút nặng mỗi giây, dân làng xa đứng yên, gộp thêm vật | Chrome máy bạn: 35–36 khung/giây, khung chậm nhất 39 ms, không giật cục | Đạt một phần: chưa tới 60 |
+| W4 | Godot mờ | Tự giảm nửa độ phân giải khi chậm, rồi phóng to lại. Đã bỏ; thêm khử răng cưa 2x; vẽ thẳng lên màn hình (khung phụ làm xỉn màu) | Ảnh trên Chrome máy bạn | Đạt |
+| W5 | Đồ họa phải rõ, sạch, láng như ảnh low-poly mẫu, không cần kiểu AAA | Godot: bỏ vân ảnh lấm tấm, màu phẳng mờ (matte), trời vẽ, ánh sáng dịu ít tương phản, ít cỏ hơn nhiều hoa hơn | Ảnh nhiều góc: cổng, chợ, nhà, đình | Đạt |
+| W6 | Godot và web giống nhau | Godot nay theo kiểu low-poly màu phẳng có bóng mềm, web giữ kiểu hoạt hình viền đậm; thêm bản Godot cho Windows chạy bằng card đồ họa | Ảnh so sánh; bản Windows build xong (43 MB) | Đạt; bản Windows chưa chạy thử trên máy thật |
+| W7 | Camera lỗi: mái bị cắt, mảng tường chĩa lên | Đầu hồi là một phần tường nên khi giấu mái nó đứng trơ lại; mái giấu cả khi chỉ chắn đường nhìn. Nay đầu hồi đi cùng mái, chỉ giấu nguyên mái khi camera ở trong mái hoặc nhân vật đứng dưới hiên (camera nhìn gần từ trên xuống), cần camera co vào như lò xo, mặt phẳng gần 0,15 m | Vòng kiểm camera: 4 mặt tường, dưới hiên, trong nhà, đình (Godot); dưới hiên, chợ, bờ sông (web) | Đạt |
+| W8 | Kiểm toàn bộ | Web 70/70, Godot 26/26 + chạy thử làng và trò chơi, 1.000 người chơi: 0 lỗi, 0 rớt, độ trễ p95 75 ms | Chạy lại sau sửa | Đạt |
+| W9 | Điện thoại thật | Không có máy | | Chưa kiểm |
+
 ## 2. Người chơi – góp ý (đối chiếu dữ liệu thị trường)
 | # | Góp ý | Dựa vào | Ưu tiên |
 |---|-------|---------|---------|
