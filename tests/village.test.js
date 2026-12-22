@@ -110,21 +110,3 @@ test('nothing solid stands on a road', async () => {
   for (const c of COLLIDERS) for (const [a, b, x, y, w] of ROADS) if (distSeg(c.x, c.z, a, b, x, y) < c.r + w / 2) bad.push(`${c.kind}@${c.x},${c.z}`);
   assert.deepEqual(bad, []);
 });
-
-test('village camera never sits inside a tree, wall or roof', async () => {
-  const { COLLIDERS, cameraSpot, stepPlayer, CAM } = await import('../src/game/village.js');
-  const canopy = { palm: 2.4, bamboo: 1.3, bush: 1, rock: 0.9, banyan: 5, 'fruit-tree': 2 };
-  let bad = 0, seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 3000; i++) {
-    let p = { x: (rnd() - 0.5) * 170, z: (rnd() - 0.5) * 170, face: 0 };
-    p = stepPlayer(p, 0, 0, 0.016).p; // settle out of anything solid
-    const c = cameraSpot(p.x, p.z, rnd() * 6.3);
-    for (const o of COLLIDERS) if (Math.hypot(c.x - o.x, c.z - o.z) < (o.cam || canopy[o.kind] || o.r + 0.4) && c.d > CAM.min) bad++;
-  }
-  assert.equal(bad, 0);
-});
-
-test('village camera never rises above the player when pulled in', async () => {
-  const { cameraSpot, CAM, camHeight } = await import('../src/game/village.js');
-  for (let a = 0; a < 6.3; a += 0.3) { const c = cameraSpot(17.7, 61, a); assert.ok(c.y <= camHeight(CAM.back) + 1e-9 && c.y >= camHeight(CAM.min) - 1e-9); }
-});

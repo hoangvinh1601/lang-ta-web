@@ -267,26 +267,6 @@ export const COLLIDERS = [
   ...NATURE,
 ];
 
-// Third-person camera that never ends up inside a tree, wall or roof: it slides in along its line
-// towards the player, stopping in front of the first obstacle, and lowers with the distance
-// (it never pops up overhead).
-export const CAM = { back: 8.5, min: 2.2 }; // never closer than this: the face must not fill the screen
-export const camHeight = (d) => 2.1 + d * 0.48; // pulled in, it still looks over the nón lá
-const camR = (o) => o.cam || CANOPY[o.kind] || o.r + 0.4;
-const CAM_ONLY = gate ? [{ x: gate.x, z: gate.z, cam: 3.6 }] : []; // the gate roof: walk under it, but the camera must not sit in it
-export function cameraSpot(x, z, yaw) {
-  const bx = -Math.sin(yaw), bz = -Math.cos(yaw);
-  let d = CAM.back;
-  for (const o of [...COLLIDERS, ...CAM_ONLY]) {
-    const R = camR(o) + 0.4, ox = o.x - x, oz = o.z - z, along = ox * bx + oz * bz;
-    if (along < -R || along > d + R) continue;
-    const side2 = ox * ox + oz * oz - along * along;
-    if (side2 >= R * R) continue;
-    d = Math.min(d, Math.max(CAM.min, along - Math.sqrt(R * R - side2)));
-  }
-  return { x: x + bx * d, z: z + bz * d, y: camHeight(d), d };
-}
-
 export function stepPlayer(p, mx, mz, dt, t = 0) {
   const q = { ...p };
   let event = null;

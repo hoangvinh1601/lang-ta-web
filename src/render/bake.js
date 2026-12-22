@@ -3,6 +3,7 @@
 // What moves or hides (roofs, the swing seat, the bell, gate leaves, NPCs, ripples) is left alone:
 // the caller passes those as `keep`, and anything whose place changes between two looks is skipped too.
 import { THREE, toonVC } from './models.js';
+import { veiledVC } from './veil.js';
 import { mergeGeometries } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js';
 
 const CELL = 40;
@@ -36,7 +37,7 @@ export async function bake(scene, before) {
     const g = m.geometry, vc = plain(m.material), attrs = vc ? 'position,normal,color' : KEEP.filter((k) => g.attributes[k]).join(',');
     if (!g.attributes.normal) continue;
     const p = new THREE.Vector3().setFromMatrixPosition(m.matrixWorld), cell = vc ? CELL : CELL * 2.5; // textured models are fewer and spread out: bigger squares
-    const key = [vc ? 'vc' : m.material.uuid, attrs, !!g.index, m.castShadow, m.receiveShadow, Math.floor(p.x / cell), Math.floor(p.z / cell)].join('|');
+    const key = [vc ? 'vc' + (m.material.userData.veil || '') : m.material.uuid, attrs, !!g.index, m.castShadow, m.receiveShadow, Math.floor(p.x / cell), Math.floor(p.z / cell)].join('|');
     (groups.get(key) || groups.set(key, []).get(key)).push(m);
   }
   let pieces = 0, merged = 0, perf_skip = 0;
@@ -68,7 +69,7 @@ export async function bake(scene, before) {
     const geo = mergeGeometries(geos, false);
     geos.forEach((c) => c.dispose());
     if (!geo) { perf_skip++; continue; }
-    const big = new THREE.Mesh(geo, vc ? toonVC() : list[0].material);
+    const big = new THREE.Mesh(geo, !vc ? list[0].material : list[0].material.userData.veil ? veiledVC(list[0].material.userData.veil) : toonVC());
     big.castShadow = list[0].castShadow; big.receiveShadow = list[0].receiveShadow; big.matrixAutoUpdate = false;
     scene.add(big); pieces++; merged += list.length;
     for (const m of list) { if (m.children.length) m.geometry = EMPTY; else m.parent.remove(m); }

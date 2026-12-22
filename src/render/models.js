@@ -156,6 +156,8 @@ export function ripples(r, count = 3) {
 }
 
 // Renderer, sky, light and shadows shared by every 3D screen.
+// where the sun stands, and the two axes of its shadow map
+const SUN = new THREE.Vector3(18, 30, 12), SIDE = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(), UP = SUN.clone().normalize().cross(SIDE);
 export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { // warm: golden afternoon light (the village)
   // powerPreference default: never wake a laptop's second GPU (the switch can flash the whole screen black)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'default' });
@@ -205,7 +207,10 @@ export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { //
     // keep the shadow box around what the camera looks at, clouds drifting
     follow(x, z, dt) {
       t += dt;
-      sun.position.set(x + 18, 30, z + 12); sun.target.position.set(x, 0, z);
+      // the box moves in whole shadow-map pixels only, so the edges of shadows stand still while you walk
+      const px = 2 * shadowSpan / sun.shadow.mapSize.x, a = Math.round((x * SIDE.x + z * SIDE.z) / px) * px, b = Math.round((x * UP.x + z * UP.z) / px) * px, det = SIDE.x * UP.z - SIDE.z * UP.x;
+      const sx = (a * UP.z - b * SIDE.z) / det, sz = (b * SIDE.x - a * UP.x) / det;
+      sun.position.set(sx + SUN.x, SUN.y, sz + SUN.z); sun.target.position.set(sx, 0, sz);
       for (const c of clouds) { c.position.x += dt * 1.2; if (c.position.x > x + 90) c.position.x = x - 90; }
       for (const f of tickers) f(dt);
       sea.position.y = -0.7 + Math.sin(t * 0.8) * 0.05;

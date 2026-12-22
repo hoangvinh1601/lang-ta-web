@@ -7,10 +7,12 @@ import { ITEMS, CROPS, SHOP, SPOTS, SPOT_NAME, SPOT_RANGE, OAQ_SET } from '../sr
 import { GOALS } from '../src/game/daily.js';
 import { WORK, FRUIT_TREES, CLIMB_RANGE, CATCH_ZONE, HOUSES, DOOR_RANGE, VERSES, RENT, BUILD, BUILD_SECONDS } from '../src/game/jobs.js';
 import { DECOR_SLOTS } from '../src/game/life.js';
+import { SOLIDS, COVER } from '../src/game/camera.js';
 const out = process.argv[2] || 'village.json';
 writeFileSync(out, JSON.stringify({
   RADIUS, SPAWN, RIVER, ROADS, PROPS, WALLED, WALL_GAP,
   COLLIDERS: COLLIDERS.map(({ kind, x, z, r, thin }) => ({ kind, x: +x.toFixed(3), z: +z.toFixed(3), r: +r.toFixed(3), ...(thin ? { thin: true } : {}) })), NATURE: NATURE.map(({ kind, x, z, rot, scale, r }) => ({ kind, x, z, rot, scale, r })),
+  CAMERA: { SOLIDS: SOLIDS.map((S) => JSON.parse(JSON.stringify(S, (k, v) => (typeof v === 'number' ? +v.toFixed(4) : v)))), COVER }, // what the camera minds, and the floor of each building that can turn to a veil
   NPCS, // every field (dogChase, fishing, kite, bicycle...): the Godot build picks each villager's moves from them
   ITEMS, CROPS, SHOP, SPOTS, SPOT_NAME, SPOT_RANGE, OAQ_SET, GOALS, DECOR_SLOTS,
   WORK, FRUIT_TREES, CLIMB_RANGE, CATCH_ZONE, HOUSES, DOOR_RANGE, VERSES, RENT, BUILD, BUILD_SECONDS,
