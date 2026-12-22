@@ -96,7 +96,7 @@ export function createVillageView(canvas) {
     for (const n of NPCS) {
       const g = npcs.get(n.id), q = npcPos(n, t), moving = isMoving(n, t), busy = activity(n, t).busy;
       // only draw villagers near the player: the map is large
-      g.visible = Math.hypot(q.x - s.player.x, q.z - s.player.z) < 70;
+      g.visible = Math.hypot(q.x - s.player.x, q.z - s.player.z) < 50;
       if (!g.visible) continue;
       g.position.set(q.x, groundY(q.x, q.z), q.z);
       const near = !busy && Math.hypot(s.player.x - q.x, s.player.z - q.z) < 6;
@@ -149,7 +149,8 @@ export function createVillageView(canvas) {
     stage.renderer.render(scene, camera);
     const inf = stage.renderer.info; perf.fps += ((dt > 0 ? 1 / dt : 60) - perf.fps) * 0.05; // what the frame cost, for tests and the debug line
     perf.slow = Math.max(0, (perf.slow || 0) + (perf.fps < 40 ? dt : -dt * 0.5)); // under 40 fps for 3 s: step the quality down
-    if (perf.slow > 3 && (perf.step || 0) < 3 && t > 6) { perf.step = (perf.step || 0) + 1; stage.lower(perf.step); perf.slow = 0; }
+    perf.age = (perf.age || 0) + dt; // judge only after the models are in and merged
+    if (perf.slow > 3 && (perf.step || 0) < 3 && perf.age > 10) { perf.step = (perf.step || 0) + 1; stage.lower(perf.step); perf.slow = 0; }
     Object.assign(perf, { calls: inf.render.calls, tris: inf.render.triangles, geos: inf.memory.geometries, pr: stage.renderer.getPixelRatio(), objects: scene.children.length });
   }
 
@@ -359,7 +360,7 @@ function build(scene) {
     // lũy tre: every bamboo clump as 6 stems, all drawn as instances
     const stems = KIT.bamboo.map(() => []);
     NATURE.filter((n) => n.kind === 'bamboo').forEach((n, i) => {
-      for (let k = 0; k < 6; k++) { const a = k * 1.05 + n.rot, r = 0.25 + (k % 3) * 0.2; stems[k % 2].push({ x: n.x + Math.cos(a) * r, z: n.z + Math.sin(a) * r, rot: a, h: (5 + ((i * 7 + k * 3) % 5) * 0.6) * n.scale, thin: 0.3 }); }
+      for (let k = 0; k < 4; k++) { const a = k * 1.57 + n.rot, r = 0.25 + (k % 2) * 0.3; stems[k % 2].push({ x: n.x + Math.cos(a) * r, z: n.z + Math.sin(a) * r, rot: a, h: (5 + ((i * 7 + k * 3) % 5) * 0.6) * n.scale, thin: 0.3 }); }
     });
     stems.forEach((list, k) => { const o = kitInstances(KIT.bamboo[k], list); if (o) scene.add(o); });
     // grass tufts and mushrooms on open ground

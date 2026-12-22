@@ -67,15 +67,19 @@ export function kitInstances(name, list) {
   if (!p || !list.length) return null;
   const g = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   p.scene.updateMatrixWorld(true);
+  const cells = new Map(); // one batch per 30 m square, so the camera skips the batches it can't see
+  for (const c of list) { const key = `${Math.floor(c.x / 30)},${Math.floor(c.z / 30)}`; (cells.get(key) || cells.set(key, []).get(key)).push(c); }
   p.scene.traverse((o) => {
     if (!o.isMesh) return;
-    const inst = new THREE.InstancedMesh(o.geometry, o.material, list.length);
-    list.forEach((c, i) => {
-      const k = c.h / p.size.y, th = c.thin || 1;
-      m4.compose(new THREE.Vector3(c.x, -p.minY * k, c.z), q.setFromAxisAngle(up, c.rot), new THREE.Vector3(k * th, k, k * th)).multiply(o.matrixWorld);
-      inst.setMatrixAt(i, m4);
-    });
-    inst.receiveShadow = true; g.add(inst);
+    for (const part of cells.values()) {
+      const inst = new THREE.InstancedMesh(o.geometry, o.material, part.length);
+      part.forEach((c, i) => {
+        const k = c.h / p.size.y, th = c.thin || 1;
+        m4.compose(new THREE.Vector3(c.x, -p.minY * k, c.z), q.setFromAxisAngle(up, c.rot), new THREE.Vector3(k * th, k, k * th)).multiply(o.matrixWorld);
+        inst.setMatrixAt(i, m4);
+      });
+      inst.computeBoundingSphere(); inst.receiveShadow = true; g.add(inst);
+    }
   });
   return g;
 }
