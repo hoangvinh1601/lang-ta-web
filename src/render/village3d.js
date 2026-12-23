@@ -38,29 +38,30 @@ export function createVillageView(canvas) {
   }
   const cam = { yaw: Math.PI, face: 0 }, eye = {}, NONE = new Map(); // what the screen shows, eased towards view and the player
   const ray = new THREE.Raycaster(), v = new THREE.Vector3();
-  const pre = new Set(scene.children), plots = buildSpots(scene), spotGroups = scene.children.filter((c) => !pre.has(c));
-  // Nothing is drawn until the models are in, whatever stands still (two looks 0.4 s apart) is merged into a few big
-  // meshes, and the shaders are compiled in the background. Drawing the loose pieces first cost 2,900 draw calls a frame.
-  let open = false; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const opened = Promise.allSettled([loaded, readyPeople()]).then(async () => {
-    const keep = new Set([...npcs.values(), player, mount, ...targets, ...spotGroups,
-      ...live.roofs.values(), ...live.swings.map((w) => w.seat), ...live.bells.map((b) => b.bell), ...live.gates.map((g) => g.hinge)]);
-    if (plotProp) keep.add(plotProp);
-    const before = snapshot(scene.children.filter((c) => !keep.has(c)), keep);
-    await wait(400);
-    if (!new URLSearchParams(location.search).has('nobake')) Object.assign(perf, await bake(scene, before));
-    await Promise.race([stage.renderer.compileAsync(scene, camera), wait(20000)]);
-    globalThis.langtaGuard?.settle(3); open = true;
-  });
-  ready(KIT.stones).then(() => { // Quaternius pebbles in place of the drawn ones on each Ô ăn quan pile
+  const plots = buildSpots(scene);
+  const pebbles = ready(KIT.stones).then(async () => { // Quaternius pebbles in place of the drawn ones on each Ô ăn quan pile
     for (const p of plots.values()) {
       if (!p.heap) continue;
       const big = p.heap.children.length < 3;
       for (const c of [...p.heap.children]) if (c !== p.mark) p.heap.remove(c);
       if (big) { const o = kitPiece('nature/Rock_Medium_1', { w: 1 }); if (o) p.heap.add(o); continue; }
       for (let k = 0; k < 11; k++) { const top = k >= 7, r = top ? 0.12 : 0.18 + k * 0.05, o = kitPiece(KIT.stones[3 + (k % 4)], { w: 0.36 }); if (!o) break; o.position.set(Math.cos(k * 2.4) * r, top ? 0.07 : 0, Math.sin(k * 2.4) * r); o.rotation.set(top ? 0.3 : 0, k, 0); p.heap.add(o); } // a small heap, not a flat patch
+      const at = p.heap.parent; at.remove(p.heap); await bake(p.heap, snapshot([p.heap], new Set([p.mark]))); at.add(p.heap); // one or two pieces to draw, not eleven
     }
   }).catch(() => {});
+  // Nothing is drawn until the models are in, whatever stands still (two looks 0.4 s apart) is merged into a few big
+  // meshes, and the shaders are compiled in the background. Drawing the loose pieces first cost 2,900 draw calls a frame.
+  let open = false; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const opened = Promise.allSettled([loaded, readyPeople(), pebbles]).then(async () => {
+    const keep = new Set([...npcs.values(), player, mount, ...targets, ...[...plots.values()].flatMap((p) => Object.values(p)), // beds, piers and signs stand still; what grows on them comes and goes
+      ...live.roofs.values(), ...live.swings.map((w) => w.seat), ...live.bells.map((b) => b.bell), ...live.gates.map((g) => g.hinge)]);
+    if (plotProp) keep.add(plotProp);
+    const before = snapshot(scene.children.filter((c) => !keep.has(c)), keep);
+    await wait(400);
+    if (!new URLSearchParams(location.search).has('nobake')) Object.assign(perf, await bake(scene, before));
+    await Promise.race([stage.renderer.compileAsync(scene, camera), wait(20000)]);
+    globalThis.langtaGuard?.settle(3); open = globalThis.langtaOpen = true; // tests measure play from here
+  });
 
   // Show each garden plot as empty soil, a sprout that grows, or a ripe crop.
   function updatePlots(stateOf) {

@@ -17,6 +17,7 @@ Trò chơi dân gian Việt Nam, bản web nhẹ để giới thiệu. Trò đ�
 npm install
 npm run serve      # http://localhost:8080
 npm test           # test tự động
+CHROMIUM=<chromium> node tests/perf/play.mjs web . <thư mục có node_modules>   # báo hỏng khi lúc chơi nặng lên (cần puppeteer-core)
 npm run server     # máy chủ thử ws://localhost:8787
 npm run loadtest -- 400 4 20   # 400 người, đội 4, 20 giây
 ```

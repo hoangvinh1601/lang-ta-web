@@ -139,6 +139,19 @@ Không mở game trên máy người chơi báo lỗi; mọi số đo dưới đ
 | C6 | Bộ nhớ đồ họa tăng sau mỗi ván | Cảnh cũ không trả lại | Trả ngay khi đóng | Chơi đủ 7 kiểu: luôn 3 cảnh sống | Pass |
 | C7 | Godot trên web: máy và card đồ họa phải chờ nhau mỗi khung | Mã trang của Godot hỏi GPU hai câu mỗi khung | `web/glue.js` tự trả lời | Phần việc của máy: 329 còn 5 ms mỗi khung | Pass, chưa biết số khung trên máy thật |
 
+## 1k. Vòng 21 (23/12): giật lúc đang chơi, sửa tận gốc
+Đo bằng `tests/perf/play.mjs` khi đi bộ qua làng ở chất lượng cao nhất, trên máy thử không có card đồ họa: số lệnh vẽ và hiệu ứng dựng thêm là thật ở mọi máy, số khung hình thì không suy ra được.
+| # | Việc | Nguyên nhân | Cách làm | Trước | Sau |
+|---|---|---|---|---|---|
+| D1 | Godot khựng khi cây, mái nhà mờ đi lần đầu, khi chim và mây hiện ra | Card phải dựng chương trình vẽ đúng lúc cần | Dựng sẵn mỗi loại một lần lúc mở làng (`warm_up.gd`), các bộ mờ dùng chung chương trình | 12 lần dựng giữa lúc chơi | 0 |
+| D2 | Godot trên web vẽ cả làng hai lượt | Lượt đo chiều sâu riêng, không có lợi với cảnh này | Tắt lượt đó ở bản web | 402 lệnh, 582 nghìn tam giác mỗi khung | 270 lệnh, 402 nghìn |
+| D3 | Godot rung nhẹ dù đủ khung hình | Bước đi theo đồng hồ lệch sớm muộn từng khung | Làm đều thời gian mỗi khung, không mất giờ | | Mắt người chơi cần xem lại |
+| D4 | Web vẽ từng viên sỏi, bờ ruộng, biển báo | Chưa gộp hình | Gộp hết phần đứng yên trước khi mở làng | 711 lệnh | 644 |
+| D5 | Game nặng lên mà không ai biết | Không có kiểm tra | `play.mjs` (hai bản) báo hỏng khi vượt mức; `shader_kinds.gd` (Godot) đếm số loại bề mặt | | Đã thử: bỏ bản sửa ra thì cả hai bản đều báo FAIL |
+
+Chạy lại toàn bộ: web 81/81, 7 kiểu chơi đều chạy, mất đồ họa không tự tải lại, hai thẻ không chạy cùng lúc; Godot 31/31, soi vật chắn máy quay, chạy thử làng, dân làng, trận 2v2: không lỗi.
+Chưa kiểm tra: máy có card NVIDIA thật, điện thoại thật, Safari, bản Windows trên Windows thật.
+
 ## 2. Người chơi – góp ý (đối chiếu dữ liệu thị trường)
 | # | Góp ý | Dựa vào | Ưu tiên |
 |---|-------|---------|---------|
