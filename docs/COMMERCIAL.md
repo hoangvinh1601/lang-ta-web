@@ -11,7 +11,7 @@ Cách lập danh sách: so với những gì người chơi game "cozy" và ngư
 | 4 | Tạm dừng / về menu bất cứ lúc nào | Không ép người chơi | Có | Có |
 | 5 | Hướng dẫn chơi lần đầu | Người mới cần biết đi, nói chuyện, làm việc | Có | Một phần (cách chơi ghi trên từng trò, danh sách Việc làng) |
 | 6 | Điều khiển cả chuột/phím và cảm ứng | Phần lớn người chơi VN dùng điện thoại | Có | Có |
-| 7 | Ghi công, giấy phép tài sản | Bắt buộc với tài sản CC0/Pixabay/Polygon/Poly Haven | Có | Có |
+| 7 | Ghi công, giấy phép tài sản | Bắt buộc với tài sản CC0/Pixabay/Tripo | Có | Có |
 | 8 | Phiên bản và chính sách dữ liệu | Cửa hàng ứng dụng yêu cầu | Có | Có |
 | 9 | Xoá dữ liệu / chơi lại từ đầu | Quyền của người chơi | Có | Có |
 | 10 | Chạy được trên máy yếu | 54 triệu người chơi VN, đa số điện thoại tầm trung | Có (đồ họa Thấp) | Có (đồ họa Thấp: vẽ 70%, tắt bóng) |
@@ -26,5 +26,4 @@ Godot đã có màn tạo nhân vật, phòng 3D trong nhà và góc nhìn thứ
 ## Nguồn
 - Thị trường game di động VN 2025: khoảng 825 triệu USD, khoảng 54 triệu người chơi, chỉ 7–10% trả tiền – Pocket Gamer.biz.
 - Đánh giá Play Together: khen vui và nhân vật dễ thương; chê văng game, mất kết nối, đồ đắt, hack; muốn thêm kiểu tóc, dáng người, sân nhà tự trang trí – báo cáo Kimola.
-- Poly Haven (polyhaven.com): bề mặt và bầu trời CC0 dùng cho bản Godot.
 - Người chơi cozy: muốn thư giãn, tự chọn nhịp, có tiến bộ nhẹ, hoài niệm, phiên chơi ngắn, điều khiển mượt; sợ giao diện rối và áp lực – Sago.
