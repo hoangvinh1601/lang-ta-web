@@ -2,7 +2,7 @@
 // assets/models/vn: our buildings (lang-ta-godot/tools/village_kit.py), assets/models/cay: our plants (plants_build.py).
 // One clay material draws all of it, so still things merge into a few big meshes (Batch).
 import { THREE, clay } from './models.js';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 
 const BASE = new URL('../../assets/models/', import.meta.url);
 // the same colours as the Godot build's KIT_FLAT

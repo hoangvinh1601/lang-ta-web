@@ -1,7 +1,7 @@
 import { pixelRatio, shadows, level } from '../ui/settings.js';
 // Shared art kit: every 3D screen has the same clean clay look. Smooth matte surfaces, one soft sun, a light rim on
 // round edges, no outlines. Soft shadows, sky dome, drifting clouds. Everything is built from code shapes.
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import * as THREE from '../../vendor/three/three.module.min.js';
 
 export { THREE };
 export const TEAM = { 1: 0x2f80ed, 2: 0xeb4b3d };

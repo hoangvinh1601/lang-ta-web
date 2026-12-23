@@ -2,8 +2,8 @@
 // readyPeople() fetches them all; the game waits for it before it builds anything (ui/app.js).
 import { THREE, blob, clay } from './models.js';
 import { pieces, colours, FACE, ON_HEAD } from '../game/dress.js';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
-import { clone as cloneRig } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/SkeletonUtils.js';
+import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
+import { clone as cloneRig } from '../../vendor/three/utils/SkeletonUtils.js';
 
 const BASE = new URL('../../assets/models/', import.meta.url);
 
