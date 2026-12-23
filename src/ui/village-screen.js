@@ -98,7 +98,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   addEventListener('keydown', (e) => { if (e.code === 'Escape') closePanels(); });
   root.querySelector('#bag-btn').onclick = openBag;
   root.querySelector('#set-btn').onclick = () => openSettings(root.querySelector('#settings'));
-  const jobs = createJobs({ root, s, life, say, save, view, clock });
+  const jobs = createJobs({ root, s, life, say, save, goal, view, clock });
   if (at) window.langta = { s, life, jobs, save, view }; // test hook, only with ?at=x,z
   root.querySelector('#jobs-btn').onclick = () => jobs.list();
   // camera: third person (default) or first person; V on the keyboard does the same
@@ -122,8 +122,8 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   function interact(n) {
     const a = activity(n, s.t);
     if (a.busy) { say(n.id, `${n.wait} (còn ${Math.ceil(a.left)} giây)`, 3); return; }
-    if (jobs.talk(n)) return; // singers sing back and forth, Ông Đồ makes poems with you
     goal('talk');
+    if (jobs.talk(n)) return; // singers sing back and forth, Ông Đồ makes poems with you
     if (n.game === 'o-an-quan' && !hasOaqSet(life)) say(n.id, 'Chưa có sỏi thì chơi tạm bộ của bà. Nhặt đủ bộ riêng ở mấy đống sỏi ven đường với bờ sông, bà thưởng 10 xu!', 5);
     else say(n.id, pickLine(n), 5);
     if (n.game) setTimeout(() => running && onGame(n.game), 1200);

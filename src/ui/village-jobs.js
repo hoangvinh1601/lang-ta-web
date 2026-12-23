@@ -11,7 +11,7 @@ import { live } from '../render/village3d.js';
 
 const JOB_KINDS = new Set(['plough', 'transplant', 'dance', 'ride', 'paper', 'catch', 'rent', 'build']);
 
-export function createJobs({ root, s, life, say, save, view, clock }) {
+export function createJobs({ root, s, life, say, save, goal, view, clock }) {
   const box = document.createElement('div'); box.className = 'panel jobbox'; box.hidden = true; root.append(box);
   let work = null; // { spot, left } while doing timed work
   let climb = null; // { tree, t }
@@ -122,7 +122,7 @@ export function createJobs({ root, s, life, say, save, view, clock }) {
     const move = (now) => { k = 0.5 + 0.5 * Math.sin((now - t0) / 260); needle.style.left = `${k * 100}%`; raf = requestAnimationFrame(move); };
     raf = requestAnimationFrame(move); leave = () => cancelAnimationFrame(raf);
     grab.onclick = () => { // one grab a swing: with the needle stopped the button is done
-      leave(); grab.remove(); const r = J.grabFish(life, k); sound('drop', 0.5); save();
+      leave(); grab.remove(); const r = J.grabFish(life, k); sound('drop', 0.5); if (r.ok) goal('fish'); save();
       box.querySelector('p').textContent = r.ok ? `Chụp được ${ITEMS[r.item].name.toLowerCase()}!` : r.reason;
     };
   }
