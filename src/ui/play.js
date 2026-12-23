@@ -53,12 +53,12 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
   }
 
   const resize = () => { if (run) run.want = null; run?.view?.resize(innerWidth, innerHeight); };
-  // How much of the window's height the words at the top and the buttons at the bottom take, looked at a few times a second.
-  // Words that once took a second row keep it, or the picture would nod with every turn.
+  // How much of the window the words at the top, and the buttons or the result at the bottom or at the right, take: looked at a
+  // few times a second. Words that once took a second row keep it, or the picture would nod with every turn.
   function taken(r, dt) {
     if ((r.lookT = (r.lookT || 0) - dt) <= 0) {
-      r.lookT = 0.3; const low = r.kind === 'action' && $('.act-row').getBoundingClientRect(), under = low?.height && low.left < innerWidth / 2; // in the corner of a low window they are beside the game, not under it
-      r.want = [Math.max(r.want?.[0] || 0, $('#play .hud').getBoundingClientRect().bottom / innerHeight), under ? 1 - low.top / innerHeight : 0]; r.now ||= r.want;
+      r.lookT = 0.3; const low = [$('#play .act-row'), $('#result')].map((e) => e.getBoundingClientRect()).find((b) => b.height), right = low?.left >= innerWidth / 2;
+      r.want = [Math.max(r.want?.[0] || 0, $('#play .hud').getBoundingClientRect().bottom / innerHeight), low && !right ? 1 - low.top / innerHeight : 0, right ? 1 - low.left / innerWidth : 0]; r.now ||= r.want;
     }
     r.now = r.now.map((v, i) => v + (r.want[i] - v) * Math.min(1, dt * 6)); r.view.clear?.(...r.now);
   }

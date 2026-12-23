@@ -188,7 +188,7 @@ export function createVillageView(place) {
     here.position.set(x, 0, z); here.add(eye); if (inside) put(null); scene.add(here); stage.hang(where); stage.redoShadows();
     const yours = [player, mount, ...targets, ...[...plots.values()].map((p) => p.mark).filter(Boolean)]; for (const o of yours) o.visible = false;
     return {
-      scene: here, camera: eye, aim: (...a) => aim(eye, ...a), clear: (top, bottom) => clear(eye, ...size, top, bottom),
+      scene: here, camera: eye, aim: (...a) => aim(eye, ...a), clear: (...sides) => clear(eye, ...size, ...sides),
       follow(_x, _z, dt) { WIND.value = t += dt; folk(t, x, z); eye.getWorldPosition(v); const free = v.distanceTo(here.position) - 1; for (const g of npcs.values()) if (v.distanceTo(g.position) < free) g.visible = false; tickHerd(t); show(x, z); stage.follow(x, z, dt); },
       render: () => stage.render(eye), resize(w, h) { eye.aspect = w / h; eye.updateProjectionMatrix(); resize(w, h); },
       dispose() { giveBack(here); for (const o of yours) o.visible = true; if (inside) put(inside); stage.hang(); stage.redoShadows(); },

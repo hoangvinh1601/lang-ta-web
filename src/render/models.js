@@ -133,14 +133,14 @@ let mini = null; export const smallPainter = () => (mini ||= new THREE.WebGLRend
 const used = (root, into = new Set()) => { root.traverse((o) => { for (const x of [o.geometry, o.skeleton, o.isInstancedMesh && o, o.isLight && o].concat(o.material)) if (x) { into.add(x); if (x.map) into.add(x.map); } }); return into; };
 export function giveBack(root) { root.removeFromParent(); scenes.delete(root); const kept = new Set(); for (const s of scenes) used(s, kept); for (const x of used(root)) if (!kept.has(x)) x.dispose(); }
 
-// The words along the top and the buttons along the bottom take these parts of the window's height: the picture is moved to
-// the middle of what is left.
-export function clear(camera, w, h, top, bottom) { camera.userData.free = 1 - top - bottom; camera.setViewOffset(w, h, 0, (bottom - top) / 2 * h, w, h); }
+// The words along the top, and what stands along the bottom or at the right, take these parts of the window: the picture is
+// moved to the middle of what is left.
+export function clear(camera, w, h, top, bottom, right) { camera.userData.free = [1 - right, 1 - top - bottom]; camera.setViewOffset(w, h, right / 2 * w, (bottom - top) / 2 * h, w, h); }
 // Stands at `from` looking at `to`, or as much further back as it takes for the points to be in that part, whatever
 // its shape (a phone held upright is three times as narrow). rise: the further back, the higher, to look down on a board.
 const eyes = { aim: new THREE.Vector3(), side: new THREE.Vector3(), over: new THREE.Vector3(), p: new THREE.Vector3() };
 export function aim(camera, from, to, points, rise = false) {
-  const { aim: d, side, over, p } = eyes, half = Math.tan(camera.fov * Math.PI / 360) * 0.96, wide = half * camera.aspect, tall = half * (camera.userData.free || 1), least = d.subVectors(from, to).length();
+  const { aim: d, side, over, p } = eyes, half = Math.tan(camera.fov * Math.PI / 360) * 0.96, [across, up] = camera.userData.free || [1, 1], wide = half * camera.aspect * across, tall = half * up, least = d.subVectors(from, to).length();
   const back = () => { d.normalize(); side.set(d.z, 0, -d.x).normalize(); over.crossVectors(d, side); return points.reduce((far, q) => { p.subVectors(q, to); return Math.max(far, p.dot(d) + Math.abs(p.dot(side)) / wide, p.dot(d) + Math.abs(p.dot(over)) / tall); }, least); };
   let far = back(); if (rise && far > least) { d.y *= far / least; far = back(); }
   camera.position.copy(to).addScaledVector(d, far); p.copy(to); camera.lookAt(camera.parent ? camera.parent.localToWorld(p) : p);
@@ -182,7 +182,7 @@ export function createStage(place, { shadowSpan = 24, warm = false, still = fals
     renderer, scene, camera, sun, level, // level(): how much to draw now, 0 to 3
     hang(where = place) { where.append(renderer.domElement); }, // seen somewhere else for a while, or back in its own place
     aim: (...a) => aim(camera, ...a),
-    clear: (top, bottom) => clear(camera, w, h, top, bottom),
+    clear: (...sides) => clear(camera, w, h, ...sides),
     // keep the shadow box around what the camera looks at, clouds drifting
     follow(x, z, dt) {
       t += dt;

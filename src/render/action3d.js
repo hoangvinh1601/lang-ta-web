@@ -5,6 +5,7 @@ import { chibi, animateChibi } from './people.js';
 import { inTeam } from '../game/dress.js';
 import { ACTION, JUMP } from '../game/action-game.js';
 
+const BODY = [-0.65, 0.65].flatMap((e) => [[e, 1.9, 0], [0, 1.9, e], [e, 0, 0]]); // the brim of the hat and the feet, about where someone stands
 const SHIRT = { 1: 0x2f80ed, 2: 0xeb4b3d };
 // The village's shadows stand still, so what flies has a flat dark copy of itself on the ground, to see where it is.
 const DARK = new THREE.MeshBasicMaterial({ color: 0x21290d, transparent: true, opacity: 0.3, depthWrite: false });
@@ -18,17 +19,24 @@ export function createActionView(yard, game, avatar) {
     if (!people.has(p.id)) { const c = chibi(p.id === me && avatar ? { ...inTeam(avatar, SHIRT[p.team]), ring: 0xffd54a } : { outfit: 'ba-ba', shirt: SHIRT[p.team], hat: 'none' }); scene.add(c); people.set(p.id, c); }
     return people.get(p.id);
   };
-  const from = new THREE.Vector3(), to = new THREE.Vector3(), all = []; let t = 0;
-  const scene3 = game === 'keo-co' ? tug(scene) : game === 'nem-con' ? toss(scene) : rope(scene);
+  const from = new THREE.Vector3(), to = new THREE.Vector3(), p = new THREE.Vector3(), corners = [0, 1, 2, 3].map(() => new THREE.Vector3()); let t = 0, mid = null, half = 0;
+  const scene3 = game === 'keo-co' ? tug(scene) : game === 'nem-con' ? toss(scene) : rope(scene, people);
+  if (scene3.top) corners.push(new THREE.Vector3(...scene3.top));
+  // The camera looks at the middle of everyone the game has put out here, and stands far enough back for all of them, from the
+  // brim of the hat to the feet, however they lean. Room once needed is kept, so the picture never pumps in and out.
+  function gather(dt) {
+    let lo = 1e9, hi = -1e9, front = -1e9;
+    for (const c of people.values()) for (const [x, y, z] of BODY) { p.set(x, y, z).applyQuaternion(c.quaternion).add(c.position); lo = Math.min(lo, p.x); hi = Math.max(hi, p.x); front = Math.max(front, c.position.z); }
+    const ease = mid === null ? 1 : Math.min(1, dt * 8), want = (lo + hi) / 2; mid = (mid ?? want) + (want - (mid ?? want)) * ease; half += Math.max(0, (hi - lo) / 2 - half) * ease;
+    corners.slice(0, 4).forEach((q, i) => q.set(mid + (i & 1 ? half : -half), i & 2 ? 2 : 0, front));
+  }
   return {
     view,
     draw(s, me, dt) {
       t += dt;
       scene3.update(s, me, t, person);
-      const a = view.yaw; from.set(Math.sin(a) * scene3.dist, scene3.height, Math.cos(a) * scene3.dist + scene3.z); to.set(0, scene3.look, scene3.z - 2);
-      while (all.length < 2 * people.size + 1) all.push(new THREE.Vector3(...(scene3.top || [0, 1, 0])));
-      let i = 1; for (const { position: p } of people.values()) for (const e of [-0.8, 0.8]) all[i++].set(p.x + e, p.y + 1, p.z);
-      yard.aim(from, to, all); // everyone in view
+      const a = view.yaw; gather(dt); from.set(mid + Math.sin(a) * scene3.dist, scene3.height, Math.cos(a) * scene3.dist + scene3.z); to.set(mid, scene3.look, scene3.z - 2);
+      yard.aim(from, to, corners);
       yard.follow(0, 0, dt); yard.render();
     },
     clear: yard.clear, resize: yard.resize, dispose: yard.dispose,
@@ -101,15 +109,16 @@ function toss(scene) {
   };
 }
 
-// Nhảy dây: two holders turn a long rope; everyone still in jumps in a row between them.
-function rope(scene) {
-  const holders = [-5.5, 5.5].map((x) => { const h = chibi({ outfit: 'ba-ba', shirt: 0x8e5aa8, hat: 'la' }); h.position.set(x, 0, 0); h.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(h); return h; });
-  const arc = part(new THREE.TorusGeometry(5.2, 0.06, 6, 48, Math.PI), 0xff6b3d, 0, 1.4, 0); arc.scale.set(1, 0.25, 0.25); scene.add(arc); // a long rope: sweeps from overhead to just above the ground
+// Nhảy dây: two holders turn a rope as long as the row of players needs; everyone still in jumps between them.
+function rope(scene, people) {
+  const holders = [-1, 1].map((side) => { const h = chibi({ outfit: 'ba-ba', shirt: 0x8e5aa8, hat: 'la' }); h.rotation.y = -side * Math.PI / 2; scene.add(h); people.set(side, h); return h; });
+  const arc = part(new THREE.TorusGeometry(5.2, 0.06, 6, 48, Math.PI), 0xff6b3d, 0, 1.4, 0); arc.scale.set(1, 0.25, 0.25); scene.add(arc); // sweeps from overhead to just above the ground
   const shade = shadeOf(arc, scene);
   return {
     dist: 11, height: 5, look: 1, z: 0,
     update(s, me, t, person) {
       arc.rotation.x = shade.rotation.x = (s.s.phase % 1) * Math.PI * 2 + Math.PI; // bottom of the swing at whole phases
+      const reach = 2.2 + 0.45 * s.players.length; arc.scale.x = shade.scale.x = (reach - 0.3) / 5.2; holders.forEach((h, i) => { h.position.x = i ? reach : -reach; });
       for (const h of holders) { animateChibi(h, t, false); h.userData.arms[1].rotation.x = Math.sin(s.s.phase * Math.PI * 2) * 0.9; }
       let o = 0;
       const live = s.players.filter((p) => !s.s.out[p.id]);

@@ -124,6 +124,12 @@ check('gửi báo lỗi thì nói rõ ai cũng đọc được', {}, async (g) =
 check('xoá dữ liệu thì hỏi lại', { life: { xu: 77 } }, async (g) => {
   await g.press('#set-btn'); let asked = 0; g.page.on('dialog', (d) => { asked++; d.dismiss(); }); await g.page.click('[data-wipe]'); is([asked, (await g.life()).xu], [1, 77], 'hỏi, xu còn');
 });
+// ---------- small windows ----------
+for (const size of [[390, 844], [320, 568], [844, 390], [667, 375], [568, 320], [1280, 600]]) check(`màn ${size[0]}x${size[1]}: thấy đủ trò và lời chào`, { size, touch: true }, async (g) => {
+  await g.press('#menu-btn'); const n = await g.page.locator('#game-cards button').count(), all = await g.fits('#game-cards button'), cut = await g.page.evaluate(() => [...document.querySelectorAll('#game-cards button')].filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+  is([n, cut], [6, []], 'số trò, trò bị cắt chữ'); if (all[0] < 8 || all[2] > size[0] - 8) throw new Error(`thẻ sát mép: ${all}`);
+  await g.page.evaluate(() => { document.querySelector('.intro-card').parentNode.classList.add('intro'); document.querySelectorAll('.screen').forEach((s) => { s.hidden = true; }); }); const t = await g.box('.tagline'); if (!t || t[0] < 12 || t[2] > size[0] - 12) throw new Error(`lời chào sát mép: ${t}`); await g.fits('.intro-card :is(.logo, button)');
+});
 // ---------- where the games are played, and what may lie over them ----------
 // Seen on the last picture drawn: everyone in the match (feet to hat), the còn ring, your hand on the board.
 const seen = (g) => g.page.evaluate(() => {
@@ -133,6 +139,26 @@ const seen = (g) => g.page.evaluate(() => {
   const row = document.querySelector('#play .act-row').getBoundingClientRect(), tip = hand && hand.localToWorld(new V(0, 0, -0.75));
   return { village: big.length > 0, people: match.children.filter((o) => o.visible && skinned(o)).map((o) => [...at(o, 1.9), ...at(o)].map(Math.round)), ring: ring && at(ring, 0.6).map(Math.round), tip: tip && px(tip.x, tip.y, tip.z).map(Math.round),
     top: Math.round(document.querySelector('#play .hud').getBoundingClientRect().bottom), low: row.height && row.left < innerWidth / 2 ? Math.round(row.top) : innerHeight, wide: innerWidth, words: document.querySelector('#play').innerText };
+});
+// The whole body of everyone the game has put on the green, as drawn: every joint and hat, however they lean, and those who turn the rope.
+const bodies = (g) => g.page.evaluate(() => {
+  const { scene, camera } = __drawn, match = camera.parent || scene, V = camera.position.constructor, v = new V(), low = document.querySelector('#play .act-row').getBoundingClientRect(), W = innerWidth, H = innerHeight, right = low.left >= W / 2;
+  return { free: [0, document.querySelector('#play .hud').getBoundingClientRect().bottom, right ? low.left : W, low.height && !right ? low.top : H].map(Math.round), all: match.children.filter((o) => o.visible).flatMap((o) => {
+    const b = [1e9, 1e9, -1e9, -1e9]; let skin = false; o.traverse((m) => { skin ||= m.isSkinnedMesh; });
+    if (skin) o.traverseVisible((m) => { if (!m.isMesh || /Ring|Circle|Torus/.test(m.geometry.type)) return; for (let i = 0; i < m.geometry.attributes.position.count; i += 5) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).project(camera); const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } });
+    return skin ? [b.map(Math.round)] : []; }) };
+});
+for (const [name, size] of [['cầm dọc', [390, 844]], ['cầm ngang', [844, 390]]]) for (const team of [1, 4]) check(`điện thoại ${name}, ${team} chọi ${team}: thấy trọn mọi người suốt ván`, { size, touch: true }, async (g) => {
+  await g.press('#menu-btn'); const wrong = [];
+  for (const game of ['Nhảy dây', 'Kéo co', 'Ném còn']) {
+    await g.press(`#game-cards button:has-text("${game}")`); await g.press(`#modes button:nth-child(${team > 1 ? 2 : 1})`); if (team > 1) await g.press(`[data-name=teamSize] button:has-text("${team} vs")`); await g.press('#vs-bot'); await g.until(() => document.querySelector('#howto button')?.offsetParent); await g.press('#howto button'); await g.run(1);
+    let worst = 0, small = 1e9, say = ''; for (let k = 0; k < 24 && !(await g.shown('#result')); k++) {
+      await g.page.evaluate(() => __step(30, 1)); const { free: [l, t, r, b], all } = await bodies(g); if (all.length < 2 * team) throw new Error(`${game}: chỉ thấy ${all.length} người`);
+      for (const q of all) { const out = Math.max(l - q[0], t - q[1], q[2] - r, q[3] - b); small = Math.min(small, q[3] - q[1]); if (out > worst) { worst = out; say = `${q} ngoài ${[l, t, r, b]}, giây ${k / 2}`; } }
+    }
+    if (process.env.V) console.log(`${game} ${size} ${team}: lòi ${worst}, người nhỏ nhất ${small}px`); if (worst > 4) wrong.push(`${game}: ${say}`); await g.press('#quit'); await g.press('#menu-btn');
+  }
+  if (wrong.length) throw new Error(wrong.join('; '));
 });
 for (const [name, size] of [['cầm dọc', [390, 844]], ['cầm ngang', [844, 390]]]) check(`điện thoại ${name}: chơi ở sân đình thật, thẻ không che người, không nhắc phím`, { size, touch: true }, async (g) => {
   await g.press('#menu-btn'); const wrong = [];
