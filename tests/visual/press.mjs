@@ -3,7 +3,7 @@
 // The clock is the test's own (browser.mjs), so waiting costs nothing and every run is the same.
 import { serve, launch, open } from './browser.mjs';
 import { startServer } from '../../server/server.js';
-import { NPCS, SPOTS } from '../../src/game/village.js';
+import { NPCS, PROPS, SPOTS } from '../../src/game/village.js';
 import { FRUIT_TREES } from '../../src/game/jobs.js';
 
 const only = process.argv.slice(2).join(' '), site = await serve(), browser = await launch(), checks = [];
@@ -11,6 +11,7 @@ const check = (name, how, f) => { if (name.includes(only)) checks.push([name, ho
 const is = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: ${JSON.stringify(got)}, phải là ${JSON.stringify(want)}`); };
 const LEM = NPCS.find((n) => n.game === 'caro'), NAM = NPCS.find((n) => n.id === 'ba-nam'), SHOP = NPCS.find((n) => n.shop);
 const at = (id) => { const s = SPOTS.find((x) => x.id === id); return [s.x, s.z]; };
+const PLOT = PROPS.find((p) => p.kind === 'build-plot');
 
 // how: { life, where: [x, z], query, before }. The player stands in the village, with a character of their own.
 async function play({ life, where = [0, 30], query = '', before, saved = {}, size = [1280, 720] } = {}) {
@@ -56,7 +57,7 @@ check('đang câu cá mà rời làng thì thôi câu', { life: {}, where: at('f
   is([await g.text('#act'), (await g.life()).bag], ['Câu cá', {}], 'nút và túi');
 });
 check('leo cây rồi bỏ đi thì không có xoài', { life: {}, where: [FRUIT_TREES[1].x + 1.6, FRUIT_TREES[1].z] }, async (g) => {
-  is(await g.text('#act'), 'Leo cây hái xoài', 'nút'); await g.press('#act'); await g.run(0.4); await g.stand(0, 30); await g.run(4); is((await g.life()).bag, {}, 'túi');
+  is(await g.text('#act'), 'Leo cây hái xoài', 'nút'); await g.press('#act'); await g.run(0.4); await g.page.keyboard.down('KeyS'); await g.run(0.5); await g.page.keyboard.up('KeyS'); await g.run(4); is((await g.life()).bag, {}, 'túi');
   await g.stand(FRUIT_TREES[1].x + 1.6, FRUIT_TREES[1].z); await g.press('#act'); await g.run(4); is((await g.life()).bag, { 'trai-xoai': 2 }, 'túi khi leo xong');
 });
 check('cưỡi trâu: xuống được ở bất cứ đâu', { life: {}, where: at('buffalo') }, async (g) => {
@@ -64,7 +65,7 @@ check('cưỡi trâu: xuống được ở bất cứ đâu', { life: {}, where:
 });
 check('việc làng bấm được bằng phím', { life: { bag: { soi: 0 } }, where: at('pile-0') }, async (g) => {
   const pile = async (key) => { await g.page.keyboard.press(key); await g.run(0.1); return (await g.life()).bag.soi || 0; };
-  is(await pile('Space'), 5, 'phím cách, sỏi'); await g.stand(...at('pile-1')); is(await pile('KeyF'), 10, 'phím F, sỏi');
+  is(await pile('Space'), 5, 'phím cách, sỏi'); await g.run(1); await g.stand(...at('pile-1')); is(await pile('KeyF'), 10, 'phím F, sỏi');
 });
 check('dòng gợi ý theo việc tiếp theo', { life: { xu: 10 } }, async (g) => {
   const hint = async () => { await g.run(1.2); return g.text('.vhud .hint'); };
@@ -83,7 +84,7 @@ check('mua, bán ở chợ', { life: { xu: 9, bag: { 'ca-ro': 1 } } }, async (g)
 // ---------- a house, songs ----------
 check('xây nhà: trả tiền, đợi thợ, vào nhà, bày đồ', { life: { xu: 100, bag: { 'ban-ghe': 1 } }, where: at('build') }, async (g) => {
   is(await g.text('#act'), 'Xây nhà (60 xu)', 'nút'); await g.press('#act'); await g.run(1.5); is([(await g.life()).xu, /^Thợ đang xây/.test(await g.text('#act'))], [40, true], 'xu, nút');
-  await g.run(60); is(await g.text('#act'), 'Vào nhà của bạn', 'nút'); await g.press('#act'); await g.press('[data-put="ban-ghe"]'); is((await g.life()).home.decor, { giua: 'ban-ghe' }, 'đồ trong nhà'); await g.press('.jobbox [data-close]');
+  await g.run(60); is(await g.text('#act'), 'Nhà của bạn', 'nút'); await g.stand(PLOT.x, PLOT.z); await g.run(1); is(await g.text('#act'), 'Trang trí nhà', 'nút trong nhà'); await g.press('#act'); await g.press('[data-put="ban-ghe"]'); is((await g.life()).home.decor, { giua: 'ban-ghe' }, 'đồ trong nhà'); await g.press('.jobbox [data-close]');
 });
 check('hát đối: một câu chỉ trả lời một lần', { life: {} }, async (g) => {
   await g.beside(NPCS.find((n) => n.singing)); for (let i = 0; i < 40 && await g.page.evaluate(() => document.querySelector('#talk').classList.contains('waiting')); i++) await g.run(1);
