@@ -132,8 +132,9 @@ Không mở game trên máy người chơi báo lỗi; mọi số đo dưới đ
 | # | Việc | Nguyên nhân | Cách làm | Kiểm tra | Kết quả |
 |---|---|---|---|---|---|
 | C1 | Màn hình chớp đen liên tục khi mở game | Mất đồ họa thì trang tự tải lại sau 2,5 giây, không giới hạn: lỗi thành vòng lặp | `src/guard.js` dùng chung hai bản: dừng hẳn, báo rõ, chỉ mở lại khi bấm, lần sau mở ở mức nhẹ nhất | Làm mất đồ họa trên trang thật: 0 khung hình sau đó, 0 lần tự tải lại | Pass, chưa thử trên card NVIDIA |
-| C2 | Hai, ba bản chạy cùng lúc | Không có gì chặn | Thẻ mới nhất chơi, thẻ cũ tạm dừng, cả khi một thẻ là web và một thẻ là Godot | Hai thẻ thật | Pass |
-| C3 | Vẽ không giới hạn trên màn hình 144 Hz, vẽ khi thẻ ẩn | Theo tần số màn hình | Khoảng 60 khung/giây, cách đều; 15 khi đang dùng cửa sổ khác; 0 khi ẩn | `tests/guard.test.js` | Pass |
+| C2 | Hai, ba bản chạy cùng lúc | Không có gì chặn; bản rút gọn sau đó còn bỏ mất phần chặn (24/12) | Cửa sổ bạn vừa vào thì vẽ, cửa sổ khác nghỉ kèm một dòng chữ và chạy tiếp ngay khi bấm vào, cả khi một bên là web và một bên là Godot | `tests/guard.test.js`; hai cửa sổ thật: `tests/visual/press.mjs` | Pass bản web, bản Godot chờ chép `guard.js` khi gộp |
+| C2b | Máy treo lúc mở game, lần sau lại mở đúng mức nặng đó | Không ai nhớ lần trước chết ở mức nào | Mỗi mức vẽ được thử 10 giây đầu; chết trong lúc thử thì lần sau mở thấp hơn một mức, mức hỏng để sang ngày mới thử lại | `tests/guard.test.js` | Pass, chưa thử trên máy treo thật |
+| C3 | Vẽ không giới hạn trên màn hình 144 Hz, vẽ khi thẻ ẩn | Theo tần số màn hình | Khoảng 60 khung/giây, cách đều; 0 khi ẩn hoặc khi đang chơi ở cửa sổ khác | `tests/guard.test.js` | Pass |
 | C4 | Mở game nặng ngay | Web vẽ 2.897 lệnh mỗi khung lúc mới mở rồi mới gộp hình | Gộp hình và biên dịch xong mới vẽ; bắt đầu ở mức 1, mượt 8 giây mới lên một mức | Đo lệnh vẽ: lúc mở 2.897 còn khoảng 530 | Pass |
 | C5 | Tự đổi chất lượng làm màn hình trống một khung, tắt bóng phải biên dịch lại | Đổi cỡ sau khi vẽ; đổi loại vật liệu | Đổi cỡ ngay trước khi vẽ; bóng mờ dần bằng một con số | Xem mã, chạy thử | Pass |
 | C6 | Bộ nhớ đồ họa tăng sau mỗi ván | Cảnh cũ không trả lại | Trả ngay khi đóng | Chơi đủ 7 kiểu: luôn 3 cảnh sống | Pass |
@@ -165,7 +166,7 @@ Máy người báo: Intel Iris Xe, 1920x1080 phóng 125%, 60 Hz, có thể đang
 | E7 | Mất card đồ họa rồi mở lại: vài giây sau tự leo lại mức vừa làm mất card | Chỉ nhớ mức, không nhớ là đã mất card | Nhớ tới khi người chơi chọn Đồ họa Cao | leo lại | ở mức 0 | `guard.test.js` |
 | E8 | Màn hình 120, 144 Hz vẽ gấp đôi | Bỏ nhịp chung khi viết lại guard | Một vòng lặp chung, bỏ đều các lần làm mới; khung hình đã lâu hơn một lần làm mới thì không bỏ thêm | 144 | 72 | `guard.test.js` |
 
-Đã gỡ khỏi `guard.js` (92 còn 52 dòng): khoá một thẻ, 15 hình/giây khi mất tiêu điểm, sổ ghi mức hỏng theo ngày. Giảm mức khi hơn 1/10 khung hình trễ; trước đây chịu tới khoảng 1/4 nên giật đều đều vẫn được coi là mượt.
+Đã gỡ khỏi `guard.js`: 15 hình/giây khi mất tiêu điểm. Khoá một thẻ và sổ ghi mức hỏng theo ngày cũng bị gỡ ở vòng này chỉ để cho gọn, không có lý do nào khác được ghi lại; 24/12 thiết kế lại, xem C2 và C2b. Giảm mức khi hơn 1/10 khung hình trễ; trước đây chịu tới khoảng 1/4 nên giật đều đều vẫn được coi là mượt.
 Chưa kiểm được: máy Iris Xe thật, UniKey thật trên Windows (mô phỏng theo cách nó gửi phím), bản Windows với bộ gõ. Chưa chứng minh E1 là nguyên nhân chớp đen.
 
 ## 2. Người chơi – góp ý (đối chiếu dữ liệu thị trường)

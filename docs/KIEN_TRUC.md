@@ -10,7 +10,7 @@ Mỗi tầng chỉ dùng các tầng đứng trước nó. `tests/layers.test.js
 | 4 | `src/render` | vẽ, camera, hình 3D | quyết định thắng thua |
 | 5 | `src/ui` | màn hình, nút, âm thanh, cài đặt | chứa luật |
 
-`src/guard.js` nằm ngoài các tầng, chạy trước game: giữ nhịp khung hình, chọn mức đồ họa, dừng khi mất đồ họa. Bản Godot chép nguyên file này.
+`src/guard.js` nằm ngoài các tầng, chạy trước game: giữ nhịp khung hình, chọn mức đồ họa, chỉ cho một cửa sổ vẽ, dừng khi mất đồ họa. Bản Godot chép nguyên file này.
 
 `src/game/store.js` là chỗ duy nhất đọc và ghi dữ liệu trên máy người chơi; `normalizeLife` làm sạch mọi thứ đọc lên. `ui/input.js` (`onKey`) là chỗ duy nhất nghe phím chữ. Việc hẹn lại sau trong làng dùng `after()` của `village-screen.js`, rời làng là hết. `tests/layers.test.js` canh cả ba điều này và cấm màn hình tự sửa xu, túi, nhà. three.js nằm trong `vendor/three/`.
 

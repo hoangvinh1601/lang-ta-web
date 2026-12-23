@@ -150,6 +150,12 @@ check('bàn 3D: đầu ngón tay ở đúng chỗ đang trỏ', {}, async (g) =>
   await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Cờ gánh")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.page.waitForFunction(() => { __step(1, 1); return document.querySelector('#turn').innerText; }, null, { polling: 100 });
   for (const [x, y] of [[640, 400], [470, 330], [820, 560]]) { await g.page.mouse.move(x, y); await g.run(1); const { tip } = await seen(g), off = Math.hypot(tip[0] - x, tip[1] - y); if (off > 25) throw new Error(`trỏ ${x},${y} mà ngón tay ở ${tip}`); }
 });
+check('hai cửa sổ: cửa sổ vừa vào thì vẽ, cửa sổ kia nghỉ và chạy tiếp khi bấm', {}, async (g) => {
+  const b = await g.page.context().newPage(), draws = (p, on) => p.evaluate(async (on) => { await new Promise((r) => setTimeout(r, 60)); const was = globalThis.__drawn; globalThis.__drawn = null; __step(10, 10); const drew = !!globalThis.__drawn; globalThis.__drawn ||= was; return drew === on; }, on);
+  await b.route('**/favicon.ico', (r) => r.fulfill({ status: 204 })); await b.goto(g.page.url());
+  is([await draws(g.page, false), await g.page.locator('.guard').innerText()], [true, 'Bạn đang chơi Làng Ta ở cửa sổ khác, nên cửa sổ này nghỉ cho nhẹ máy.\nChơi tiếp ở đây'], 'cửa sổ cũ');
+  await g.page.click('.guard button'); is([await draws(g.page, true), await g.page.locator('.guard').count(), await b.locator('.guard').count()], [true, 0, 1], 'bấm vào cửa sổ cũ');
+});
 check('tắt nhạc thì lần sau vẫn tắt', { saved: { 'langta.music': '-1' } }, async (g) => { is(await g.text('#music-btn'), 'Nhạc: tắt', 'nút'); });
 check('trình duyệt chặn lưu dữ liệu: vẫn chơi được', { before: () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }) }, async (g) => {
   await g.press('#enter'); await g.press('#creator .done'); await g.run(1); is(await g.screen(), 'village', 'màn');

@@ -41,7 +41,8 @@ export function sound(kind, volume = 0.5) {
   a.volume = Math.min(1, volume * sfxVol); a.play().catch(() => {});
 }
 
-addEventListener('visibilitychange', () => { if (document.hidden) music.pause(); else if (started) playTrack(); }); // quiet while the tab is hidden
+// quiet while the tab is hidden, or the game is played in another window (src/guard.js)
+for (const what of ['visibilitychange', 'langta-luot']) addEventListener(what, () => { if (document.hidden || globalThis.langtaGuard?.mine === false) music.pause(); else if (started) playTrack(); });
 const start = () => { if (!started) { started = true; playTrack(); } };
 addEventListener('pointerdown', start, { once: true });
 addEventListener('keydown', start, { once: true });
