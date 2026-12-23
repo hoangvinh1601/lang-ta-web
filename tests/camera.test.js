@@ -56,6 +56,17 @@ test('it gives way to your hand, and with nothing near it stands straight behind
   for (let i = 0; i < 90; i++) follow(d, stand(near.x, near.z + 7.2), 0, DT); d.off = 0.8; let yaw = 0; for (let i = 0; i < 60; i++) follow(d, stand(near.x, near.z + 7.2), (yaw += 0.02), DT, { held: 0 }); assert.ok(Math.abs(d.off) < 0.05, `off ${d.off}`);
 });
 
+test('your back to a wall and turning round by hand: the lens never goes into the house, your head never fills the picture, and it soon finds a better angle', () => {
+  for (const H of PROPS.filter((p) => WALLED[p.kind])) for (const [a, turn] of [[0, 1], [0, -1], [-1.6, 1], [1.6, -1]]) {
+    const r = H.rot || 0, z = WALLED[H.kind].d / 2 + 0.7, at = stand(H.x + a * Math.cos(r) + z * Math.sin(r), H.z + z * Math.cos(r) - a * Math.sin(r)), c = {}, walls = BUILT[H.kind](H)[0];
+    for (let i = 0; i < 300; i++) {
+      const let_go = Math.max(0, i - 220) / 60; follow(c, at, r + turn * Math.min(Math.PI, Math.max(0, i - 120) * 0.0314) + Math.PI, DT, { held: i < 120 ? 9 : let_go });
+      assert.ok(walls.some(([x, y, w, k]) => x * c.x + y * c.y + w * c.z > k), `${H.kind} ${H.x},${H.z}: inside the house, frame ${i}`); assert.ok(c.close === c.real < 1.9);
+    }
+    assert.ok(!c.close && sees(c, at), `${H.kind} ${H.x},${H.z}: still at your head ${c.real}`);
+  }
+});
+
 // The player's rule: standing outside you never see the inside of a house.
 test('round every house, onto its porch, in at the door and out: the room shows only while you are in it', () => {
   for (const P of PROPS.filter((q) => WALLED[q.kind])) {

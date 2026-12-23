@@ -6,14 +6,15 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { serve, launch, open } from './browser.mjs';
 import { HOUSES } from '../../src/game/jobs.js';
 
-const out = process.argv[2], [part, of] = (process.argv[3] || '0/1').split('/').map(Number), MOST = JSON.parse(readFileSync(new URL('budget.json', import.meta.url))).front;
+const out = process.argv[2], [part, of] = (process.argv[3] || '0/1').split('/').map(Number), { front: MOST, around } = JSON.parse(readFileSync(new URL('budget.json', import.meta.url)));
 mkdirSync(out, { recursive: true });
-const spots = HOUSES.flatMap((h, i) => [0, 1, 2, 3, 4, 5].flatMap((a) => [-90, 0, 90].map((turn) => { const t = a * 60 + i * 17, r = t * Math.PI / 180; return [h.x + Math.sin(r) * 4.4, h.z + Math.cos(r) * 4.4, (t + turn) % 360]; }))).filter((_, i) => i % of === part);
+// around: places in a house's own frame where a player can stand: along the hedge outside it, on the porch, in the yard. Nobody gets into the closed garden behind the hedge.
+const spots = HOUSES.flatMap((h) => around.flatMap(([a, b]) => { const c = Math.cos(h.rot), s = Math.sin(h.rot), x = a * c + b * s, z = b * c - a * s; return [-90, 0, 90].map((turn) => [h.x + x, h.z + z, (Math.atan2(x, z) * 180 / Math.PI + 360 + turn) % 360]); })).filter((_, i) => i % of === part);
 const site = await serve(), browser = await launch();
 const { page, errors } = await open(browser, `${site.url}?at=0,41`, { width: 480, height: 270, saved: { 'langta.guard': '{"level":3}', 'langta.avatar': '{"name":"Bạn"}' } });
 await page.waitForFunction(() => window.__step);
 let up = false; for (let i = 0; i < 600 && !up; i++) { up = await page.evaluate(() => { __step(2, 0); const e = document.querySelector('#enter'); if (e.disabled) return false; e.click(); return true; }); await page.waitForTimeout(50); }
-const go = (at) => page.evaluate(([x, z, yaw]) => { const { s, view } = langta; Object.assign(s.player, { x, z, face: yaw * Math.PI / 180 }); view.view.yaw = s.player.face; s.vel = { x: 0, z: 0 }; __step(60); }, at);
+const go = (at) => page.evaluate(([x, z, yaw]) => { const { s, view } = langta; Object.assign(s.player, { x, z, face: yaw * Math.PI / 180 }); s.vel = { x: 0, z: 0 }; for (const n of [30, 180]) { view.view.yaw = s.player.face; __step(n); } }, at); // the first turn also takes in the angle the camera had before; then the time to settle
 const seen = [];
 for (const at of spots) {
   await go(at);
