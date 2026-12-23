@@ -90,7 +90,7 @@ test('round every house, onto its porch, in at the door and out: the room shows 
       assert.equal(c.room, D.room); if (outer) assert.equal(D.room, null, `${name}: its room is shown while you are outside`); if (D.room) assert.equal(insideOf(at.x, at.z) || P, D.room); if (D.room !== was) swaps++; was = D.room; if (!sees(c, at)) hidden++; if (c.real < 3) close++; };
     for (let a = 0; a < 6.2; a += 0.785) for (const d of [W.w / 2 + 1.5, W.d / 2 + 2.6]) { const [x, z] = [P.x + Math.sin(a) * d, P.z + Math.cos(a) * d]; if (!behindHedge(x, z) && !insideOf(x, z)) { was = null; walk(x, z, a + 1.57, 1.2, look); } } // round it
     for (const sway of [0, 0.5, -0.5]) { was = null; swaps = 0; const far = W.d / 2 + 5; let D = walk(...at0(-Math.tan(sway) * 5 + (P.kind === 'school' ? 0.6 : 0), far), r + Math.PI + sway, 2.2, look); if (!sway) { assert.equal(D.room, P, `${name}: you get in`); assert.equal(swaps, 1); } } // in, straight and aslant
-    was = P; swaps = 0; const D = walk(...at0(P.kind === 'school' ? 0.6 : 0, 0), r, 3, look); assert.equal(D.room, null, `${name}: you get out`); assert.equal(swaps, 1); // and out
+    was = P; swaps = 0; const D = walk(...(P.kind === 'school' ? at0(0.6, 1.4) : at0(0, 0)), r, 3, look); assert.equal(D.room, null, `${name}: you get out`); assert.equal(swaps, 1); // and out
     assert.ok(hidden <= frames * 0.02 && close <= frames * 0.02, `${name}: hidden in ${hidden}, close in ${close} of ${frames} frames`);
   }
 });

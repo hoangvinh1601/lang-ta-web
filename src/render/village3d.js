@@ -37,13 +37,14 @@ export function createVillageView(place) {
   let home = 'none'; // 'none' | 'building' | 'built' for the build plot
   function setHome(state) { if (state !== home) stage.redoShadows(); home = state; for (const k in live.home) live.home[k].visible = k === state; if (state === 'built') { const P = PROPS.find((p) => p.kind === 'build-plot'); if (P) { build(P); raise(P); } } }
   let mine = null; // your own house, with what you put in it: { P, decor }
-  function setDecor(P, decor) { mine = P && { P, decor: placed(decor) }; if (P) furnish(P, mine.decor); if (!rooms.has(P)) return; const old = rooms.get(P); rooms.delete(P); giveBack(old); if (room !== old) return; rooms.set(P, room = buildRoom(P, mine.decor)); scene.add(room); }
+  const rented = () => { for (const k in live.rent) live.rent[k].visible = (k === 'yours') === !!mine?.P.rent; }; // what the board in front of the house to let says
+  function setDecor(P, decor) { mine = P && { P, decor: placed(decor) }; if (P) furnish(P, mine.decor); rented(); if (!rooms.has(P)) return; const old = rooms.get(P); rooms.delete(P); giveBack(old); if (room !== old) return; rooms.set(P, room = buildRoom(P, mine.decor)); scene.add(room); }
   const cam = { yaw: Math.PI, face: 0 }, eye = {}; // what the screen shows, eased towards view and the player
   const ray = new THREE.Raycaster(), v = new THREE.Vector3();
   // Nothing is drawn until the village stands in its final form: a few big meshes, their shaders compiled in the background.
   let open = false, plots = new Map(); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const opened = (async () => {
-    Object.assign(live, buildWorld(scene)); setHome(home); plots = buildSpots(scene);
+    Object.assign(live, buildWorld(scene)); setHome(home); rented(); plots = buildSpots(scene);
     await Promise.race([stage.renderer.compileAsync(scene, camera), wait(20000)]);
     stage.warmShadows();
     globalThis.langtaGuard?.settle(3); open = globalThis.langtaOpen = true; // tests measure play from here
