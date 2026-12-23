@@ -15,8 +15,9 @@ export function createJobs({ root, s, life, say, save, view, clock }) {
   const box = document.createElement('div'); box.className = 'panel jobbox'; box.hidden = true; root.append(box);
   let work = null; // { spot, left } while doing timed work
   let climb = null; // { tree, t }
-  const close = () => { box.hidden = true; box.innerHTML = ''; };
-  const open = (html) => { box.innerHTML = html + '<button class="big" data-close>Đóng</button>'; box.hidden = false; };
+  let leave = null; // what the open panel has running, to stop when it closes
+  const close = () => { leave?.(); leave = null; box.hidden = true; box.innerHTML = ''; box.onclick = null; };
+  const open = (html) => { close(); box.innerHTML = html + '<button class="big" data-close>Đóng</button>'; box.hidden = false; };
   box.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) close(); });
 
   // ---- the action button ----
@@ -117,17 +118,19 @@ export function createJobs({ root, s, life, say, save, view, clock }) {
     open('<h3>Bắt cá bằng tay</h3><p>Cá lượn qua lượn lại. Bấm "Chụp!" khi kim nằm ở vùng xanh, đúng giữa là cá lóc.</p><div class="swing"><i></i><b></b></div><button class="big" data-grab>Chụp!</button>');
     const needle = box.querySelector('.swing b'), z = box.querySelector('.swing i');
     z.style.left = `${J.CATCH_ZONE[0] * 100}%`; z.style.width = `${(J.CATCH_ZONE[1] - J.CATCH_ZONE[0]) * 100}%`;
-    let k = 0, t0 = performance.now(), raf = 0;
+    let k = 0, raf = 0; const t0 = performance.now(), grab = box.querySelector('[data-grab]');
     const move = (now) => { k = 0.5 + 0.5 * Math.sin((now - t0) / 260); needle.style.left = `${k * 100}%`; raf = requestAnimationFrame(move); };
-    raf = requestAnimationFrame(move);
-    box.querySelector('[data-grab]').onclick = () => { cancelAnimationFrame(raf); const r = J.grabFish(life, k); sound('drop', 0.5); save(); box.querySelector('p').textContent = r.ok ? `Chụp được ${ITEMS[r.item].name.toLowerCase()}!` : r.reason; };
+    raf = requestAnimationFrame(move); leave = () => cancelAnimationFrame(raf);
+    grab.onclick = () => { // one grab a swing: with the needle stopped the button is done
+      leave(); grab.remove(); const r = J.grabFish(life, k); sound('drop', 0.5); save();
+      box.querySelector('p').textContent = r.ok ? `Chụp được ${ITEMS[r.item].name.toLowerCase()}!` : r.reason;
+    };
   }
 
   // ---- your house ----
-  let interior = null;
   function enterHome() {
     open('<h3>Nhà của bạn</h3><canvas class="room"></canvas><div class="decor"></div>');
-    sound('door', 0.5); const cv = box.querySelector('canvas'); interior?.dispose(); interior = createInterior(cv);
+    sound('door', 0.5); const cv = box.querySelector('canvas'), interior = createInterior(cv); leave = interior.dispose;
     const draw = () => {
       interior.resize(cv.clientWidth, cv.clientHeight); interior.show(life.home.decor);
       const have = Object.keys(life.bag).filter((k) => ITEMS[k].decor);
@@ -141,7 +144,7 @@ export function createJobs({ root, s, life, say, save, view, clock }) {
       if (put) J.decorate(life, put.dataset.put); if (off) J.undecorate(life, off.dataset.off);
       if (put || off) { save(); draw(); }
     };
-    requestAnimationFrame(draw);
+    draw();
   }
 
   // ---- "Việc làng": everything you can do, and where ----
@@ -169,8 +172,7 @@ export function createJobs({ root, s, life, say, save, view, clock }) {
 
   homeView(); targets();
   return {
-    handles: (spot) => JOB_KINDS.has(spot.kind), labelFor, run, free, update, talk, list,
-    busy: () => !!work || !!climb,
+    handles: (spot) => JOB_KINDS.has(spot.kind), labelFor, run, free, update, talk, list, close,
     refreshHome: homeView,
   };
 }

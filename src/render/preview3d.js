@@ -1,5 +1,5 @@
-import { pixelRatio, shadows } from '../ui/settings.js';
-// Turntable preview for the character creator.
+import { pixelRatio } from '../ui/settings.js';
+// Turntable preview for the character creator. It lives only while the creator is open.
 import { THREE, chibi, animateChibi } from './models.js';
 
 export function createPreview(canvas) {
@@ -24,9 +24,9 @@ export function createPreview(canvas) {
     renderer.render(scene, camera);
     frame = requestAnimationFrame(loop);
   }
+  frame = requestAnimationFrame(loop);
   return {
     show(avatar) { if (model) scene.remove(model); model = chibi(avatar); scene.add(model); },
-    start() { cancelAnimationFrame(frame); frame = requestAnimationFrame(loop); },
-    stop() { cancelAnimationFrame(frame); },
+    dispose() { cancelAnimationFrame(frame); globalThis.langtaGuard?.bye(canvas); renderer.dispose(); renderer.forceContextLoss(); },
   };
 }

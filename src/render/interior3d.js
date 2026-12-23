@@ -79,7 +79,7 @@ export function createInterior(canvas) {
   scene.add(part(B(1.2, 0.9, 0.05), 0x6ec6ff, 2, 1.9, -2.66)); scene.add(part(B(1.1, 2.1, 0.06), WOOD, 3.47, 1.05, 1.2).rotateY(Math.PI / 2));
   const placed = new THREE.Group(); scene.add(placed);
   function show(decor) {
-    placed.clear();
+    placed.traverse((o) => o.geometry?.dispose()); placed.clear();
     for (const [slot, item] of Object.entries(decor)) {
       const o = FURNITURE[item]?.(); if (!o) continue;
       const [x, y, z, ry] = SLOT_AT[slot]; o.position.set(x, slot === 'ban' && !decor.giua ? 0 : y, z); o.rotation.y = ry; placed.add(o);

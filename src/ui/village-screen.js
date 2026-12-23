@@ -93,7 +93,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     save(); openBag();
   };
   // one panel at a time: any top button or Escape closes the open ones first
-  const closePanels = () => root.querySelectorAll('#bag, #settings, .jobbox').forEach((el) => { el.hidden = true; });
+  const closePanels = () => { root.querySelectorAll('#bag, #settings').forEach((el) => { el.hidden = true; }); jobs.close(); };
   root.querySelector('.row').addEventListener('click', closePanels, true);
   addEventListener('keydown', (e) => { if (e.code === 'Escape') closePanels(); });
   root.querySelector('#bag-btn').onclick = openBag;

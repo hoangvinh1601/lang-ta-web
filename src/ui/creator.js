@@ -12,9 +12,8 @@ const TABS = [
 const COLOR_LABEL = { skin: 'Màu da', hair: 'Màu tóc', lips: 'Màu môi', shirt: 'Màu áo' };
 
 export function createCreator(root, onDone) {
-  const preview = createPreview(root.querySelector('canvas'));
   const tabs = root.querySelector('.tabs'), body = root.querySelector('.choices'), nameIn = root.querySelector('input');
-  let av = null, tab = 0;
+  let av = null, tab = 0, preview = null;
 
   function render() {
     tabs.innerHTML = '';
@@ -53,9 +52,13 @@ export function createCreator(root, onDone) {
   function set(k, v) { av = normalizeAvatar({ ...av, [k]: v }); preview.show(av); render(); }
 
   nameIn.oninput = () => { av = normalizeAvatar({ ...av, name: nameIn.value }); };
-  root.querySelector('.done').onclick = () => { preview.stop(); onDone(av); };
+  root.querySelector('.done').onclick = () => { preview.dispose(); preview = null; onDone(av); };
 
   return {
-    open(current) { av = normalizeAvatar(current); nameIn.value = av.name; tab = 0; render(); preview.show(av); preview.start(); },
+    open(current) {
+      av = normalizeAvatar(current); nameIn.value = av.name; tab = 0; render();
+      const old = root.querySelector('canvas'), canvas = old.cloneNode(); old.replaceWith(canvas); // a canvas whose picture was given back cannot draw again
+      preview = createPreview(canvas); preview.show(av);
+    },
   };
 }
