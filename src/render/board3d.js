@@ -66,7 +66,6 @@ export function createBoard3D(canvas, game, opts = {}) {
     view,
     busy: () => g.busy(),
     skip: () => g.skip(),
-    pick: () => -1,
     draw(s, myTeam, dt) {
       t += dt;
       ctx.s = s; ctx.myTeam = myTeam; ctx.t = t;
@@ -93,6 +92,18 @@ function steerHand(h, x, y, z, grip, dt, speed = 14) {
 }
 const myHandFollows = (ctx, dt, y, grip) => { const { me, pointer } = ctx; if (pointer.on) steerHand(me, pointer.x, y, pointer.z + 0.35, grip, dt, 20); else steerHand(me, me.rest.x, me.rest.y, me.rest.z, grip, dt); };
 
+// Flat marks on the board, put down afresh each frame from the same few meshes.
+function markers(scene, segments, inner, turn = 0) {
+  const geo = new THREE.RingGeometry(inner, 1, segments, 1, turn).rotateX(-Math.PI / 2), pool = []; let n = 0;
+  return {
+    clear() { for (const m of pool) m.visible = false; n = 0; },
+    add(x, y, z, color, size) {
+      if (!pool[n]) { pool[n] = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.88 })); scene.add(pool[n]); }
+      const m = pool[n++]; m.visible = true; m.position.set(x, y, z); m.scale.setScalar(size); m.material.color.set(color);
+    },
+  };
+}
+
 // ---------- Cờ gánh ----------
 // Your turn: press on one of your pieces to pick it up, carry it, let go over an empty point next to
 // it. The other side's hand does the same for their moves; captured pieces flip over.
@@ -104,7 +115,7 @@ function ganhBoard(scene, TOP) {
   for (let i = 0; i < N * N; i++) for (const { to } of GANH.neighbours(i)) if (to > i) { c.beginPath(); c.moveTo(...px(i)); c.lineTo(...px(to)); c.stroke(); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const board = new THREE.Mesh(new THREE.BoxGeometry(N * step, 0.08, N * step), new THREE.MeshToonMaterial({ map: tex })); board.position.y = TOP + 0.04; board.receiveShadow = true; scene.add(board);
-  const marks = new THREE.Group(); scene.add(marks);
+  const marks = markers(scene, 28, 0.8);
   const pieces = new Map(), make = (team) => { const m = itemMesh(team === 1 ? 'non-la' : 'gao-dua', team); m.scale.setScalar(1.25); return m; };
   let shown = null, seen = -1, anim = null, held = null, mine = 0; // mine: moves of yours already shown by your own hand
   const nearest = (x, z, r = step * 0.5) => { let best = -1, bd = r; for (let i = 0; i < N * N; i++) { const p = pos(i), d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = i; } } return best; };
@@ -112,7 +123,7 @@ function ganhBoard(scene, TOP) {
     for (const m of pieces.values()) scene.remove(m); pieces.clear();
     b.forEach((v, i) => { if (!v) return; const m = make(v), p = pos(i); m.position.set(p.x, TOP + 0.08, p.z); scene.add(m); pieces.set(i, m); });
   }
-  const ring = (i, col, r = 0.55) => { const p = pos(i), m = new THREE.Mesh(new THREE.RingGeometry(r * 0.8, r, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 })); m.rotation.x = -Math.PI / 2; m.position.set(p.x, TOP + 0.1, p.z); marks.add(m); };
+  const ring = (i, col, r) => { const p = pos(i); marks.add(p.x, TOP + 0.1, p.z, col, r); };
   const flips = (before, after) => after.map((v, i) => (before[i] && v && v !== before[i] ? i : -1)).filter((i) => i >= 0);
   return {
     busy: () => !!anim,
@@ -145,7 +156,7 @@ function ganhBoard(scene, TOP) {
         anim = { piece: pieces.get(yours ? move.to : move.from), ...move, t: yours ? 0.9 : 0, after: after.b, turned: flips(before.b, after.b), foe: !yours };
       }
       if (held) { myHandFollows(ctx, dt, TOP + 1.3, 1); held.mesh.position.set(me.position.x, TOP + 0.75, me.position.z - 0.35); }
-      else if (!(anim?.foe) || true) myHandFollows(ctx, dt, TOP + 1.2, 0);
+      else myHandFollows(ctx, dt, TOP + 1.2, 0);
       if (anim) {
         anim.t += dt;
         const a = pos(anim.from), b = pos(anim.to);
@@ -188,7 +199,7 @@ function oaqBoard(scene, TOP) {
   const count = label(); scene.add(count); count.visible = false;
   const tip = label(); scene.add(tip); tip.visible = false;
   const scores = { 1: pile(scene, -4.7, 2.0), 2: pile(scene, 4.7, -2.0) };
-  const m4 = new THREE.Matrix4(), glow = new THREE.Group(); scene.add(glow);
+  const m4 = new THREE.Matrix4(), glow = markers(scene, 4, 0.82, Math.PI / 4);
   let shown = null, seen = -1, steps = [], stepT = 0, play = null, mine = 0;
   // play (your move by hand): { pit, dir?, log, k, hand } – k = next step of the log to do
   const at = (x, z) => { for (let i = 0; i < 12; i++) { const p = pitPos(i), q = OAQ.isQuan(i); if (q ? Math.hypot(p.x + (i ? 0.4 : -0.4) - x, p.z - z) < 1.15 : Math.abs(p.x - x) < 0.72 && Math.abs(p.z - z) < 0.8) return i; } return -1; };
@@ -202,7 +213,7 @@ function oaqBoard(scene, TOP) {
     [0, 6].forEach((q, j) => { bigs[j].visible = !!b.big[q]; const p = pitPos(q); bigs[j].position.set(p.x + (q === 0 ? -0.45 : 0.45), TOP + 0.3, p.z); });
     for (const t of [1, 2]) scores[t].set(b.score[t]);
   }
-  const square = (i, col, size = 0.85) => { const p = { ...pitPos(i) }; if (OAQ.isQuan(i)) p.x += i ? 0.45 : -0.45; const r = new THREE.Mesh(new THREE.RingGeometry(size * 0.82, size, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 })); r.rotation.x = -Math.PI / 2; r.position.set(p.x, TOP + 0.1, p.z); glow.add(r); };
+  const square = (i, col, size = 0.85) => { const p = pitPos(i); glow.add(p.x + (OAQ.isQuan(i) ? (i ? 0.45 : -0.45) : 0), TOP + 0.1, p.z, col, size); };
   const nextStep = () => play?.log[play.k];
   function advance(ctx) { // a step of your move is done: show the board after it, go on, or finish
     const e = nextStep(); shown = e.s; lay(shown); play.k++;
