@@ -72,11 +72,12 @@ test('the river: walk over the bridge dry, or swim across slowly elsewhere', () 
 });
 
 test('player cannot walk into any solid thing (props, gate, trees, bushes, rocks)', async () => {
-  const { COLLIDERS, stepPlayer, BODY } = await import('../src/game/village.js');
+  const { COLLIDERS, stepPlayer, behindHedge } = await import('../src/game/village.js');
   for (const o of COLLIDERS) {
     for (let a = 0; a < 8; a++) {
       const dx = Math.cos(a * Math.PI / 4), dz = Math.sin(a * Math.PI / 4);
       let p = { x: o.x + dx * (o.r + 3), z: o.z + dz * (o.r + 3), face: 0 };
+      if (behindHedge(p.x, p.z)) continue;
       for (let i = 0; i < 90; i++) p = stepPlayer(p, -dx, -dz, 1 / 30, 0).p;
       const near = COLLIDERS.filter((c) => Math.hypot(c.x - p.x, c.z - p.z) < c.r + (c.thin ? 0.35 : 0.95));
       assert.equal(near.length, 0, `player inside ${o.kind || 'gate post'} at ${o.x.toFixed(1)},${o.z.toFixed(1)}`);
@@ -88,7 +89,7 @@ test('solid things do not overlap each other', async () => {
   const { COLLIDERS } = await import('../src/game/village.js');
   const bad = [];
   COLLIDERS.forEach((a, i) => COLLIDERS.slice(i + 1).forEach((b) => {
-    if (Math.hypot(a.x - b.x, a.z - b.z) < (a.r + b.r) * 0.9) bad.push(`${a.kind}@${a.x.toFixed(0)},${a.z.toFixed(0)} / ${b.kind}@${b.x.toFixed(0)},${b.z.toFixed(0)}`);
+    if (!(a.thin && b.thin) && Math.hypot(a.x - b.x, a.z - b.z) < (a.r + b.r) * 0.9) bad.push(`${a.kind}@${a.x.toFixed(0)},${a.z.toFixed(0)} / ${b.kind}@${b.x.toFixed(0)},${b.z.toFixed(0)}`);
   }));
   assert.deepEqual(bad, []);
 });

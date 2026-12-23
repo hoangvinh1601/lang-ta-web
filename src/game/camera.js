@@ -1,16 +1,13 @@
-// The third-person camera. It keeps your angle and never leaves the player hidden: past a roof edge or a tree it
-// tilts a little lower or higher; and whatever else stands between you and the
-// camera (a building, a tree, a bamboo clump, a rock, a signboard) turns, whole, to a light veil until it is out of the way.
-// Nothing is ever cut open: a thing fades from its root to its last leaf, or not at all.
+// The third-person camera. It stands behind you, and when a roof, a wall, a tree or a sign comes near its view it goes
+// and finds another angle by itself: a little to the side, higher, or closer. Nothing around you ever turns see-through.
+// How it stays calm: it looks half a second ahead of your steps, moves on soft springs, stays with an angle that works,
+// and gives way at once when you turn the view by hand. Your walking direction is not its business (ui/input.js).
 // Pure numbers, tested without a screen; the Godot build reads SOLIDS from village.json and does the same sums.
-import { PROPS, NATURE, WALLED, insideOf } from './village.js';
+import { PROPS, NATURE, WALLED, insideOf, bedSide } from './village.js';
 import { SPOTS } from './life.js';
 
-export const VIEW = { d: 9.7, pitch: 0.506, eye: 1.45, near: 0.35 }; // metres back, tilt (29°), height of the look-at point, how close to a solid
-const ROOM = { d: 6.2, tilt: 0.99 };                                   // indoors: from above, with the roof lifted off
-const TILTS = [0.506, 0.4, 0.29, 0.17, 0.62, 0.74, 0.87, 1.05];
-const FEET = 0.3, WAIST = 0.75;                                         // the lowest part of the player that must show past a building; past a bush
-const VEIL = 0.75;                                                     // how much of a building in the way disappears: three pixels in every four
+export const VIEW = { d: 8.4, tilt: 0.6, eye: 1.3, fov: 50, near: 0.45 }; // metres back, looking down 34°, height of the look-at point, lens, how close to a solid
+export const ROOM = { d: 7, tilt: 0.92 };                                 // in a house: from above, its roof and the walls on your side put away
 
 // ---- what the camera must mind: convex shapes given by planes [nx, ny, nz, c] (inside: n·p <= c) and upright cylinders
 const local = (P, ox, oz) => { const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0); return [P.x + ox * c + oz * s, P.z - ox * s + oz * c, c, s]; };
@@ -27,41 +24,37 @@ export const BUILT = { // the kit's own measures (lang-ta-godot/tools/village_ki
   school: (P) => [box(P, 6, 2.5, 0, 3.5), roof(P, 7.3, 3.3, 5.5, 3.6, 3.8, 3.8)],
   gate: (P) => [box(P, 0.7, 0.7, 0, 4.5, -2.6), box(P, 0.7, 0.7, 0, 4.5, 2.6), box(P, 3.8, 1.2, 4.3, 6.1)],
   mieu: (P) => [box(P, 1.1, 1.0, 0, 2.4), roof(P, 1.6, 2.3, 3.6, 2.6, 1.5, 1.5)],
-  stage: (P) => [box(P, 3.5, 2.5, 0, 1), box(P, 3.3, 0.1, 1, 4.2, 0, -2.45), roof(P, 4.1, 4.2, 6.3, 4.6, 3.1, 3.1)],
+  stage: (P) => [box(P, 3.3, 0.1, 1, 4.2, 0, -2.45), roof(P, 4.1, 4.2, 6.3, 4.6, 3.1, 3.1)],
   bell: (P) => [roof(P, 1.5, 3.2, 4.4, 3.45, 1.5, 1.5)],
   stall: (P) => [box(P, 1.7, 1.25, 1.9, 2.35)],
 };
 for (const k of ['calligraphy', 'code-stall', 'hat-rack', 'painting-stall']) BUILT[k] = BUILT.stall;
-// Trees, rocks, haystacks…: [radius, from, to] of trunk, crown or whole, as the models have them. Each fades as one thing.
-const LEAFY = {
-  palm: (s) => [[0.4 * s, 0, 3 * s], [2.2 * s, 3 * s, 6.8 * s]], bush: (s) => [[1.05 * s, 0, 1.8 * s]], bamboo: (s) => [[1.4 * s, 0, 8.4 * s]],
-  banyan: () => [[1.2, 0, 5], [4, 5, 11]], 'fruit-tree': () => [[0.6, 0, 2], [2, 2, 5.6]], banana: () => [[0.25, 0, 1.6], [1.5, 1.6, 2.9]],
-  rock: (s) => [[1.1 * s, 0, 1.5 * s]], haystack: () => [[1.3, 0, 2.8]], kiln: () => [[1.9, 0, 3]], chua: () => [[1.2, 0, 2.6], [3.4, 2.6, 9.3]], terrace: () => [[8, 0, 4.6]],
+// Upright things: [radius, from, to] of trunk and crown, as the models have them. What is lower than 1.2 m never matters.
+const UPRIGHT = {
+  dua: (s) => [[0.3, 0, 6 * s], [2.3 * s, 6.1 * s, 8.6 * s]], tron: (s) => [[0.35, 0, 2.5 * s], [2 * s, 2.5 * s, 5.8 * s]], tre: (s) => [[0.8 * s, 0, 3 * s], [2 * s, 3 * s, 8 * s]],
+  banyan: () => [[1.5, 0, 6.2], [5.2, 6.2, 11.3]], 'fruit-tree': () => [[0.35, 0, 2.5], [2.05, 2.5, 5.7]], chuoi: (s) => [[1.5 * s, 0.4 * s, 3.3 * s]], cau: () => [[0.16, 0, 8]],
+  haystack: () => [[1.3, 0, 2.8]], kiln: () => [[1.9, 0, 3]], chua: () => [[1.2, 0, 2.6], [3.4, 2.6, 9.3]], terrace: () => [[8, 0, 4.6]], well: () => [[1.2, 0, 2.6]], loa: () => [[0.15, 0, 6]],
 };
-export const TREES = []; // every one of them and every sign: where it stands
-const leafy = (kind, x, z, s = 1) => { const tree = TREES.push({ kind, x, z }) - 1; return LEAFY[kind](s).map(([r, y0, y1]) => ({ x, z, r, id: -1, tree, y0, y1 })); };
-const board = (P, half, y, ox = 0, oz = 0) => { // a board on a post
-  const [x, z] = local(P, ox, oz), tree = TREES.push({ kind: 'sign', x, z }) - 1;
-  return [{ x, z, r: half, id: -1, tree, h: box(P, half, 0.12, y - 0.55, y + 0.55, ox, oz) }, { x, z, r: 0.12, id: -1, tree, y0: 0, y1: y }];
-};
-const signs = { house: (P) => (P.rent ? board(P, 1.8, 2.2, 0, 5.2) : []), 'build-plot': (P) => board(P, 1.9, 2.2, 0, 4.2), sign: (P) => board(P, 1.7, 2.4) };
+const upright = (kind, x, z, s = 1) => UPRIGHT[kind](s).map(([r, y0, y1]) => ({ x, z, r, y0, y1 }));
+const board = (P, half, y, ox = 0, oz = 0) => { const [x, z] = local(P, ox, oz); return { x, z, r: half, h: box(P, half, 0.12, y - 0.55, y + 0.55, ox, oz) }; }; // a board on a post
+// What grows on a house's plot, in its own frame: [kind, x, z, size]. The renderer plants the same list.
+export const YARD = [['chuoi', -4.9, -3.6, 0.95], ['chuoi', 5.0, -1.2, 0.8], ['cau', -5.5, 1.9, 1], ['cau', 5.5, -4.3, 1.04]];
 export const JOBS = ['plough', 'transplant', 'ride', 'paper', 'dance', 'catch']; // places with a signpost
 
-export const SOLIDS = [ // id = place in PROPS, a building that can turn to a veil; tree = place in TREES
+export const SOLIDS = [ // id: its place in PROPS, for buildings
   ...PROPS.flatMap((P, id) => (BUILT[P.kind]?.(P) || []).map((h) => ({ x: P.x, z: P.z, r: P.kind === 'dinh' || P.kind === 'school' ? 9 : 5.6, id, h }))),
-  ...PROPS.flatMap((P) => signs[P.kind]?.(P) || []),
-  ...SPOTS.filter((s) => JOBS.includes(s.kind)).flatMap((s) => board(s, 1.4, 2.1, 1.4)),
-  ...PROPS.filter((P) => LEAFY[P.kind]).flatMap((P) => leafy(P.kind, P.x, P.z)),
-  ...PROPS.filter((P) => P.kind === 'house').flatMap((P) => leafy('banana', ...local(P, -4.4, -1.6).slice(0, 2))),
-  ...NATURE.flatMap((n) => leafy(n.kind, n.x, n.z, n.scale)),
+  ...PROPS.flatMap((P) => (P.kind === 'sign' ? [board(P, 1.7, 2.4)] : P.kind === 'build-plot' ? [board(P, 1.9, 2.2, 0, 4.2)] : P.rent ? [board(P, 1.3, 1.5, -bedSide(P) * 4.8, 7.3)] : [])),
+  ...SPOTS.filter((s) => JOBS.includes(s.kind)).map((s) => board(s, 1.4, 2.1, 1.4)),
+  ...PROPS.filter((P) => UPRIGHT[P.kind]).flatMap((P) => upright(P.kind, P.x, P.z)),
+  ...PROPS.filter((P) => P.kind === 'house').flatMap((P) => YARD.flatMap(([kind, x, z, s]) => upright(kind, ...local(P, x, z).slice(0, 2), s))),
+  ...NATURE.filter((n) => UPRIGHT[n.kind]).flatMap((n) => upright(n.kind, n.x, n.z, n.scale)),
 ];
-// the ground each building covers, eaves and porch included, for the veil: [half width, front, back, floor];
-// w, front, back: where the walls begin, from its middle
-export const COVER = { house: [4.2, 3.9, 3.4, 0.36], dinh: [7.4, 5.3, 5.3, 0.74], school: [7.4, 3.9, 3.9, 0.51], gate: [3.9, 1.3, 1.3, 0.02], mieu: [1.7, 1.6, 1.6, 0.02], stage: [4.2, 3.2, 3.2, 1.02], bell: [1.6, 1.6, 1.6, 0.31] };
-export const cover = (P) => { const [hx, f, b, y] = COVER[P.kind] || [1.8, 1.4, 1.3, 0.02], m = (f - b) / 2, [x, z, c, s] = local(P, 0, m), W = WALLED[P.kind]; return { x, z, c, s, hx, hz: (f + b) / 2, y, w: W ? W.w / 2 - 0.3 : hx, front: W ? W.d / 2 - 0.3 - m : f - m, back: W ? W.d / 2 - 0.3 + m : b + m }; };
+// Thin things (porch posts, areca trunks, poles): you stay visible past them, so they are only a small reason to look elsewhere.
+const POSTS = { house: [[-3.2, -1, 1, 3.2], 3.3], dinh: [[-5.8, -3.48, -1.16, 1.16, 3.48, 5.8], 4.4], school: [[-5.9, -2.9, 0, 2.9, 5.9], 3.6] };
+PROPS.forEach((P, id) => { const [xs, z] = POSTS[P.kind] || [[]]; for (const x of xs) SOLIDS.push({ x: local(P, x, z)[0], z: local(P, x, z)[1], r: 0.14, y0: 0, y1: 3.2, id }); });
+for (const S of SOLIDS) { S.id ??= -1; S.thin = !S.h && S.r < 0.2; }
 
-// Where the ray from o (unit direction d) enters the solid, Infinity when it misses.
-// The solid is grown by m, but never past o.
+// Where the ray from o (unit direction d) enters the solid, Infinity when it misses. The solid is grown by m, but never past o.
 export function hit(S, o, d, m) {
   let t0 = 0, t1 = Infinity;
   if (S.h) {
@@ -77,90 +70,84 @@ export function hit(S, o, d, m) {
   const x = o.x - S.x, z = o.z - S.z, far = Math.hypot(x, z), r = S.r + Math.min(m, Math.max(0, far - S.r - 0.01));
   const a = d.x * d.x + d.z * d.z, b = x * d.x + z * d.z, q = b * b - a * (x * x + z * z - r * r);
   if (a > 1e-9) { if (q < 0) return Infinity; const k = Math.sqrt(q); t0 = Math.max(t0, (-b - k) / a); t1 = Math.min(t1, (-b + k) / a); } else if (far > r) return Infinity;
-  for (const [s, v] of [[o.y - S.y1 - m, d.y], [S.y0 - m - o.y, -d.y]]) {
+  for (let [s, v] of [[o.y - S.y1, d.y], [S.y0 - o.y, -d.y]]) {
+    s -= Math.min(m, Math.max(0, s - 0.01));
     if (Math.abs(v) < 1e-9) { if (s > 0) return Infinity; continue; }
     const t = -s / v; if (v < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
   }
   return t0 <= t1 ? t0 : Infinity;
 }
-const near = (o) => SOLIDS.filter((S) => (S.x - o.x) ** 2 + (S.z - o.z) ** 2 < (VIEW.d + S.r + 1) ** 2);
-const ray = (yaw, tilt) => ({ x: -Math.sin(yaw) * Math.cos(tilt), y: Math.sin(tilt), z: -Math.cos(yaw) * Math.cos(tilt) });
-// only what the camera could meet when it looks from this side
-const behind = (list, o, yaw) => { const bx = -Math.sin(yaw), bz = -Math.cos(yaw); return list.filter((S) => { const x = S.x - o.x, z = S.z - o.z; return Math.abs(x * bz - z * bx) < S.r + VIEW.near && x * bx + z * bz > -S.r - VIEW.near; }); };
-// is S between the camera (len along d from the head o) and the player: the head, or the body at height low
-function blocks(S, o, d, len, m, low) {
-  if (hit(S, o, d, m) < len + 0.3) return true;
-  const y = VIEW.eye - low, n = Math.hypot(d.x * len, d.y * len + y, d.z * len);
-  return hit(S, { x: o.x, y: o.y - y, z: o.z }, { x: d.x * len / n, y: (d.y * len + y) / n, z: d.z * len / n }, m) < n + 0.3;
+const between = (S, a, b, m) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, n = Math.hypot(x, y, z) || 1; return hit(S, a, { x: x / n, y: y / n, z: z / n }, m) < n; };
+const BODY = [[1.75, 0], [0.95, 0.38], [0.95, -0.38], [0.2, 0]]; // what must be seen of you: [height, to the side] of hat, both arms, feet
+const spot = (p, yaw, tilt, d) => ({ x: p.x - Math.sin(yaw) * Math.cos(tilt) * d, y: p.y + VIEW.eye + Math.sin(tilt) * d, z: p.z - Math.cos(yaw) * Math.cos(tilt) * d });
+const nearBy = (p, own) => SOLIDS.filter((S) => (S.x - p.x) ** 2 + (S.z - p.z) ** 2 < (VIEW.d + S.r + 2) ** 2 && (!own || PROPS[S.id] !== own));
+
+// How bad the view from this angle is. 0: the usual place with nothing near; 10 or more: you are hidden or the camera is in something.
+const RAYS = []; // across the picture, for "something large hangs in front": [to the side, up] at the edges and corners
+for (const x of [-0.75, 0, 0.75]) for (const y of [-0.38, 0, 0.38]) if (x || y) RAYS.push([x, y]);
+export function cost(list, p, yaw, tilt, d, base) {
+  const c = spot(p, yaw, tilt, d), side = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+  let hidden = 0, crossed = 0;
+  for (const [y, w] of BODY) { const o = { x: p.x + side.x * w, y: p.y + y, z: p.z + side.z * w }; let solid = false; for (const S of list) if (!(S.thin ? crossed > 2 : solid) && between(S, o, c, S.thin ? 0.05 : VIEW.near)) { if (S.thin) crossed++; else solid = true; } if (solid) hidden++; }
+  if (hidden) return 9 + hidden + Math.abs(yaw - base) * 0.1 + d * 0.03; // nothing is clear: the least bad, rather close
+  const f = { x: Math.sin(yaw) * Math.cos(tilt), y: -Math.sin(tilt), z: Math.cos(yaw) * Math.cos(tilt) }, u = { x: Math.sin(yaw) * Math.sin(tilt), y: Math.cos(tilt), z: Math.cos(yaw) * Math.sin(tilt) }, k = 0.466 * 2;
+  let full = 0; // how much of the picture is taken by things nearer than you
+  for (const [a, b] of RAYS) {
+    const x = f.x - side.x * a * k + u.x * b * k, y = f.y + u.y * b * k, z = f.z - side.z * a * k + u.z * b * k, n = Math.hypot(x, y, z), r = { x: x / n, y: y / n, z: z / n };
+    let t = Infinity; for (const S of list) t = Math.min(t, hit(S, c, r, 0)); if (t < d * 0.8) full += (b < 0 ? 0.85 : 1) * (t < 4 ? 3 : 1); // right under the lens is worst
+  }
+  return full * 0.17 + crossed * 0.34 + Math.abs(yaw - base) * 0.55 + Math.abs(tilt - VIEW.tilt) * 0.9 + (1 - d / VIEW.d) * 0.9;
 }
-const inside = (S, c, m) => S.h.every(([x, y, z, k]) => x * c.x + y * c.y + z * c.z < k + m); // the camera is in it, or that close: a roof would fill the picture
-// How much of a tree or sign should go, seen from c: all of it when the camera is in it; most of it when it hides you,
-// or when its crown hangs large in the picture in front of you (was: it has begun to fade; it then stays a little longer).
-function thinned(S, c, o, d, was) {
-  const dx = c.x - S.x, dz = c.z - S.z, far = Math.hypot(dx, dz);
-  if (S.h ? inside(S, c, 0.5) : far < S.r + 0.6 && c.y > S.y0 - 0.6 && c.y < S.y1 + 0.6) return 1;
-  if (blocks(S, o, d, c.d, was ? 0.5 : 0.25, WAIST)) return VEIL;
-  if (S.h || S.r < 0.9) return 0;
-  const y = Math.max(S.y0, Math.min(S.y1, c.y)) - c.y, n = Math.hypot(far, y); // to the nearest point of its axis
-  // the nearer, the further to the side it still counts
-  return S.r / n > (was ? 0.27 : 0.32) && n < c.d && Math.acos((dx * d.x - y * d.y + dz * d.z) / n) - Math.asin(Math.min(1, S.r / n)) < 0.25 + 0.7 * S.r / n + (was ? 0.1 : 0) ? VEIL : 0;
+const TURNS = [0, 0.3, -0.3, 0.62, -0.62, 1, -1, 1.45, -1.45, 2.1, -2.1, 2.7, -2.7], POSES = [[0, 1], [0.2, 1], [0, 0.72], [0.28, 0.76], [0.1, 0.5], [-0.24, 0.55], [-0.44, 0.42]];
+export const ANGLES = TURNS.flatMap((t) => POSES.map(([a, k]) => [t, VIEW.tilt + a, VIEW.d * k])); // every angle it may choose from
+
+// a spring without overshoot: v is its speed, kept in s[k + 'V']
+function spring(s, k, to, time, top, dt) {
+  const w = 2 / time, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), most = top * time, off = Math.max(-most, Math.min(most, s[k] - to)), v = s[k + 'V'] || 0, q = (v + w * off) * dt;
+  s[k + 'V'] = (v - w * q) * e; s[k] = s[k] - off + (off + q) * e;
 }
 
-// The best tilt for a player looked at from behind (yaw): the usual one when no building is in the way.
-export function choose(list, o, yaw, was = VIEW.pitch) {
-  const side = behind(list, o, yaw).filter((S) => S.id >= 0); let best = null;
-  for (const tilt of TILTS) {
-    const d = ray(yaw, tilt), veiled = side.some((S) => blocks(S, o, d, VIEW.d, VIEW.near, FEET)), off = tilt - VIEW.pitch;
-    const cost = (veiled ? 0.5 : 0) + (off < 0 ? -off * 0.75 : off * 0.95) + Math.abs(tilt - was) * 0.2;
-    if (!best || cost < best.cost - 1e-6) best = { tilt, cost };
-    if (tilt === VIEW.pitch && !veiled) break;
+// One step of the camera. c keeps its own state between calls; p: the player's feet {x, y, z}, speed {x, z}; yaw: the
+// direction you chose; held: seconds since you last turned the view by hand. Afterwards c holds the camera's place (x, y, z),
+// what it looks at (tx, ty, tz), its real direction (yaw), and c.room: the building opened up because you are in it.
+export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9 } = {}) {
+  const first = c.d === undefined, was = c.room;
+  c.room = insideOf(p.x, p.z) || (was && stillIn(was, p, c) ? was : null);
+  if (first) Object.assign(c, { off: 0, tilt: VIEW.tilt, d: VIEW.d, real: VIEW.d, aim: [0, VIEW.tilt, VIEW.d], score: 0, since: 0, sweep: 0, best: null, up: p.y });
+  c.up += (p.y - c.up) * Math.min(1, dt * 8); // a step up onto a floor is not a jump
+  const at = c.at = { x: p.x, y: c.up, z: p.z }, list = nearBy(at, c.room);
+  if (c.room) { c.aim = [0, ROOM.tilt, ROOM.d]; c.best = null; c.sweep = 0; c.score = 0; } else {
+    const soon = { x: at.x + vel.x * 0.5, y: at.y, z: at.z + vel.z * 0.5 }, moving = Math.hypot(vel.x, vel.z) > 0.5; c.since += dt;
+    const judge = ([o, t, d]) => { const now = cost(list, at, yaw + o, t, d, yaw), next = moving ? cost(list, soon, yaw + o, t, d, yaw) : now; return Math.max(now, next) + Math.abs(o - c.aim[0]) * 0.22 + Math.abs(t - c.aim[1]) * 0.15; };
+    const turn = Math.abs(yaw - (c.last ?? yaw)) > 1e-4, hand = turn || held < (c.score >= 10 ? 0.25 : 0.9); c.last = yaw;
+    if (hand) { c.off *= Math.exp(-dt * 5); c.aim = [0, c.aim[1], c.aim[2]]; c.best = null; c.sweep = 0; } // your hand on the view: no swinging of its own, only closer or higher
+    const n = first ? ANGLES.length : 7; // a few angles a frame: the whole round takes an eighth of a second
+    if (c.sweep === 0) { c.best = null; c.score = judge(c.aim); }
+    for (let i = 0; i < n && c.sweep < ANGLES.length; i++, c.sweep++) {
+      const A = ANGLES[c.sweep]; if (hand && A[0]) continue;
+      const k = judge(A); if (!c.best || k < c.best[0]) c.best = [k, A];
+    }
+    if (c.sweep >= ANGLES.length) { // round done: change only for something clearly better, and not twice in a moment unless you are hidden
+      if (c.best && (c.score >= 10 ? c.best[0] < c.score - 0.5 : c.best[0] < c.score - 0.16 && c.since > 0.8)) { c.aim = c.best[1]; c.since = 0; }
+      c.sweep = 0;
+    }
   }
-  return best.tilt;
-}
-
-const SOLID = { roof: 0, body: 0, right: 0, left: 0, front: 0, back: 0 }; // body: what stands inside; right … back: the walls and what is beyond them (porch)
-// One step of the camera. c keeps its own state between calls; p: the player's feet {x, y, z}. Afterwards c holds the
-// camera's place (x, y, z), what it looks at (tx, ty, tz), and c.veils: Map(prop -> how far each part
-// is gone, 0 solid … 1), parts as in SOLID, and c.thin: Map(place in TREES -> the same for the whole tree or sign).
-export function follow(c, p, yaw, dt) {
-  const o = { x: p.x, y: p.y + VIEW.eye, z: p.z }, list = near(o), room = insideOf(p.x, p.z), first = c.d === undefined;
-  if (first) Object.assign(c, { d: VIEW.d, tilt: VIEW.pitch, aim: VIEW.pitch, room: 0, veils: new Map(), thin: new Map() });
-  const ease = (rate) => (first ? 1 : 1 - Math.exp(-dt * rate));
-  c.aim = room ? ROOM.tilt : choose(list, o, yaw, c.aim); c.tilt += (c.aim - c.tilt) * ease(5); c.room += ((room ? 1 : 0) - c.room) * ease(6);
-  c.d += ((room ? ROOM.d : VIEW.d) - c.d) * ease(room ? 12 : 3);
-  const d = ray(yaw, c.tilt);
-  c.x = o.x + d.x * c.d; c.y = o.y + d.y * c.d; c.z = o.z + d.z * c.d;
-  const ahead = 2.5 * (1 - c.room) * (c.d / VIEW.d);
-  c.tx = p.x + Math.sin(yaw) * ahead; c.ty = p.y + 1.2 - 0.3 * c.room; c.tz = p.z + Math.cos(yaw) * ahead;
-  const want = new Map();
-  if (room) { // the roof lifts off, and the walls on the camera's side turn to a veil
-    const r = room.rot || 0, x = d.x * Math.cos(r) - d.z * Math.sin(r), z = d.x * Math.sin(r) + d.z * Math.cos(r), k = 0.35 * Math.hypot(x, z);
-    want.set(room, { roof: 1, body: 0, right: x > k ? VEIL : 0, left: x < -k ? VEIL : 0, front: z > k ? VEIL : 0, back: z < -k ? VEIL : 0 });
-  }
-  for (const S of list) if (S.id >= 0 && PROPS[S.id] !== room && (blocks(S, o, d, c.d, 0.35, FEET) || inside(S, c, c.veils.has(PROPS[S.id]) ? 1.6 : 1.2))) want.set(PROPS[S.id], { roof: VEIL, body: VEIL, right: VEIL, left: VEIL, front: VEIL, back: VEIL });
-  for (const P of want.keys()) if (!c.veils.has(P)) c.veils.set(P, { ...SOLID });
-  for (const [P, v] of c.veils) {
-    const w = want.get(P) || SOLID, k = ease(9);
-    for (const i in SOLID) { v[i] += (w[i] - v[i]) * k; if (Math.abs(w[i] - v[i]) < 0.02) v[i] = w[i]; }
-    if (!want.has(P) && !v.roof && !v.body) c.veils.delete(P);
-  }
-  const go = new Map();
-  for (const S of list) if (S.tree !== undefined) { const k = thinned(S, c, o, d, c.thin.has(S.tree)); if (k > (go.get(S.tree) || 0)) go.set(S.tree, k); }
-  for (const i of go.keys()) if (!c.thin.has(i)) c.thin.set(i, 0);
-  for (const [i, was] of c.thin) { const to = go.get(i) || 0, v = was + (to - was) * ease(9); if (!to && v < 0.02) c.thin.delete(i); else c.thin.set(i, Math.abs(to - v) < 0.02 ? to : v); }
+  const hurry = c.score >= 10 ? 0.3 : 0.55;
+  if (first) { c.off = c.aim[0]; c.tilt = c.aim[1]; c.d = c.aim[2]; } else { spring(c, 'off', c.aim[0], hurry, 2.2, dt); spring(c, 'tilt', c.aim[1], hurry, 1.2, dt); spring(c, 'd', c.aim[2], hurry, 9, dt); }
+  c.yaw = yaw + c.off;
+  // the promise: whatever the springs do, the camera is on your side of everything
+  const to = spot(at, c.yaw, c.tilt, 1), o = { x: at.x, y: at.y + VIEW.eye, z: at.z }, dir = { x: to.x - o.x, y: to.y - o.y, z: to.z - o.z };
+  let free = Infinity; for (const S of list) if (!S.thin) free = Math.min(free, hit(S, o, dir, 0.3));
+  const most = Math.max(1.1, Math.min(c.d, free - 0.15)); c.real = most < c.real || first ? most : Math.min(most, c.real + dt * (2 + (most - c.real) * 4));
+  Object.assign(c, spot(at, c.yaw, c.tilt, c.real));
+  const ahead = c.room ? 0 : 2.6 * (c.real / VIEW.d); // you stand a little below the middle, with more of the way ahead
+  c.tx = at.x + Math.sin(c.yaw) * ahead; c.ty = at.y + VIEW.eye + (c.room ? -0.15 : 0.25); c.tz = at.z + Math.cos(c.yaw) * ahead;
   return c;
 }
-// Is the player in plain view: are the straight lines from head and feet to the camera free of everything still solid?
-// (Legs behind a stone or a bush are fine; behind a roof they are not.)
-export function sees(c, p) {
-  const room = insideOf(p.x, p.z);
-  return [VIEW.eye, FEET].every((y) => {
-    const o = { x: p.x, y: p.y + y, z: p.z }, len = Math.hypot(c.x - o.x, c.y - o.y, c.z - o.z), d = { x: (c.x - o.x) / len, y: (c.y - o.y) / len, z: (c.z - o.z) / len };
-    if (room) { // each wall on the way out: passed above it, or it is a veil
-      const W = WALLED[room.kind], v = c.veils.get(room) || SOLID, r = room.rot || 0, cs = Math.cos(r), sn = Math.sin(r), x = (o.x - room.x) * cs - (o.z - room.z) * sn, z = (o.x - room.x) * sn + (o.z - room.z) * cs, dx = d.x * cs - d.z * sn, dz = d.x * sn + d.z * cs;
-      for (const [q, e, half, side] of [[x, dx, W.w / 2, 'right'], [-x, -dx, W.w / 2, 'left'], [z, dz, W.d / 2, 'front'], [-z, -dz, W.d / 2, 'back']]) if (e > 1e-6 && o.y + d.y * (half - q) / e < 2.95 && v[side] < 0.5) return false;
-      if (v.roof < 0.5) return false;
-    }
-    return SOLIDS.every((S) => (room && PROPS[S.id] === room) || (S.id < 0 && y === FEET) || hit(S, o, d, 0) > len - 0.05 || (c.thin.get(S.tree) || 0) > 0.5 || (S.id >= 0 && (c.veils.get(PROPS[S.id])?.roof || 0) > 0.5));
-  });
-}
+// Coming out, a house stays open until you are clear of its eaves and it would not stand between you and the camera.
+function stillIn(P, p, at) { const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0), dx = p.x - P.x, dz = p.z - P.z, x = dx * c - dz * s, z = dx * s + dz * c, W = WALLED[P.kind]; if (Math.abs(x) > W.w / 2 + 0.6 || z < 0) return false;
+  return z < W.d / 2 + 2 || (z < W.d / 2 + 5 && SOLIDS.some((S) => PROPS[S.id] === P && between(S, { x: p.x, y: p.y + 1, z: p.z }, at, 0.5))); }
+// Which walls of the open house stand between you and the camera: [right, left, front with the porch, back]
+export function openWalls(c) { const r = c.room.rot || 0, dx = -Math.sin(c.yaw), dz = -Math.cos(c.yaw), x = dx * Math.cos(r) - dz * Math.sin(r), z = dx * Math.sin(r) + dz * Math.cos(r); const out = (c.at.x - c.room.x) * Math.sin(r) + (c.at.z - c.room.z) * Math.cos(r) > WALLED[c.room.kind].d / 2 - 0.4; return [x > 0.3, x < -0.3, out ? z < 0.3 : z > 0.3, z < -0.3]; }
+// Are you in plain view: straight lines from hat, body and feet to the camera, free of everything
+export const sees = (c, p) => { const list = nearBy(p, c.room); return BODY.every(([y]) => list.every((S) => S.thin || !between(S, { x: p.x, y: p.y + y, z: p.z }, c, 0))); };

@@ -151,7 +151,8 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     const dt = Math.min(0.1, (now - last) / 1000 || 0);
     last = now; s.t += dt;
     if (!s.intro && active) {
-      const [mx, mz] = steer(view.view, stick, dt);
+      let [mx, mz] = steer(view.view, stick, dt);
+      const going = Math.hypot(mx, mz) > 0.05; if (going && !s.going) { view.settle(); [mx, mz] = steer(view.view, stick, 0); } s.going = going; // set off the way the picture shows; from then on your direction holds, whatever the camera does
       // ease into and out of a walk instead of starting and stopping dead
       const k = Math.min(1, dt * (Math.hypot(mx, mz) > 0.05 ? 10 : 14));
       s.vel.x += (mx - s.vel.x) * k; s.vel.z += (mz - s.vel.z) * k;

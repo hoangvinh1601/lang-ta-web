@@ -2,7 +2,7 @@
 // Cờ gánh: a piece lifts, flies over to its new point and lands; captured pieces flip over
 // to the other side's colour. Ô ăn quan: a hand scoops the stones from a pit, drops them one by
 // one along the board, and slams down to take a capture. Moves come from the snapshot's `last`.
-import { THREE, part, tpart, createStage, itemMesh, palm, bush, haystack, lantern, chibi, animateChibi } from './models.js';
+import { THREE, clay, part, tpart, createStage, itemMesh, palm, bush, haystack, lantern, chibi, animateChibi } from './models.js';
 import * as OAQ from '../games/o-an-quan.js';
 import * as GANH from '../games/co-ganh.js';
 
@@ -103,7 +103,7 @@ function ganhBoard(scene, TOP) {
   const px = (i) => [((i % N) + 0.5) * 512 / N, (Math.floor(i / N) + 0.5) * 512 / N];
   for (let i = 0; i < N * N; i++) for (const { to } of GANH.neighbours(i)) if (to > i) { c.beginPath(); c.moveTo(...px(i)); c.lineTo(...px(to)); c.stroke(); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const board = new THREE.Mesh(new THREE.BoxGeometry(N * step, 0.08, N * step), new THREE.MeshToonMaterial({ map: tex })); board.position.y = TOP + 0.04; board.receiveShadow = true; scene.add(board);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(N * step, 0.08, N * step), clay({ map: tex })); board.position.y = TOP + 0.04; board.receiveShadow = true; scene.add(board);
   const marks = new THREE.Group(); scene.add(marks);
   const pieces = new Map(), make = (team) => { const m = itemMesh(team === 1 ? 'non-la' : 'gao-dua', team); m.scale.setScalar(1.25); return m; };
   let shown = null, seen = -1, anim = null, held = null, mine = 0; // mine: moves of yours already shown by your own hand
@@ -177,12 +177,12 @@ function oaqBoard(scene, TOP) {
   const pitPos = (i) => (i === 0 ? { x: -4.6, z: 0 } : i === 6 ? { x: 4.6, z: 0 } : i < 6 ? { x: -4.6 + i * 1.53, z: 0.85 } : { x: 4.6 - (i - 6) * 1.53, z: -0.85 });
   for (let i = 0; i < 12; i++) {
     const p = pitPos(i), q = OAQ.isQuan(i);
-    const m = q ? new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.06, 28, 1, false, i === 0 ? Math.PI : 0, Math.PI), new THREE.MeshToonMaterial({ color: 0xd9b27a }))
-      : new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 1.55), new THREE.MeshToonMaterial({ color: 0xd9b27a }));
+    const m = q ? new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.06, 28, 1, false, i === 0 ? Math.PI : 0, Math.PI), clay({ color: 0xd9b27a }))
+      : new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 1.55), clay({ color: 0xd9b27a }));
     m.position.set(p.x, TOP + 0.03, p.z); m.receiveShadow = true; scene.add(m);
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x5a3519 })); edge.position.copy(m.position); scene.add(edge);
   }
-  const MAXS = 80, stones = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshToonMaterial({ color: 0x9a9aa3 }), MAXS);
+  const MAXS = 80, stones = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), clay({ color: 0x9a9aa3 }), MAXS);
   stones.castShadow = true; scene.add(stones);
   const bigs = [0, 6].map(() => { const b = part(new THREE.DodecahedronGeometry(0.32), 0x5f5f68, 0, 0, 0); scene.add(b); return b; });
   const count = label(); scene.add(count); count.visible = false;
@@ -298,7 +298,7 @@ function label() {
 function pile(scene, x, z) {
   const g = new THREE.Group(); g.position.set(x, 1.0, z); scene.add(g);
   const tag = label(); tag.position.set(0, 0.8, 0); g.add(tag);
-  const heap = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshToonMaterial({ color: 0x8d8d96 }), 60); g.add(heap);
+  const heap = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), clay({ color: 0x8d8d96 }), 60); g.add(heap);
   const m4 = new THREE.Matrix4();
   g.set = (n) => { const k = Math.min(60, n); for (let i = 0; i < k; i++) { const a = i * 2.4, r = 0.1 + (i % 9) * 0.06; m4.makeTranslation(Math.cos(a) * r, 0.1 + Math.floor(i / 9) * 0.1, Math.sin(a) * r); heap.setMatrixAt(i, m4); } heap.count = k; heap.instanceMatrix.needsUpdate = true; tag.set(`${n} điểm`); };
   return g;
