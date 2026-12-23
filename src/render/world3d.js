@@ -138,7 +138,9 @@ export async function buildWorld(scene) {
   const big = new Batch(), small = new Batch(24), live = { swings: [], bells: [], gates: [], home: null, small: [], tall: [] };
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), pick = (list) => list[Math.floor(rnd() * list.length)];
   // whatever is tall or bushy is planted three times, square by square: full where you are, light further off, rough far away (kit: name, name~, name~~)
-  const near = new Batch(16), far = new Batch(16), rough = new Batch(48), plant = (n, m) => { near.add(model(n), m); const light = model(n + '~'); far.add(light || model(n), m, light ? 1 : 0); rough.add(model(n + '~~') || model(n), m); }; // the light one also makes the shadow of both
+  const near = new Batch(16), far = new Batch(16), rough = new Batch(48), plant = (n, m) => { // the light one also makes the shadow of both; stones are the same at any distance, low leaves only there from near
+    if (!model(n + '~~')) { (n.startsWith('da-') ? big : small).add(model(n), m); return; }
+    near.add(model(n), m); far.add(model(n + '~') || model(n + '~~'), m, 1); rough.add(model(n + '~~'), m); };
   const put = (n, x, z, rot = 0, k = 1) => plant(n, place(x, 0, z, rot, k));
   const add = (o, m, into = big) => { o.updateMatrixWorld(true); o.traverse((b) => { if (b.userData.words) words.add(...b.userData.words, m.clone().multiply(b.matrixWorld)); }); into.add(gather(o), m); }; // something drawn by code
 

@@ -94,7 +94,7 @@ export function createVillageView(canvas) {
       if (room) break;
       const g = npcs.get(n.id), q = npcPos(n, t), moving = isMoving(n, t), busy = activity(n, t).busy;
       // only draw villagers near the player: the map is large
-      g.visible = Math.hypot(q.x - s.player.x, q.z - s.player.z) < [26, 32, 40, 46][stage.level()];
+      g.visible = Math.hypot(q.x - s.player.x, q.z - s.player.z) < [22, 26, 40, 46][stage.level()];
       if (!g.visible) continue;
       g.position.set(q.x, groundY(q.x, q.z), q.z);
       const near = !busy && Math.hypot(s.player.x - q.x, s.player.z - q.z) < 6;
@@ -146,16 +146,16 @@ export function createVillageView(canvas) {
   // Plants far off are drawn light, small ones not at all. In a room, the walls between you and the camera are left out, whole.
   function show(x, z) {
     if (room) { const w = view.firstPerson ? [] : openWalls(eye); room.userData.walls.forEach((o, i) => { o.visible = !w[i]; }); return; }
-    const full = [0, 10, 18, 28][stage.level()], mid = [8, 12, 26, 40][stage.level()], gap = (m) => { const b = m.geometry.boundingSphere; return Math.hypot(b.center.x - x, b.center.z - z) - b.radius; };
+    const full = [0, 3, 18, 28][stage.level()], mid = [8, 12, 26, 40][stage.level()], gap = (m) => { const b = m.geometry.boundingSphere; return Math.hypot(b.center.x - x, b.center.z - z) - b.radius; };
     for (const { m, cells } of live.tall) { m.visible = gap(m) > mid - (m.visible ? 2 : 0); for (const [f, light] of cells) { light.visible = !m.visible; f.visible = light.visible && gap(f) < full - (f.visible ? 0 : 2); } }
-    const far = [22, 30, 40, 52][stage.level()]; for (const m of live.small) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < far; }
+    const far = [18, 24, 40, 52][stage.level()]; for (const m of live.small) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < far; }
   }
 
+  const size = [1, 1], resize = (w, h) => { size[0] = w; size[1] = h; stage.resize(w, h); };
   function screenPos(x, y, z) {
     if (room && Math.hypot(x - player.position.x, z - player.position.z) > 0.5) return { x: 0, y: 0, visible: false }; // the village is not there
     v.set(x, y, z).project(camera);
-    const r = canvas.getBoundingClientRect();
-    return { x: (v.x + 1) / 2 * r.width, y: (1 - v.y) / 2 * r.height, visible: v.z < 1 && Math.abs(v.x) < 1.1 };
+    return { x: (v.x + 1) / 2 * size[0], y: (1 - v.y) / 2 * size[1], visible: v.z < 1 && Math.abs(v.x) < 1.1 };
   }
 
   function pickNpc(clientX, clientY) {
@@ -169,7 +169,7 @@ export function createVillageView(canvas) {
   // The angle the camera found by itself becomes yours: when you set off, or take the view in hand, nothing jumps.
   function settle() { const o = eye.off || 0; view.yaw += o; cam.yaw += o; if (eye.last !== undefined) { eye.last += o; eye.off = eye.offV = 0; eye.aim = [0, eye.aim[1], eye.aim[2]]; } }
 
-  return { opened, settle, draw, resize: stage.resize, dispose: stage.dispose, view, door, screenPos, pickNpc, setAvatar, updatePlots, setTargets, setHome, shake: (k) => { cam.shake = k; } };
+  return { opened, settle, draw, resize, dispose: stage.dispose, view, door, screenPos, pickNpc, setAvatar, updatePlots, setTargets, setHome, shake: (k) => { cam.shake = k; } };
 }
 
 // Props that belong to a villager's activity. The returned function animates them; busy = working now.
