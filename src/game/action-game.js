@@ -43,8 +43,7 @@ export const ACTION = {
   'nhay-day': {
     seconds: 60,
     init: () => ({ phase: 0.3, period: 2.0, jumps: 0, air: {}, out: {} }), // a calm start: one sweep every 2 s
-    low: (s) => { const k = s.phase % 1; return k > 0.82 || k < 0.08; }, // the rope is passing under the feet
-    act(g, p, move) { if (move.tap && !g.s.out[p.id] && !(g.s.air[p.id] > 0)) g.s.air[p.id] = 0.55; },
+    act(g, p, move) { if (move.tap && !g.s.out[p.id] && !(g.s.air[p.id] > 0)) g.s.air[p.id] = JUMP; },
     bot(g, p) { const k = g.s.phase % 1, skill = g.config.level === 2 ? 0.985 : 0.95; if (!g.s.out[p.id] && !(g.s.air[p.id] > 0) && k > 0.8 && k < 0.84) { if (g.rng() < skill) this.act(g, p, { tap: true }); } },
     tick(g, dt) {
       const s = g.s;
@@ -61,6 +60,8 @@ export const ACTION = {
     timeUp: (g) => { const n = (t) => g.players.filter((p) => p.team === t && !g.s.out[p.id]).length; return n(1) === n(2) ? 0 : n(1) > n(2) ? 1 : 2; },
   },
 };
+
+export const JUMP = 0.55; // seconds in the air, for the rules and for the picture
 
 export function createActionGame(config, humans, seed = Date.now()) {
   const rules = ACTION[config.game];

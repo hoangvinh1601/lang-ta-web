@@ -1,7 +1,7 @@
 // 3D yards for the real-time folk games: Kéo co, Ném còn, Nhảy dây. Players are chibi villagers in
 // their team's colour (you wear your own look); the snapshot says where the rope or ball is.
 import { THREE, part, createStage, chibi, animateChibi, palm, bush, haystack } from './models.js';
-import { ACTION } from '../game/action-game.js';
+import { ACTION, JUMP } from '../game/action-game.js';
 
 const SHIRT = { 1: 0x2f80ed, 2: 0xeb4b3d };
 
@@ -112,7 +112,7 @@ function rope(scene) {
         const c = person(p, me), out = s.s.out[p.id];
         if (out) { c.position.set(-7 + (p.team - 1) * 14, 0, 3 + k * 0.3); c.rotation.y = 0; continue; }
         const i = live.indexOf(p);
-        c.position.set((i - (live.length - 1) / 2) * 1.2, s.s.air[p.id] > 0 ? Math.sin((0.45 - s.s.air[p.id]) / 0.45 * Math.PI) * 0.9 : 0, 0); c.rotation.y = 0;
+        c.position.set((i - (live.length - 1) / 2) * 1.2, s.s.air[p.id] > 0 ? Math.sin(s.s.air[p.id] / JUMP * Math.PI) * 0.9 : 0, 0); c.rotation.y = 0;
         animateChibi(c, t, false); k++;
       }
     },
