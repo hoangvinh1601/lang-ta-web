@@ -1,5 +1,5 @@
 // A session is what the UI plays against. Local (bots in the browser) and online (test server)
-// expose the same shape: { me, update(dt), state(), events(), move(mx, mz), place(cell?), close() }.
+// expose the same shape: { me, config, update(dt), state(), events(), move(mx, mz), place(cell?), close() }.
 import { createGame, stepGame } from '../game/game.js';
 import { snapshot } from './protocol.js';
 
@@ -8,7 +8,7 @@ export function localSession(config, name) {
   const g = createGame(config, [{ id: me, name, team: 1 }]);
   let input = {};
   return {
-    me,
+    me, config,
     update(dt) { stepGame(g, Math.min(dt, 0.1), { [me]: input }); input = { mx: input.mx, mz: input.mz }; },
     state: () => snapshot(g),
     events() { const e = g.events; g.events = []; return e; },
@@ -33,6 +33,7 @@ export function onlineSession(url, hello, onRoom, onError) {
   const s = {
     me: null,
     room: null,
+    get config() { return s.room.config; },
     update() {},
     state: () => last,
     events() { const e = events; events = []; return e; },

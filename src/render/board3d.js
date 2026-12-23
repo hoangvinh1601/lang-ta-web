@@ -15,7 +15,7 @@ export function createBoard3D(canvas, game, opts = {}) {
   const oaq = game === 'o-an-quan';
   const bed = tpart(new THREE.BoxGeometry(oaq ? 12 : 7.4, 0.5, oaq ? 5.4 : 7.4), 'planks', '#a8743f', 0, 0.75, 0);
   scene.add(bed); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) scene.add(part(new THREE.BoxGeometry(0.4, 0.5, 0.4), 0x7a4b1f, x * (oaq ? 5.5 : 3.3), 0.25, z * (oaq ? 2.3 : 3.3)));
-  const TOP = 1.0, view = { yaw: 0, firstPerson: true };
+  const TOP = 1.0;
   // a little yard around the bed: palms, bushes, a haystack, lanterns
   for (const [x, z, f] of [[-9, -6, palm], [8, -8, palm], [11, 2, palm], [-11, 4, bush], [6, 9, bush], [-6, 10, haystack], [9.5, -3, bush], [-4, -10, palm]]) { const o = f(); o.position.set(x, 0, z); scene.add(o); }
   for (const x of [-7, 7]) { const l = lantern(); l.position.set(x, 0, -4); scene.add(l); }
@@ -63,9 +63,7 @@ export function createBoard3D(canvas, game, opts = {}) {
   canvas.addEventListener('pointerleave', () => { pointer.on = false; });
   let t = 0;
   return {
-    view,
     busy: () => g.busy(),
-    skip: () => g.skip(),
     draw(s, myTeam, dt) {
       t += dt;
       ctx.s = s; ctx.myTeam = myTeam; ctx.t = t;

@@ -9,7 +9,7 @@ export function createActionView(canvas, game, avatar) {
   const stage = createStage(canvas, { shadowSpan: 14 }), { scene, camera } = stage;
   const ground = part(new THREE.CircleGeometry(45, 40), 0x86d86a, 0, 0, 0, { outline: 0 }); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   for (const [x, z, f] of [[-14, -10, palm], [13, -12, palm], [16, 4, bush], [-15, 6, haystack], [-9, -16, palm], [9, 10, bush]]) { const o = f(); o.position.set(x, 0, z); scene.add(o); }
-  const view = { yaw: 0, firstPerson: false };
+  const view = { yaw: 0 };
   const people = new Map();
   const person = (p, me) => {
     if (!people.has(p.id)) { const c = chibi(p.id === me && avatar ? { ...avatar, ring: 0xffd54a } : { outfit: 'ba-ba', shirt: SHIRT[p.team], hat: 'none' }); scene.add(c); people.set(p.id, c); }

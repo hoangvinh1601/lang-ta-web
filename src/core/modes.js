@@ -1,8 +1,8 @@
 // Game modes shared by every mini-game. Outer menu: 3 styles. Inside a game: PK cá nhân or theo team.
 export const STYLES = {
-  classic: { name: 'Đơn truyền thống', arena: false },
-  duel: { name: 'Đơn đối kháng', arena: true },
-  team: { name: 'Team đối kháng', arena: true },
+  classic: { name: 'Đơn truyền thống', hint: 'Bàn cờ giấy, một chọi một với máy' },
+  duel: { name: 'Đơn đối kháng', hint: 'Ra sân, tự đi tìm đồ vật làm quân', arena: true },
+  team: { name: 'Team đối kháng', hint: 'Đấu đội 2, 3 hay 4 người', arena: true },
 };
 export const PK = { solo: 'PK cá nhân', team: 'PK theo team' };
 export const TEAMS = { 1: { name: 'Xanh', color: '#2f80ed' }, 2: { name: 'Đỏ', color: '#eb4b3d' } };
@@ -16,15 +16,15 @@ export const ITEMS = [
   { id: 'doi-guoc', name: 'Đôi guốc' },
 ];
 
-// Games that share these modes. arena: has the 3D đối kháng field yet.
+// The games, in menu order. arena: has the 3D đối kháng yard. action: real-time (game/action-game.js), else turn by turn.
+// team: can be played by teams of 2 to 4.
 export const GAMES = {
-  caro: { name: 'Caro', arena: true },
-  'o-an-quan': { name: 'Ô ăn quan', arena: false },
-  'co-ganh': { name: 'Cờ gánh', arena: false },
-  // real-time folk games (see game/action-game.js); team: can be played by teams of 2–4
-  'keo-co': { name: 'Kéo co', arena: false, action: true, team: true },
-  'nem-con': { name: 'Ném còn', arena: false, action: true, team: true },
-  'nhay-day': { name: 'Nhảy dây', arena: false, action: true, team: true },
+  caro: { name: 'Caro', icon: '⭕', arena: true, team: true },
+  'o-an-quan': { name: 'Ô ăn quan', icon: '🪨' },
+  'co-ganh': { name: 'Cờ gánh', icon: '♟️' },
+  'nhay-day': { name: 'Nhảy dây', icon: '🪢', action: true, team: true },
+  'keo-co': { name: 'Kéo co', icon: '💪', action: true, team: true },
+  'nem-con': { name: 'Ném còn', icon: '🎯', action: true, team: true },
 };
 
 export function makeConfig({ game = 'caro', style = 'classic', teamSize = 1, pk = 'solo', level = 1, boardSize = 15, turnSeconds = 25 } = {}) {
