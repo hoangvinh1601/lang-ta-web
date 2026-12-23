@@ -6,6 +6,7 @@
 - Phát hành và quay lại chỉ qua workflow `release`, `rollback`, khi chủ dự án đồng ý. Không đẩy tay lên `gh-pages`.
 - Kiểm trước khi đẩy: `npm test`, `node tests/visual/shoot.mjs /tmp/anh 0/3` (rồi 1/3, 2/3, chạy song song), `python3 tests/visual/check.py /tmp/anh`. Đụng tới hình hay vòng vẽ thì thêm `tools/dist.sh /tmp/ban && node tests/visual/smooth.mjs /tmp/ban /tmp/muot`.
 - Tự mở `sheet.jpg` ra nhìn. Cố ý đổi hình thì commit có chữ `[ảnh mới]` trên nhánh riêng.
+- Sửa lỗi theo 11 bước ở `docs/QUY_TRINH.md`: rà mã, tìm lỗi gốc, sửa từ gốc và xoá bản vá cũ, không thêm điều kiện để né lỗi. Số dòng mã và độ nặng không tăng.
 - Không hỏi chủ dự án giữa chừng. Mỗi vòng một câu, khi đã xong: ảnh kết quả và phát hành chung (`docs/QUY_TRINH.md`). `tests/visual/owed.json` là các điều chủ dự án đã chê, đọc trước khi làm hình.
 - Không tắt bài kiểm, không nới `tests/visual/budget.json` để cho qua.
 - Không mở game trên máy hay trình duyệt của chủ dự án khi họ chưa đồng ý cho đúng lần đó.

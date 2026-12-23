@@ -27,3 +27,4 @@ Mỗi vòng một câu, khi mọi nhóm đã Đạt: ảnh kết quả ở cả 
 |---|---|---|---|
 | 23/12 | Kiểu dáng mới phải có ảnh cho chủ dự án duyệt trước khi lên link chính | cây và camera bị chê nhiều lần sau khi đã lên link | chủ dự án nhắc lại, ghi thành quy trình |
 | 23/12 | Mỗi vòng chỉ hỏi chủ dự án một lần, xem ảnh và phát hành chung một câu (thay cách hỏi từng bước) | chủ dự án thấy phải duyệt quá nhiều | chủ dự án góp ý, điều phối chọn cách |
+| 23/12 | Mọi việc sửa đi theo 11 bước ở `docs/QUY_TRINH.md`: tìm lỗi gốc, sửa từ gốc, không vá chồng | vá nhiều lần làm game nặng thêm, lỗi cũ còn, lỗi mới sinh ra | chủ dự án |
