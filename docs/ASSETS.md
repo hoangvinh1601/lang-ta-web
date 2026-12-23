@@ -23,3 +23,9 @@ Cảm ơn Kenney (www.kenney.nl).
 
 ## Music (Pixabay, Pixabay Content License)
 - 6 tracks the owner chose, mono 48 kbps mp3 in `assets/audio/music/`. Check the Pixabay terms before a paid release.
+
+## Còn lại
+- `assets/models/animals/cho.glb`: Shiba Inu của Quaternius (CC0), xem `cho-LICENSE.txt`.
+- `assets/models/vn/`: tự dựng (`tools/village_kit.py` ở lang-ta-godot), ảnh bề mặt trong `tex/` từ Poly Haven (CC0).
+- three.js 0.170.0 (MIT), tải từ jsDelivr khi chơi. Máy chủ dùng `ws` (MIT).
+- Mô hình Tripo (nón lá, ấm trà, gáo dừa, đôi guốc) chỉ có ở bản Godot: CC BY 4.0, bắt buộc ghi công trong game.
