@@ -3,8 +3,8 @@ import { THREE, TEAM, toon, part, createStage, island, palm, bamboo, bush, lante
 import { chibi, animateChibi } from './people.js';
 import { MARGIN } from '../game/arena.js';
 
-export function createArenaView(canvas, n, avatar = null) {
-  const stage = createStage(canvas, { shadowSpan: 16 });
+export function createArenaView(place, n, avatar = null) {
+  const stage = createStage(place, { shadowSpan: 16 });
   const { scene, camera } = stage;
   buildWorld(scene, n);
 

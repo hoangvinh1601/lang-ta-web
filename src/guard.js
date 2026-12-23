@@ -10,7 +10,6 @@
   if (G.light) G.level = 0; else if ([0, 1, 2, 3].indexOf(saved.level) >= 0) G.level = saved.level;
   function to(level) { G.level = level; try { localStorage.setItem(KEY, JSON.stringify({ level: level, light: G.light })); } catch (e) { /* private window */ } G.settle(2); }
   G.reset = function () { G.light = false; top = TOP; to(G.level); };
-  G.bye = function (canvas) { canvas.langtaDone = true; }; // a scene we close ourselves is not a fault
 
   // one loop for everything that draws: whole refreshes only, so frames stay evenly spaced
   var raf = W.requestAnimationFrame.bind(W), waiting = new Map(), ids = 0, seen = 0, drawn = 0, gaps = [], refresh = 1000 / 60, every = 1, lost = false;
@@ -40,7 +39,7 @@
   G.settle(4); raf(tick);
 
   addEventListener('webglcontextlost', function (e) {
-    if (e.target.langtaDone || lost) return;
+    if (lost) return;
     e.preventDefault(); e.stopImmediatePropagation(); lost = G.light = true; to(0); // nothing more is drawn
     var card = document.createElement('div'), b = document.createElement('button');
     card.className = 'guard'; card.textContent = 'Card đồ họa vừa ngắt Làng Ta, nên mình đã dừng game để máy bạn không bị nặng thêm. Dữ liệu chơi vẫn còn.';

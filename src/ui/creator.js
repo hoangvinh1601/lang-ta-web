@@ -57,8 +57,7 @@ export function createCreator(root, onDone) {
   return {
     open(current) {
       av = normalizeAvatar(current); nameIn.value = av.name; tab = 0; render();
-      const old = root.querySelector('canvas'), canvas = old.cloneNode(); old.replaceWith(canvas); // a canvas whose picture was given back cannot draw again
-      preview = createPreview(canvas); preview.show(av);
+      preview = createPreview(root.querySelector('.preview')); preview.show(av);
     },
   };
 }

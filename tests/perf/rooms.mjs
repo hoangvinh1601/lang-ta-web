@@ -1,5 +1,6 @@
 // Goes through every screen and every game, the way a player does in a long evening, and counts what stays behind:
-// live pictures (WebGL contexts), buffers made while nothing changes, and loops still running after their panel closed.
+// live pictures (WebGL contexts: one for every screen, and a small one for the picture inside a panel), buffers made while nothing changes, loops still running after their panel closed, and then,
+// with every game opened a second and a third time, whatever the page still holds of the matches that are over.
 //   CHROMIUM=/path/to/chromium node tests/perf/rooms.mjs        exit 1 when something is left behind
 import { serve, launch, open } from '../visual/browser.mjs';
 
@@ -24,22 +25,36 @@ async function look(where, { pictures, loops }) {
 for (let i = 0; i < 600 && !(await page.evaluate(() => { __step(2, 0); return !document.querySelector('#enter').disabled; })); i++) await page.waitForTimeout(50);
 await look('màn mở đầu', { pictures: 1, loops: 1 });
 await click('#enter'); await look('tạo nhân vật', { pictures: 2, loops: 2 });
-await click('#creator .done'); await look('làng', { pictures: 1, loops: 1 });
+await click('#creator .done'); await look('làng', { pictures: 2, loops: 1 });
 await click('#avatar-btn'); await step(5); await click('#creator .done');
 await page.evaluate(() => { langta.life.home ??= { kind: 'rent', at: 0, decor: { giua: 'ban-ghe', 'goc-trai': 'chong-tre' } }; langta.jobs.run({ kind: 'rent' }); });
 await look('trong nhà', { pictures: 2, loops: 1 }); await click('.jobbox [data-close]');
 await page.evaluate(() => langta.jobs.run({ kind: 'catch' })); await step(5); await click('.jobbox [data-close]');
-await look('làng, đóng hết bảng', { pictures: 1, loops: 1 });
+await look('làng, đóng hết bảng', { pictures: 2, loops: 1 });
 const cards = await page.evaluate(() => document.querySelectorAll('#game-cards button').length);
-for (let g = 0; g < cards; g++) for (const mode of [0, 1]) {
-  const name = await page.evaluate(([g, m]) => { const b = document.querySelectorAll('#game-cards button')[g]; b.click(); const c = document.querySelectorAll('#modes button')[m]; c.click(); return `${b.textContent}, ${c.firstChild.textContent}`; }, [g, mode]);
-  if (await page.evaluate(() => document.querySelector('#vs-bot').hidden)) { await click('#setup .back'); await click('#home .back'); continue; } // online only
-  await click('#vs-bot');
-  for (let i = 0; i < 100 && !(await page.evaluate(() => { __step(1); return document.querySelector('#turn').innerHTML !== ''; })); i++) await page.waitForTimeout(20);
-  await look(name, { pictures: 2, loops: 1 });
-  await click('#quit'); await step(3); await page.evaluate(() => { document.querySelector('#turn').innerHTML = ''; });
+async function games(watch) {
+  for (let g = 0; g < cards; g++) for (const mode of [0, 1]) {
+    const name = await page.evaluate(([g, m]) => { const b = document.querySelectorAll('#game-cards button')[g]; b.click(); const c = document.querySelectorAll('#modes button')[m]; c.click(); return `${b.textContent}, ${c.firstChild.textContent}`; }, [g, mode]);
+    if (await page.evaluate(() => document.querySelector('.tutorial') !== null)) { await click('.tutorial [data-a=close]'); await click('#home .back'); continue; }
+    if (await page.evaluate(() => document.querySelector('#vs-bot').hidden)) { await click('#setup .back'); await click('#home .back'); continue; } // online only
+    await click('#vs-bot');
+    for (let i = 0; i < 100 && !(await page.evaluate(() => { __step(1); return document.querySelector('#turn').innerHTML !== ''; })); i++) await page.waitForTimeout(20);
+    if (watch) await look(name, { pictures: 2, loops: 1 });
+    await click('#quit'); await step(3); await page.evaluate(() => { document.querySelector('#turn').innerHTML = ''; });
+  }
 }
-await look('làng, sau mọi trò', { pictures: 1, loops: 1 });
+await games(true);
+await look('làng, sau mọi trò', { pictures: 2, loops: 1 });
+// What a match leaves in the page, it leaves again each time; what is kept on purpose is there after the first time.
+const cdp = await page.context().newCDPSession(page); await cdp.send('Performance.enable'); await cdp.send('HeapProfiler.enable');
+async function held() {
+  await step(60); for (let i = 0; i < 3; i++) { await cdp.send('HeapProfiler.collectGarbage'); await page.waitForTimeout(100); }
+  const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
+  return { kB: Math.round(m.JSHeapUsedSize / 1024), nodes: m.Nodes, listeners: m.JSEventListeners, pictures: await page.evaluate(() => { const n = __left.ctx.length; return n; }) };
+}
+await games(false); const one = await held(); await games(false); const two = await held(), more = (k) => two[k] - one[k];
+const stays = more('kB') > 400 || more('nodes') > 5 || more('listeners') > 5 || two.pictures > 2; if (stays) why.push('ván cũ còn trong bộ nhớ');
+console.log(`${stays ? 'HỎNG' : 'ok  '} chơi thêm một lượt mọi trò: bộ nhớ ${one.kB} → ${two.kB} KB (thêm tối đa 400), phần tử ${one.nodes} → ${two.nodes}, bộ nghe ${one.listeners} → ${two.listeners} (thêm tối đa 5), đã tạo ${two.pictures} khung hình 3D trong cả buổi (tối đa 2)`);
 await browser.close(); site.close();
 why.push(...errors); for (const e of errors) console.log('HỎNG', e);
 process.exit(why.length ? 1 : 0);

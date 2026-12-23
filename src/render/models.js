@@ -130,18 +130,40 @@ export function blob() {
   const m = new THREE.Mesh(blob.geo ||= new THREE.PlaneGeometry(1.25, 1.25), blobMat); m.rotation.x = -Math.PI / 2; m.position.y = 0.07; return m;
 }
 
-// Renderer, sky, light and shadows shared by every 3D screen.
+// One renderer for the whole game: its canvas hangs in the place of the screen that is open. A renderer for each match never
+// went away again, because the materials that all screens share remember every renderer that has drawn them.
+let painter = null, shown = ''; const scenes = new Set();
+function thePainter() {
+  if (painter) return painter;
+  // powerPreference default: never wake a laptop's second GPU (the switch can flash the whole screen black)
+  painter = new THREE.WebGLRenderer({ antialias: level() > 0, powerPreference: 'default' });
+  painter.shadowMap.enabled = shadows(); painter.shadowMap.type = THREE.PCFSoftShadowMap; painter.shadowMap.autoUpdate = false; return painter;
+}
+// A second one, small and see-through, for a picture inside a panel while the village goes on behind it.
+let mini = null; export const smallPainter = () => (mini ||= new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'default' }));
+
+// Gives back what only this part of a scene had on the graphics card; what another scene still shows stays.
+const used = (root, into = new Set()) => { root.traverse((o) => { for (const x of [o.geometry, o.skeleton, o.isInstancedMesh && o, o.isLight && o].concat(o.material)) if (x) { into.add(x); if (x.map) into.add(x.map); } }); return into; };
+export function giveBack(root) { root.removeFromParent(); scenes.delete(root); const kept = new Set(); for (const s of scenes) used(s, kept); for (const x of used(root)) if (!kept.has(x)) x.dispose(); }
+
+// Stands at `from` looking at `to`, or as much further back as it takes for the points to be in the window, whatever
+// its shape (a phone held upright is three times as narrow). rise: the further back, the higher, to look down on a board.
+const eyes = { aim: new THREE.Vector3(), side: new THREE.Vector3(), over: new THREE.Vector3(), p: new THREE.Vector3() };
+export function aim(camera, from, to, points, rise = false) {
+  const { aim: d, side, over, p } = eyes, tall = Math.tan(camera.fov * Math.PI / 360) * 0.96, wide = tall * camera.aspect, least = d.subVectors(from, to).length();
+  const back = () => { d.normalize(); side.set(d.z, 0, -d.x).normalize(); over.crossVectors(d, side); return points.reduce((far, q) => { p.subVectors(q, to); return Math.max(far, p.dot(d) + Math.abs(p.dot(side)) / wide, p.dot(d) + Math.abs(p.dot(over)) / tall); }, least); };
+  let far = back(); if (rise && far > least) { d.y *= far / least; far = back(); }
+  camera.position.copy(to).addScaledVector(d, far); p.copy(to); camera.lookAt(camera.parent ? camera.parent.localToWorld(p) : p);
+}
+
+// Sky, light and shadows shared by every 3D screen.
 // where the sun stands, and the two axes of its shadow map
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('bool frustumTest = inFrustum &&', 'bool frustumTest = shadowIntensity > 0. && inFrustum &&'); // shadows off: skip their texture reads too
 const SUN = new THREE.Vector3(18, 30, 12), SIDE = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(), UP = SUN.clone().normalize().cross(SIDE);
 // still: the place's shadows are drawn once and kept until you have walked a few metres (people get a soft round one under
 // their feet), so they cost next to nothing and every machine can have them. Used by the village.
-export function createStage(canvas, { shadowSpan = 24, warm = false, still = false } = {}) { // warm: golden afternoon light (the village)
-  // powerPreference default: never wake a laptop's second GPU (the switch can flash the whole screen black)
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: level() > 0, powerPreference: 'default' });
-  renderer.shadowMap.enabled = shadows();
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const scene = new THREE.Scene();
+export function createStage(place, { shadowSpan = 24, warm = false, still = false } = {}) { // place: the element it is seen in; warm: golden afternoon light (the village)
+  const renderer = thePainter(), before = renderer.domElement.parentNode, scene = new THREE.Scene(); scenes.add(scene); place.append(renderer.domElement);
   scene.fog = new THREE.Fog(warm ? 0xf1ead0 : 0xbfe9ff, 55, 150);
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 170); // nothing past the fog is drawn
   const sky = new THREE.Mesh(new THREE.SphereGeometry(160, 24, 12), new THREE.ShaderMaterial({
@@ -165,10 +187,11 @@ export function createStage(canvas, { shadowSpan = 24, warm = false, still = fal
   const sea = new THREE.Mesh(new THREE.CircleGeometry(220, 48), waterMat(60, [0.02, 0.012], '#2fa8dc'));
   sea.rotation.x = -Math.PI / 2; sea.position.y = -0.7;
   scene.add(sea);
-  const eyes = { aim: new THREE.Vector3(), side: new THREE.Vector3(), over: new THREE.Vector3(), p: new THREE.Vector3() };
-  let t = 0, drawnAt = -1, w = 1, h = 1, stale = true, mid = null, inRoom = false; const from = tickers.length;
+  let t = 0, w = 1, h = 1, stale = true, mid = null, inRoom = false; const from = tickers.length;
   return {
     renderer, scene, camera, sun, level, // level(): how much to draw now, 0 to 3
+    hang(where = place) { where.append(renderer.domElement); }, // seen somewhere else for a while, or back in its own place
+    aim: (...a) => aim(camera, ...a),
     // keep the shadow box around what the camera looks at, clouds drifting
     follow(x, z, dt) {
       t += dt;
@@ -181,25 +204,17 @@ export function createStage(canvas, { shadowSpan = 24, warm = false, still = fal
       for (const f of tickers) f(dt);
       sea.position.y = -0.7 + Math.sin(t * 0.8) * 0.05;
     },
-    // Stands at `from` looking at `to`, or as much further back as it takes for the points to be in the window, whatever
-    // its shape (a phone held upright is three times as narrow). rise: the further back, the higher, to look down on a board.
-    aim(from, to, points, rise = false) {
-      const { aim: d, side, over, p } = eyes, tall = Math.tan(camera.fov * Math.PI / 360) * 0.96, wide = tall * camera.aspect, least = d.subVectors(from, to).length();
-      const back = () => { d.normalize(); side.set(d.z, 0, -d.x).normalize(); over.crossVectors(d, side); return points.reduce((far, q) => { p.subVectors(q, to); return Math.max(far, p.dot(d) + Math.abs(p.dot(side)) / wide, p.dot(d) + Math.abs(p.dot(over)) / tall); }, least); };
-      let far = back(); if (rise && far > least) { d.y *= far / least; far = back(); }
-      camera.position.copy(to).addScaledVector(d, far); camera.lookAt(to);
-    },
-    resize(nw, nh) { w = nw; h = nh; camera.aspect = w / h; camera.updateProjectionMatrix(); drawnAt = -1; },
+    resize(nw, nh) { w = nw; h = nh; camera.aspect = w / h; camera.updateProjectionMatrix(); },
     // Draws one frame at the guard's level. A new size is set right before drawing, in the same turn, so the canvas is never
     // shown empty; shadows fade in or out by a number the shaders read, so nothing is compiled again while you play.
-    render(freshShadows = true) {
-      const now = level(), sh = sun.shadow, want = inRoom ? 0 : still ? (now > 0 ? 1 : 0) : now > 1 ? 1 : 0;
-      if (drawnAt !== now) { drawnAt = now; renderer.setPixelRatio(pixelRatio(w, h)); renderer.setSize(w, h, false); }
+    render(eye = camera) {
+      const now = level(), size = `${now} ${w} ${h}`, sh = sun.shadow, want = inRoom ? 0 : still ? (now > 0 ? 1 : 0) : now > 1 ? 1 : 0;
+      if (shown !== size) { shown = size; renderer.setPixelRatio(pixelRatio(w, h)); renderer.setSize(w, h, false); }
       sh.intensity += Math.sign(want - sh.intensity) * Math.min(0.04, Math.abs(want - sh.intensity));
       blobMat.opacity = 0.4 * (1 - (renderer.shadowMap.enabled && !still ? sh.intensity : 0)); blobMat.visible = blobMat.opacity > 0;
-      renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = sh.intensity > 0 && (still ? stale : freshShadows);
+      renderer.shadowMap.needsUpdate = sh.intensity > 0 && (!still || stale);
       if (still && stale) { scene.traverse((m) => { if (m.isMesh && !m.userData.still) m.castShadow = false; }); }
-      renderer.render(scene, camera); if (still) stale = renderer.shadowMap.needsUpdate; // the renderer clears it once the shadows are drawn
+      renderer.render(scene, eye); if (still) stale = renderer.shadowMap.needsUpdate; // the renderer clears it once the shadows are drawn
     },
     indoors(on) { inRoom = on; sun.shadow.intensity = on ? 0 : level() > 0 ? 1 : 0; }, // in a room the roofs outside throw no shade
     redoShadows() { stale = true; }, // something of the place itself changed
@@ -210,7 +225,7 @@ export function createStage(canvas, { shadowSpan = 24, warm = false, still = fal
       const c = sun.shadow.camera, box = [c.left, c.right, c.top, c.bottom], fit = (l, r, t, b) => { Object.assign(c, { left: l, right: r, top: t, bottom: b }); c.updateProjectionMatrix(); };
       fit(-150, 150, 150, -150); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); fit(...box); stale = true;
     },
-    dispose() { tickers.splice(from); globalThis.langtaGuard?.bye(canvas); renderer.dispose(); renderer.forceContextLoss(); }, // give the graphics memory back now, not when the browser gets round to it
+    dispose() { tickers.splice(from); giveBack(scene); before?.append(renderer.domElement); },
   };
 }
 

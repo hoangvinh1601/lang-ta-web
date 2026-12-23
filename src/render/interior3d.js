@@ -1,7 +1,7 @@
 import { pixelRatio, shadows } from '../ui/settings.js';
 // Inside your house: a room with plaster walls, a tiled floor, a window and the door, and the
 // furniture you placed (table and chairs, bamboo bed, altar, Đông Hồ painting, lotus vase, oil lamp).
-import { THREE, part, tpart } from './models.js';
+import { THREE, part, tpart, smallPainter, giveBack } from './models.js';
 
 const B = (x, y, z) => new THREE.BoxGeometry(x, y, z), C = (t, b, h, s = 12) => new THREE.CylinderGeometry(t, b, h, s);
 const WOOD = 0x8a5a2b, DARK = 0x5a3519;
@@ -65,8 +65,8 @@ const FURNITURE = {
 // where each slot stands in the room (the table top is on the table)
 const SLOT_AT = { giua: [0, 0, 0.3, 0], 'goc-trai': [-2.6, 0, 1.2, Math.PI / 2], 'goc-phai': [2.9, 0, 1.8, 0], 'tuong-sau': [0, 0, -2.4, 0], 'tuong-trai': [-3.45, 1.9, -0.6, Math.PI / 2], ban: [0.4, 0.91, 0.3, 0] };
 
-export function createInterior(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+export function createInterior(place) {
+  const renderer = smallPainter(); place.append(renderer.domElement);
   renderer.shadowMap.enabled = shadows();
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xf6ead2);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 50); camera.position.set(0, 4.6, 6.4); camera.lookAt(0, 0.8, -0.4);
@@ -89,6 +89,6 @@ export function createInterior(canvas) {
   return {
     show,
     resize(w, h) { renderer.setPixelRatio(pixelRatio(w, h)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.render(scene, camera); },
-    dispose() { globalThis.langtaGuard?.bye(canvas); renderer.dispose(); renderer.forceContextLoss(); },
+    dispose() { giveBack(scene); },
   };
 }

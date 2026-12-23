@@ -7,8 +7,8 @@ import * as GANH from '../games/co-ganh.js';
 const STEP_TIME = { pick: 0.7, drop: 0.38, eat: 1.1, end: 1 };
 
 // onMove(move): Ô ăn quan and Cờ gánh. onCell(cell): Caro.
-export function createFlatBoard(canvas, { onMove, onCell }) {
-  const ctx = canvas.getContext('2d');
+export function createFlatBoard(place, { onMove, onCell }) {
+  const canvas = place.appendChild(document.createElement('canvas')), ctx = canvas.getContext('2d');
   let s = null, team = 0, sel = -1, seen = 0, stepT = 0, fx = null;
   const queue = []; // steps of a sowing still to be shown
 
@@ -62,6 +62,6 @@ export function createFlatBoard(canvas, { onMove, onCell }) {
       ctx.translate(b.x, b.y); drawBoard(ctx, s, b.size);
     },
     resize(w, h) { canvas.width = w * devicePixelRatio; canvas.height = h * devicePixelRatio; },
-    dispose() {},
+    dispose() { canvas.remove(); },
   };
 }

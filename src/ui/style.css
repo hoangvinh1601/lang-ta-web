@@ -31,7 +31,8 @@ legend { font-weight: 800; margin-bottom: 6px; }
 .row { display: flex; gap: 8px; margin-top: 8px; }
 summary { font-weight: 800; cursor: pointer; }
 .play { padding: 0; }
-#view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#view, #village-view { position: absolute; inset: 0; touch-action: none; }
+:is(#view, #village-view, .preview, .room) canvas { display: block; width: 100%; height: 100%; }
 .hud { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 170px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .chip { background: #fff; border: 3px solid var(--ink); border-radius: 20px; padding: .2em .8em; font-weight: 800; }
 .chip:empty { display: none; }
@@ -52,7 +53,6 @@ summary { font-weight: 800; cursor: pointer; }
 .classic { background: var(--paper); }
 #village { position: absolute; inset: 0; }
 #village .blink { position: absolute; inset: 0; background: #2b1d13; opacity: 0; pointer-events: none; } /* on a threshold (game/door.js) */
-#village-view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .bubbles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .bubble { position: absolute; left: 0; top: 0; max-width: 220px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: .35em .7em; font-weight: 700; font-size: 14px; box-shadow: 0 3px 0 var(--ink); }
 .intro-card { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
@@ -66,7 +66,7 @@ summary { font-weight: 800; cursor: pointer; }
 .talk { position: absolute; right: 20px; bottom: max(28px, env(safe-area-inset-bottom)); }
 .screen .modes, .screen .panel, .screen .cards { margin-top: 4vh; }
 .creator { width: min(880px, 100%); grid-template-columns: minmax(200px, 1fr) 2fr; align-items: start; }
-.creator .preview { width: 100%; aspect-ratio: 3 / 4; background: linear-gradient(#cdefff, #fff8e1); border-radius: 14px; border: 3px solid var(--ink); touch-action: none; }
+.creator .preview { overflow: hidden; width: 100%; aspect-ratio: 3 / 4; background: linear-gradient(#cdefff, #fff8e1); border-radius: 14px; border: 3px solid var(--ink); touch-action: none; }
 .creator label { display: grid; gap: 4px; font-weight: 800; margin-bottom: 8px; }
 .choices { display: grid; gap: 10px; margin: 10px 0 14px; }
 .swatches { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-weight: 800; }

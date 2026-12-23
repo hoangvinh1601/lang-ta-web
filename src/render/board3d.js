@@ -1,40 +1,35 @@
-// 3D boards for Cờ gánh and Ô ăn quan, on a low wooden bed (phản) under the open sky.
+// 3D boards for Cờ gánh and Ô ăn quan, on a low wooden bed (phản) in front of the đình.
 // Cờ gánh: a piece lifts, flies over to its new point and lands; captured pieces flip over
 // to the other side's colour. Ô ăn quan: a hand scoops the stones from a pit, drops them one by
 // one along the board, and slams down to take a capture. Moves come from the snapshot's `last`.
-import { THREE, clay, part, tpart, createStage, itemMesh, palm, bush, haystack, lantern } from './models.js';
+import { THREE, clay, part, tpart, itemMesh, blob } from './models.js';
 import { chibi, animateChibi } from './people.js';
 import * as OAQ from '../games/o-an-quan.js';
 import * as GANH from '../games/co-ganh.js';
 
-const SKIN = 0xffdcc0, ease = (k) => k * k * (3 - 2 * k);
+const TOP = 1.0, SKIN = 0xffdcc0, ease = (k) => k * k * (3 - 2 * k);
 
+// yard: the spot in the village it is played on (village3d.js, lend); place: the element your finger or mouse is on.
 // opts.onMove(move): your hand finished a move. opts.myTurn(): true when it is your turn to play.
-export function createBoard3D(canvas, game, opts = {}) {
-  const stage = createStage(canvas, { shadowSpan: 10 }), { scene, camera } = stage;
-  const ground = part(new THREE.CircleGeometry(40, 40), 0x9dcf5e, 0, 0, 0); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const oaq = game === 'o-an-quan';
+export function createBoard3D(yard, place, game, opts = {}) {
+  const { scene, camera } = yard, oaq = game === 'o-an-quan', still = (m) => { m.userData.still = true; scene.add(m); };
   const bed = tpart(new THREE.BoxGeometry(oaq ? 12 : 7.4, 0.5, oaq ? 5.4 : 7.4), 'planks', '#a8743f', 0, 0.75, 0);
-  scene.add(bed); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) scene.add(part(new THREE.BoxGeometry(0.4, 0.5, 0.4), 0x7a4b1f, x * (oaq ? 5.5 : 3.3), 0.25, z * (oaq ? 2.3 : 3.3)));
-  const TOP = 1.0;
-  // a little yard around the bed: palms, bushes, a haystack, lanterns
-  for (const [x, z, f] of [[-9, -6, palm], [8, -8, palm], [11, 2, palm], [-11, 4, bush], [6, 9, bush], [-6, 10, haystack], [9.5, -3, bush], [-4, -10, palm]]) { const o = f(); o.position.set(x, 0, z); scene.add(o); }
-  for (const x of [-7, 7]) { const l = lantern(); l.position.set(x, 0, -4); scene.add(l); }
-  // your hand follows the pointer over the board; the other player's hand comes from across the table
+  still(bed); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) still(part(new THREE.BoxGeometry(0.4, 0.5, 0.4), 0x7a4b1f, x * (oaq ? 5.5 : 3.3), 0.25, z * (oaq ? 2.3 : 3.3)));
+  // your fingertips are where you point, or your hand waits beside the board; the other player's comes from across the table
   const me = makeHand(SKIN), foe = makeHand(0xe8b894);
-  me.rest = new THREE.Vector3(oaq ? 3.5 : 2.5, TOP + 1.2, oaq ? 3.2 : 4.2); foe.rest = new THREE.Vector3(oaq ? -1.6 : -1.4, TOP + 0.55, oaq ? -2.4 : -3.2);
-  me.position.copy(me.rest); foe.position.copy(foe.rest); foe.rotation.y = Math.PI; scene.add(me, foe);
-  // hands belong to arms: a sleeve from the shoulder to the wrist, yours from below the view, theirs
-  // from the villager sitting across the table (so no hand floats on its own)
+  me.rest = new THREE.Vector3(oaq ? 3.5 : 4.4, TOP + 0.6, oaq ? 3 : 2.6); foe.rest = new THREE.Vector3(oaq ? -1.6 : -1.4, TOP + 0.5, oaq ? -2 : -2.8);
+  for (const h of [me, foe]) { h.tip.copy(h.rest); scene.add(h, h.shade); }
+  // hands belong to arms: a short sleeve towards your shoulder, which is under the window, and theirs all the way to the
+  // villager sitting across the table (so no hand floats on its own)
   const across = chibi({ outfit: 'ba-ba', shirt: 0xeb4b3d, hat: 'la' }); across.scale.setScalar(1.25); scene.add(across);
   const armOf = (color) => { const a = part(new THREE.CylinderGeometry(0.17, 0.2, 1, 10), color, 0, 0, 0); scene.add(a); return a; };
-  me.arm = armOf(0xf7f2e4); foe.arm = armOf(0xeb4b3d);
+  me.arm = armOf(0x5b86c9); foe.arm = armOf(0xeb4b3d);
   const up = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3();
-  function reach(h, shoulder) { // stretch the sleeve from the shoulder to the hand's cuff and turn the hand along it
-    const wrist = h.localToWorld(tmp.set(0, 0.02, 0.6));
-    h.arm.position.copy(shoulder).add(wrist).multiplyScalar(0.5); h.arm.scale.set(1, shoulder.distanceTo(wrist), 1);
-    h.arm.quaternion.setFromUnitVectors(up, wrist.clone().sub(shoulder).normalize());
-    h.rotation.y = Math.atan2(shoulder.x - h.position.x, shoulder.z - h.position.z); // the cuff faces the shoulder
+  function reach(h, most = Infinity) { // the hand behind its fingertips, its cuff towards the shoulder, and the sleeve that way, no longer than `most`
+    const turn = h.rotation.y = Math.atan2(h.shoulder.x - h.tip.x, h.shoulder.z - h.tip.z); h.position.set(h.tip.x + Math.sin(turn) * TIPS, h.tip.y, h.tip.z + Math.cos(turn) * TIPS);
+    h.updateMatrix(); const wrist = tmp.set(0, 0.02, 0.6).applyMatrix4(h.matrix), way = h.shoulder.clone().sub(wrist).clampLength(0, most);
+    h.arm.position.copy(wrist).addScaledVector(way, 0.5); h.arm.scale.set(1, way.length(), 1); h.arm.quaternion.setFromUnitVectors(up, way.normalize());
+    h.shade.position.set(h.position.x, TOP + 0.1, h.position.z);
   }
   // the sleeve starts at the villager's own shoulder bone, the arm nearer the hand; that arm's own mesh
   // folds away (bone scaled down after the pose is applied) so they don't show two right arms
@@ -42,25 +37,25 @@ export function createBoard3D(canvas, game, opts = {}) {
   function foeShoulder(sd) {
     const { arms } = across.userData;
     across.updateMatrixWorld(true);
-    arms[0].getWorldPosition(sh); arms[1].getWorldPosition(sh2);
+    scene.worldToLocal(arms[0].getWorldPosition(sh)); scene.worldToLocal(arms[1].getWorldPosition(sh2));
     const [use, keep] = sh.distanceToSquared(foe.position) < sh2.distanceToSquared(foe.position) ? [arms[0], arms[1]] : [arms[1], arms[0]];
     keep.scale.setScalar(1); use.scale.setScalar(0.02);
     return use === arms[0] ? sh : sh2;
   }
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP), hit = new THREE.Vector3();
   const shake = { k: 0 }, pointer = { x: 0, z: 0, on: false, down: false };
-  const g = oaq ? oaqBoard(scene, TOP) : ganhBoard(scene, TOP);
+  const g = oaq ? oaqBoard(scene) : ganhBoard(scene);
   function toWorld(e) {
-    const r = canvas.getBoundingClientRect();
+    const r = place.getBoundingClientRect();
     ray.setFromCamera({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 }, camera);
     if (!ray.ray.intersectPlane(plane, hit)) return false;
-    pointer.x = hit.x; pointer.z = hit.z; pointer.on = true; return true;
+    scene.worldToLocal(hit); pointer.x = hit.x; pointer.z = hit.z; pointer.on = true; return true;
   }
-  const ctx = { me, foe, pointer, shake, opts };
-  canvas.addEventListener('pointerdown', (e) => { if (!toWorld(e)) return; canvas.setPointerCapture?.(e.pointerId); pointer.down = true; if (g.busy()) g.skip(); else g.press?.(ctx); });
-  canvas.addEventListener('pointermove', (e) => { toWorld(e); });
-  canvas.addEventListener('pointerup', () => { pointer.down = false; g.release?.(ctx); });
-  canvas.addEventListener('pointerleave', () => { pointer.on = false; });
+  const ctx = { me, foe, pointer, shake, opts, eye: camera.position };
+  place.addEventListener('pointerdown', (e) => { if (!toWorld(e)) return; place.setPointerCapture?.(e.pointerId); pointer.down = true; if (g.busy()) g.skip(); else g.press?.(ctx); });
+  place.addEventListener('pointermove', (e) => { toWorld(e); });
+  place.addEventListener('pointerup', () => { pointer.down = false; g.release?.(ctx); });
+  place.addEventListener('pointerleave', () => { pointer.on = false; });
   const from = new THREE.Vector3(), to = new THREE.Vector3(), corners = [-1, 1].flatMap((x) => [-1, 1].map((z) => new THREE.Vector3(x * (oaq ? 6 : 3.7), TOP, z * (oaq ? 2.7 : 3.7)))); // the whole board
   let t = 0;
   return {
@@ -71,24 +66,27 @@ export function createBoard3D(canvas, game, opts = {}) {
       g.update(s, dt, ctx);
       const sd = myTeam === 2 ? -1 : 1;
       across.position.set(0, 0, -sd * (oaq ? 3.5 : 4.5)); across.rotation.y = sd > 0 ? 0 : Math.PI; animateChibi(across, t, false);
-      reach(me, new THREE.Vector3(1.4, TOP + 1.9, sd * (oaq ? 5.2 : 5.9))); reach(foe, foeShoulder(sd));
+      me.shoulder.set(1.4, TOP + 1.9, sd * (oaq ? 5.2 : 5.9)); foe.shoulder.copy(foeShoulder(sd)); reach(me, 0.6); reach(foe);
       // seated at the table on your side, looking down at the board like a real player
       const side = myTeam === 2 ? -1 : 1, sx = shake.k > 0 ? Math.sin(t * 70) * shake.k * 0.2 : 0; shake.k = Math.max(0, shake.k - dt * 2);
-      stage.aim(from.set(sx, TOP + (oaq ? 4.2 : 4.6), side * (oaq ? 5.6 : 6.2)), to.set(0, TOP, side * (oaq ? 0.4 : 0.6)), corners, true);
-      stage.follow(0, 0, dt);
-      stage.render();
+      yard.aim(from.set(sx, TOP + (oaq ? 4.2 : 4.6), side * (oaq ? 5.6 : 6.2)), to.set(0, TOP, side * (oaq ? 0.4 : 0.6)), corners, true);
+      yard.follow(0, 0, dt); yard.render();
     },
-    resize: stage.resize, dispose: stage.dispose,
+    resize: yard.resize, dispose: yard.dispose,
   };
 }
 
-// Move a hand towards a point; open (0) or close (1) its fingers.
+// Move a hand's fingertips towards a point; open (0) or close (1) its fingers.
 function steerHand(h, x, y, z, grip, dt, speed = 14) {
-  h.position.lerp(new THREE.Vector3(x, y, z), Math.min(1, dt * speed));
+  h.tip.lerp(new THREE.Vector3(x, y, z), Math.min(1, dt * speed));
   h.grip += (grip - h.grip) * Math.min(1, dt * 12);
   for (const f of h.fingers) f.rotation.x = -(0.2 + h.grip * 1.25); // curl down to hold
 }
-const myHandFollows = (ctx, dt, y, grip) => { const { me, pointer } = ctx; if (pointer.on) steerHand(me, pointer.x, y, pointer.z + 0.35, grip, dt, 20); else steerHand(me, me.rest.x, me.rest.y, me.rest.z, grip, dt); };
+// Over the board your fingertips stand on the line from your eye to the spot you point at, so on the screen they are on it.
+const myHandFollows = (ctx, dt, up, grip) => {
+  const { me, pointer, eye } = ctx, k = up / (eye.y - TOP || 1);
+  if (pointer.on) steerHand(me, pointer.x + (eye.x - pointer.x) * k, TOP + up, pointer.z + (eye.z - pointer.z) * k, grip, dt, 20); else steerHand(me, me.rest.x, me.rest.y, me.rest.z, grip, dt);
+};
 
 // Flat marks on the board, put down afresh each frame from the same few meshes.
 function markers(scene, segments, inner, turn = 0) {
@@ -105,7 +103,7 @@ function markers(scene, segments, inner, turn = 0) {
 // ---------- Cờ gánh ----------
 // Your turn: press on one of your pieces to pick it up, carry it, let go over an empty point next to
 // it. The other side's hand does the same for their moves; captured pieces flip over.
-function ganhBoard(scene, TOP) {
+function ganhBoard(scene) {
   const N = GANH.SIZE, step = 1.5, pos = (i) => ({ x: ((i % N) - 2) * step, z: (Math.floor(i / N) - 2) * step });
   const cv = document.createElement('canvas'); cv.width = cv.height = 512;
   const c = cv.getContext('2d'); c.fillStyle = '#e9cf98'; c.fillRect(0, 0, 512, 512); c.strokeStyle = '#6b4a22'; c.lineWidth = 6;
@@ -153,16 +151,15 @@ function ganhBoard(scene, TOP) {
         if (!yours) { shown = before.b.slice(); lay(shown); }
         anim = { piece: pieces.get(yours ? move.to : move.from), ...move, t: yours ? 0.9 : 0, after: after.b, turned: flips(before.b, after.b), foe: !yours };
       }
-      if (held) { myHandFollows(ctx, dt, TOP + 1.3, 1); held.mesh.position.set(me.position.x, TOP + 0.75, me.position.z - 0.35); }
-      else myHandFollows(ctx, dt, TOP + 1.2, 0);
+      myHandFollows(ctx, dt, 0.7, held ? 1 : 0); if (held) held.mesh.position.set(me.tip.x, me.tip.y - 0.45, me.tip.z);
       if (anim) {
         anim.t += dt;
         const a = pos(anim.from), b = pos(anim.to);
         if (anim.foe) { // their hand: reach (0–0.5 s), carry (0.5–1.3 s), let go
           const k = Math.min(1, Math.max(0, (anim.t - 0.5) / 0.8)), at = anim.t < 0.5 ? a : { x: a.x + (b.x - a.x) * ease(k), z: a.z + (b.z - a.z) * ease(k) };
           const lift = anim.t < 0.5 ? 1.2 : 0.75 + Math.sin(k * Math.PI) * 0.6;
-          steerHand(foe, at.x, TOP + lift + 0.4, at.z - 0.35, anim.t > 0.4 && anim.t < 1.3 ? 1 : 0, dt);
-          if (anim.t >= 0.5 && anim.piece) anim.piece.position.set(foe.position.x, Math.max(TOP + 0.08, foe.position.y - 0.45), foe.position.z + 0.35);
+          steerHand(foe, at.x, TOP + lift + 0.4, at.z, anim.t > 0.4 && anim.t < 1.3 ? 1 : 0, dt);
+          if (anim.t >= 0.5 && anim.piece) anim.piece.position.set(foe.tip.x, Math.max(TOP + 0.08, foe.tip.y - 0.45), foe.tip.z);
           if (anim.t >= 1.3 && anim.piece) anim.piece.position.set(b.x, TOP + 0.08, b.z);
         }
         const flip = Math.min(1, Math.max(0, (anim.t - 1.3) / 0.5));
@@ -181,7 +178,7 @@ function ganhBoard(scene, TOP) {
 // the square on the left or the right: that is the way you sow. Move the hand along the glowing
 // squares and a stone drops in each; press on a glowing square to scoop it and carry on; when the
 // board says "Đập!", press to slap down and take the stones. The other side's hand plays itself.
-function oaqBoard(scene, TOP) {
+function oaqBoard(scene) {
   // pits 1..5 near you (team 1 side, +z), 7..11 far side; quan 0 on the left, 6 on the right
   const pitPos = (i) => (i === 0 ? { x: -4.6, z: 0 } : i === 6 ? { x: 4.6, z: 0 } : i < 6 ? { x: -4.6 + i * 1.53, z: 0.85 } : { x: 4.6 - (i - 6) * 1.53, z: -0.85 });
   for (let i = 0; i < 12; i++) {
@@ -242,14 +239,14 @@ function oaqBoard(scene, TOP) {
         const e = steps[0], DUR = { pick: 0.9, drop: 0.42, eat: 1.1, end: 0.8 }[e.k], p = pitPos(e.i);
         stepT += dt; const k = Math.min(1, stepT / DUR);
         const lift = e.k === 'eat' ? (k < 0.55 ? k / 0.55 * 1.6 : Math.max(0, 1.6 - (k - 0.55) / 0.15 * 1.6)) : e.k === 'pick' ? 1.2 - Math.sin(k * Math.PI) * 0.9 : 0.9 - Math.sin(k * Math.PI) * 0.4;
-        steerHand(foe, p.x, TOP + 0.5 + lift, p.z - 0.4, e.k === 'pick' && k > 0.5 ? 1 : e.hand ? 1 : 0, dt);
-        count.visible = true; count.position.set(foe.position.x, foe.position.y + 1.1, foe.position.z); count.set(e.k === 'eat' ? `+${e.v}` : `${e.hand}`);
+        steerHand(foe, p.x, TOP + 0.3 + lift, p.z, e.k === 'pick' && k > 0.5 ? 1 : e.hand ? 1 : 0, dt);
+        count.visible = true; count.position.set(foe.position.x, foe.position.y + 0.9, foe.position.z); count.set(e.k === 'eat' ? `+${e.v}` : `${e.hand}`);
         if (e.k === 'eat' && k > 0.7 && !e.slam) { e.slam = true; ctx.shake.k = 0.8; }
         if (k >= 1) { shown = e.s; lay(shown); steps.shift(); stepT = 0; }
       } else steerHand(foe, foe.rest.x, foe.rest.y, foe.rest.z, 0, dt);
       // your hand
       const holding = play && (!play.log || ['drop'].includes(nextStep()?.k) || play.k > 0 && nextStep()?.k !== 'pick');
-      myHandFollows(ctx, dt, TOP + (holding ? 0.85 : 1.1), holding ? 1 : 0);
+      myHandFollows(ctx, dt, 0.5, holding ? 1 : 0);
       if (!play && !steps.length && s.turn === myTeam && !s.over) for (const i of OAQ.PITS[myTeam]) if (shown.c[i]) square(i, 0xffffff, 0.75);
       if (play && !play.log) { // choose the way: move into the square on the left or right
         const ring12 = [1, -1].map((d) => (play.pit + d + 12) % 12);
@@ -271,9 +268,10 @@ function oaqBoard(scene, TOP) {
   function tipAt(h, text) { tip.visible = true; tip.position.set(h.position.x, h.position.y + 1.2, h.position.z); tip.set(text); }
 }
 
-// A cartoon hand with a sleeve: palm, four fingers that curl to grip, and a thumb.
-function makeHand(skin = SKIN) {
-  const g = new THREE.Group();
+// A cartoon hand with a sleeve: palm, four fingers that curl to grip, and a thumb. tip: where its fingertips are.
+const TIPS = 0.6; // from the middle of the hand to them
+function makeHand(skin) {
+  const g = Object.assign(new THREE.Group(), { tip: new THREE.Vector3(), shoulder: new THREE.Vector3(), shade: blob() });
   g.add(part(new THREE.BoxGeometry(0.62, 0.2, 0.7), skin, 0, 0, 0));
   g.add(part(new THREE.CylinderGeometry(0.2, 0.22, 0.28, 12), 0xf7f2e4, 0, 0.02, 0.48)).children.at(-1).rotation.x = Math.PI / 2; // a short sleeve cuff, so the hand stays the main thing
   g.fingers = [];

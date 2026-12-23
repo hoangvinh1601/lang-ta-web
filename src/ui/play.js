@@ -9,10 +9,10 @@ import { $, escapeHtml } from './dom.js';
 
 const itemName = (id) => ITEMS.find((i) => i.id === id)?.name || '';
 
-// onStop(): back to the village. onDone(won): a match was played to its end.
-export function createPlay({ avatar, onStart, onStop, onDone }) {
+// onStop(): back to the village. onDone(won): a match was played to its end. yard(place, game): a spot in the village to play on.
+export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
   const stick = makeStick($('#stick')), actBtn = $('#act-btn'), howto = $('#howto');
-  let run = null, canvas = $('#view');
+  let run = null, place = $('#view');
 
   // again(): starts the same match once more; left out for an online room.
   async function start(session, { view3d = true, again = null } = {}) {
@@ -21,7 +21,6 @@ export function createPlay({ avatar, onStart, onStop, onDone }) {
     const kind = action ? 'action' : GAMES[game].arena && STYLES[style].arena ? 'arena' : game !== 'caro' && view3d ? 'board' : 'flat';
     const mine = run = { session, kind, again, view: null, tug: null, intro: action && !session.room, last: 0, frame: 0, shown: false, power: 0, powerT: 0 };
     onStart();
-    const fresh = canvas.cloneNode(); canvas.replaceWith(fresh); canvas = fresh; // a canvas keeps its first context for life, so every match gets a new one
     $('#result').hidden = true;
     $('#play').classList.toggle('classic', kind !== 'arena');
     $('#shove').hidden = kind !== 'arena' || style !== 'team';
@@ -34,12 +33,12 @@ export function createPlay({ avatar, onStart, onStop, onDone }) {
       : kind === 'arena' ? (await import('../render/arena3d.js')).createArenaView : null;
     const hud = game === 'keo-co' ? (await import('./tug-hud.js')).createTugHud : null;
     if (run !== mine) return; // left while it was loading
-    run.view = kind === 'action' ? view(canvas, game, avatar())
-      : kind === 'board' ? view(canvas, game, { onMove: (m) => session.play(m), myTurn: () => !mine.view?.busy() })
-      : kind === 'arena' ? view(canvas, boardSize, avatar())
-      : createFlatBoard(canvas, { onMove: (m) => session.play(m), onCell: (c) => session.place(c) });
+    run.view = kind === 'action' ? view(yard(place, game), game, avatar())
+      : kind === 'board' ? view(yard(place, game), place, game, { onMove: (m) => session.play(m), myTurn: () => !mine.view?.busy() })
+      : kind === 'arena' ? view(place, boardSize, avatar())
+      : createFlatBoard(place, { onMove: (m) => session.play(m), onCell: (c) => session.place(c) });
     if (hud) run.tug = hud($('#play'), session);
-    if (run.view.view) dragToTurn(canvas, () => mine.view.view, () => {});
+    if (run.view.view) dragToTurn(place, () => mine.view.view, () => {});
     resize();
     run.last = performance.now(); run.frame = requestAnimationFrame(tick);
   }
@@ -48,6 +47,7 @@ export function createPlay({ avatar, onStart, onStop, onDone }) {
     if (!run) return;
     cancelAnimationFrame(run.frame);
     run.session.close(); run.view?.dispose(); run.tug?.dispose();
+    const fresh = place.cloneNode(); place.replaceWith(fresh); place = fresh; // what the match listened to goes with it
     run = null;
     onStop();
   }
@@ -92,13 +92,13 @@ export function createPlay({ avatar, onStart, onStop, onDone }) {
     const s = run.session.state(); if (!s || s.over) return;
     if (run.tug) run.tug.pull(); else run.session.play(s.game === 'nem-con' ? { power: run.power } : { tap: true });
   }
-  const place = () => { if (run?.kind === 'arena') run.session.place(); };
+  const put = () => { if (run?.kind === 'arena') run.session.place(); };
   const shove = () => { if (run?.kind === 'arena') run.session.shove(); }; // team play: knock the piece out of an opponent's hands
   const turnView = () => { const v = run?.kind === 'arena' && run.view?.view; if (v) v.firstPerson = !v.firstPerson; };
-  actBtn.onclick = act; $('#drop').onclick = place; $('#shove').onclick = shove; $('#cam').onclick = turnView; $('#quit').onclick = stop;
+  actBtn.onclick = act; $('#drop').onclick = put; $('#shove').onclick = shove; $('#cam').onclick = turnView; $('#quit').onclick = stop;
   onKey((e) => {
     if (!run) return;
-    if (e.code === 'Space' && run.kind !== 'flat') { e.preventDefault(); act(); place(); }
+    if (e.code === 'Space' && run.kind !== 'flat') { e.preventDefault(); act(); put(); }
     if (e.code === 'KeyF') shove();
     if (e.code === 'KeyV') turnView();
   });

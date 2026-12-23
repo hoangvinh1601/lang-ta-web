@@ -14,7 +14,7 @@ function browser(store = {}) {
   const run = (secs, gap) => { const was = drawn, end = now + secs * 1000; for (let i = 0; now < end; i++) { now += typeof gap === 'function' ? gap(i) : gap; const q = queue; queue = []; q.forEach((f) => f(now)); } return drawn - was; };
   return { w, on, body, store, run, G: w.langtaGuard };
 }
-const KEY = 'langta.guard', lose = (b, target = {}) => b.on.webglcontextlost({ target, preventDefault() {}, stopImmediatePropagation() {} });
+const KEY = 'langta.guard', lose = (b) => b.on.webglcontextlost({ preventDefault() {}, stopImmediatePropagation() {} });
 
 test('starts light, climbs one level at a time while frames stay smooth, and starts there next time', () => {
   const b = browser(); assert.equal(b.G.level, 1);
@@ -35,7 +35,6 @@ test('one hitch, or a while in another tab, changes nothing', () => {
 test('lost graphics stop the game with a message; it never reloads by itself, and opens light next time', () => {
   const b = browser({ 'langta.guard': '{"level":3}' }); b.run(3, 16.7); lose(b); b.run(0.1, 16.7);
   assert.ok(b.run(5, 16.7) <= 1); assert.equal(b.w.location.reloads, 0); assert.equal(b.body.length, 1); assert.equal(browser(b.store).G.level, 0);
-  const own = browser(); lose(own, { langtaDone: true }); assert.ok(own.run(2, 16.7) > 100, 'a scene we closed ourselves is no fault');
 });
 
 test('whatever an older build or a broken save left behind, the level is a level and still moves', () => {

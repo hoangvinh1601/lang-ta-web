@@ -2,7 +2,7 @@ import { openSettings } from './settings.js';
 import { progress } from '../game/daily.js';
 // First screen: walk around the village, talk to villagers, Tí Lém opens Caro.
 import { createVillageView } from '../render/village3d.js';
-import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, walk, topSpeed, nearestNpc, activity, SPOTS, SPOT_RANGE } from '../game/village.js';
+import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, walk, topSpeed, nearestNpc, activity, SPOTS, SPOT_RANGE, GREEN } from '../game/village.js';
 import { drawMinimap } from '../render/minimap.js';
 import { keys, onKey, makeStick, steer, dragToTurn } from './input.js';
 import { GAMES } from '../core/modes.js';
@@ -16,8 +16,8 @@ const GAME_NAME = Object.fromEntries(Object.entries(GAMES).map(([k, v]) => [k, v
 const pickLine = (n) => n.lines[Math.floor(Math.random() * n.lines.length)];
 
 export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
-  const root = document.querySelector('#village'), canvas = root.querySelector('canvas');
-  const view = createVillageView(canvas);
+  const root = document.querySelector('#village'), place = root.querySelector('#village-view');
+  const view = createVillageView(place);
   const stick = makeStick(root.querySelector('.stick'));
   const talkBtn = root.querySelector('#talk'), layer = root.querySelector('.bubbles');
   // ?at=x,z starts somewhere else (for testing a spot)
@@ -145,7 +145,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     if (!running || !active || s.intro || e.repeat || !['Space', 'Enter', 'KeyF'].includes(e.code)) return;
     e.preventDefault(); if (near && e.code !== 'KeyF') interact(near); else if (!actBtn.hidden) actBtn.onclick();
   });
-  dragToTurn(canvas, () => (s.intro ? null : view.view), (e) => {
+  dragToTurn(place, () => (s.intro ? null : view.view), (e) => {
     const id = view.pickNpc(e.clientX, e.clientY), n = NPCS.find((x) => x.id === id);
     if (!n) return;
     const q = npcPos(n, s.t);
@@ -244,7 +244,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     pause() { running = false; cancelAnimationFrame(frame); root.hidden = true; },
     // false while a menu covers the village: it keeps living but ignores the player's keys
     setActive(on) { active = on; if (!on) { s.moving = false; soon.clear(); jobs.drop(); } },
-    setAvatar: (av) => view.setAvatar(av),
+    setAvatar: (av) => view.setAvatar(av), yard: (where, game) => view.lend(where, GREEN[game]),
     matchDone: (won) => paid(matchDone(life, won)),
     hasOaqSet: () => hasOaqSet(life), oaqNeed: need, say,
   };

@@ -132,8 +132,8 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
 
   // ---- your house ----
   function enterHome() {
-    open('<h3>Nhà của bạn</h3><canvas class="room"></canvas><div class="decor"></div>');
-    sound('door', 0.5); const cv = box.querySelector('canvas'), interior = createInterior(cv); leave = interior.dispose;
+    open('<h3>Nhà của bạn</h3><div class="room"></div><div class="decor"></div>');
+    sound('door', 0.5); const cv = box.querySelector('.room'), interior = createInterior(cv); leave = interior.dispose;
     const draw = () => {
       interior.resize(cv.clientWidth, cv.clientHeight); interior.show(life.home.decor);
       const have = Object.keys(life.bag).filter((k) => ITEMS[k].decor);

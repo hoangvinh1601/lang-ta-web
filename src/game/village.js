@@ -90,6 +90,8 @@ export const SPOT_NAME = {
   paper: 'Nhận báo đi giao', dance: 'Múa trên sân khấu', catch: 'Bắt cá bằng tay', rent: 'Nhà cho thuê', build: 'Đất xây nhà',
 };
 export const SPOT_RANGE = 1.8;
+// Where in front of the đình each game is played: clear ground, with something of the village behind it.
+export const GREEN = { 'nem-con': [3, -13], 'nhay-day': [3, -14], 'keo-co': [3, -13], 'o-an-quan': [12, -14], 'co-ganh': [12, -14] };
 
 // Buildings you can walk into: wall size (outside), door width in the front wall (+z before turning).
 // Their walls collide as a row of thin posts, so the door stays open; the roof hides while you are inside.
