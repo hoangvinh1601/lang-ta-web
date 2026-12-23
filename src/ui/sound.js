@@ -8,7 +8,7 @@ export const TRACKS = [
 const KEY = 'langta.music';
 const SFX = {
   step: ['footstep00', 'footstep02', 'footstep04', 'footstep06'], coin: ['handleCoins', 'handleCoins2'],
-  cloth: ['cloth1'], page: ['bookFlip1'], door: ['doorOpen_1'], close: ['doorClose_1'], chop: ['chop'], pot: ['metalPot1'], drop: ['dropLeather'],
+  page: ['bookFlip1'], door: ['doorOpen_1'], drop: ['dropLeather'],
   bell: ['bell'], splash: ['splash'], // made from sums of sines and filtered noise (lang-ta-godot)
 };
 const music = new Audio(); music.loop = true; music.volume = 0.35;
@@ -16,7 +16,7 @@ let sfxVol = 1;
 export function setVolumes(m, f) { music.volume = m; sfxVol = f * 2; }
 let pick = Number(localStorage.getItem(KEY) ?? 0), started = false;
 if (pick !== -1 && !TRACKS[pick]) pick = 0;
-const cache = new Map();
+const players = new Map(); // sound -> its players, used again once they are done
 
 function playTrack() {
   if (pick < 0) { music.pause(); return; }
@@ -35,8 +35,10 @@ export const trackLabel = () => (pick < 0 ? 'Nhạc: tắt' : `Nhạc: ${TRACKS[
 export function sound(kind, volume = 0.5) {
   const list = SFX[kind]; if (!list) return;
   const name = list[(Math.random() * list.length) | 0];
-  if (!cache.has(name)) cache.set(name, new URL(`sfx/${name}.mp3`, BASE).href);
-  const a = new Audio(cache.get(name)); a.volume = Math.min(1, volume * sfxVol); a.play().catch(() => {});
+  if (!players.has(name)) players.set(name, []);
+  let a = players.get(name).find((x) => x.paused);
+  if (!a) players.get(name).push(a = new Audio(new URL(`sfx/${name}.mp3`, BASE).href));
+  a.volume = Math.min(1, volume * sfxVol); a.play().catch(() => {});
 }
 
 addEventListener('langta-pause', () => { if (globalThis.langtaGuard.blocked) music.pause(); else if (started) playTrack(); }); // quiet while the tab is hidden or another tab plays
