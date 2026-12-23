@@ -73,7 +73,7 @@ export function createArenaView(place, n, avatar = null) {
     } else {
       const far = Math.min(1.35, Math.max(1, 0.75 / camera.aspect)); // a phone held upright is narrow: from further back you see more than your own column
       camera.position.set(at.x - fx * 6.5 * far, 5.2 * far, at.z - fz * 6.5 * far);
-      camera.lookAt(at.x + fx * 2.5, 0.6, at.z + fz * 2.5);
+      camera.lookAt(at.x + fx * 3, 0.6, at.z + fz * 3);
     }
   }
 

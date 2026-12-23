@@ -40,7 +40,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
     if (hud) run.tug = hud($('#play'), session);
     if (run.view.view) dragToTurn(place, () => mine.view.view, () => {});
     resize();
-    run.last = performance.now(); run.frame = requestAnimationFrame(tick);
+    run.frame = requestAnimationFrame(tick);
   }
 
   function stop() {
@@ -52,12 +52,13 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
     onStop();
   }
 
-  const resize = () => run?.view?.resize(innerWidth, innerHeight);
+  const resize = () => { if (run) run.want = null; run?.view?.resize(innerWidth, innerHeight); };
   // How much of the window's height the words at the top and the buttons at the bottom take, looked at a few times a second.
+  // Words that once took a second row keep it, or the picture would nod with every turn.
   function taken(r, dt) {
     if ((r.lookT = (r.lookT || 0) - dt) <= 0) {
       r.lookT = 0.3; const low = r.kind === 'action' && $('.act-row').getBoundingClientRect(), under = low?.height && low.left < innerWidth / 2; // in the corner of a low window they are beside the game, not under it
-      r.want = [$('#play .hud').getBoundingClientRect().bottom / innerHeight, under ? 1 - low.top / innerHeight : 0]; r.now ||= r.want;
+      r.want = [Math.max(r.want?.[0] || 0, $('#play .hud').getBoundingClientRect().bottom / innerHeight), under ? 1 - low.top / innerHeight : 0]; r.now ||= r.want;
     }
     r.now = r.now.map((v, i) => v + (r.want[i] - v) * Math.min(1, dt * 6)); r.view.clear?.(...r.now);
   }
@@ -74,7 +75,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
   function begin() { howto.hidden = true; if (run) run.intro = false; }
 
   function tick(now) {
-    const r = run, dt = Math.min(0.1, (now - r.last) / 1000);
+    const r = run, dt = r.last ? Math.min(0.1, (now - r.last) / 1000) : 0; // the first frame starts the clock
     r.last = now;
     if (!r.intro) r.session.update(dt);
     const s = r.session.state();

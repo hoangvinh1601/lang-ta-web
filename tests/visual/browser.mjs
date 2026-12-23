@@ -20,8 +20,9 @@ export async function serve(dir = ROOT) {
 export const launch = () => chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
 function ownClock() {
+  // As in a real browser a frame is told when it began, which can be before the moment something was started: the clock runs 20 ms ahead of it.
   let now = 0, seed = 7, id = 0; const queue = new Map(), start = Date.parse('2026-01-01T08:00:00Z');
-  window.__realNow = performance.now.bind(performance); performance.now = () => now; Date.now = () => start + now;
+  window.__realNow = performance.now.bind(performance); performance.now = () => now + 20; Date.now = () => start + now;
   Math.random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   window.requestAnimationFrame = (f) => { queue.set(++id, f); return id; }; window.cancelAnimationFrame = (i) => queue.delete(i);
   const later = new Map(), real = window.setTimeout.bind(window), unreal = window.clearTimeout.bind(window); let tid = 1e9; // notes that vanish after 2 seconds: seconds of the game's clock too

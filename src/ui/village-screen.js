@@ -155,7 +155,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   let splashT = 0, coveredDt = 0; const blink = root.querySelector('.blink');
   function tick(now) {
     if (!running) return;
-    const dt = Math.min(0.25, (now - last) / 1000 || 0);
+    const dt = last ? Math.min(0.25, (now - last) / 1000) : 0; // the first frame starts the clock
     last = now; s.t += dt;
     if (!s.intro && active) {
       const raw = steer({ yaw: 0 }, stick, 0); if (view.door.room !== s.room) { s.room = view.door.room; if (!view.view.firstPerson && Math.hypot(...raw) > 0.05) s.keep = { yaw: s.yaw, raw }; } // through a door the picture turns, your steps do not: until you press another way
@@ -243,7 +243,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   resize();
 
   return {
-    resume() { if (running) return; running = true; root.hidden = false; keys.clear(); last = performance.now(); frame = requestAnimationFrame(tick); },
+    resume() { if (running) return; running = true; root.hidden = false; keys.clear(); last = 0; frame = requestAnimationFrame(tick); },
     pause() { running = false; cancelAnimationFrame(frame); root.hidden = true; },
     // false while a menu covers the village: it keeps living but ignores the player's keys
     setActive(on) { active = on; if (!on) { s.moving = false; soon.clear(); jobs.drop(); } },

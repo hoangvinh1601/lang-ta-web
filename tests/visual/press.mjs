@@ -28,6 +28,7 @@ async function play({ life, where = [0, 30], query = '', before, saved = {}, siz
     fits: async (q) => { const b = await go.box(q); if (!b || b[0] < 0 || b[1] < 0 || b[2] > size[0] || b[3] > size[1]) throw new Error(`${q} nằm ở ${b}, màn ${size}`); return b; },
     stand: async (x, z) => { await page.evaluate(([x, z]) => { langta.s.player = { ...langta.s.player, x, z, vx: 0, vz: 0 }; __step(3, 0); }, [x, z]); },
     beside: async (n) => { const [x, z] = await page.evaluate(async (id) => { const V = await import('/src/game/village.js'), q = V.npcPos(V.NPCS.find((n) => n.id === id), langta.s.t); return [q.x, q.z]; }, n.id); for (const [a, b] of [[1.4, 0], [0, 1.4], [-1.4, 0], [0, -1.4]]) { await go.stand(x + a, z + b); if ((await go.text('#talk')).includes(n.name) && await go.shown('#talk')) return; } throw new Error(`không đứng cạnh ${n.name} được`); },
+    until: async (f) => { for (let i = 0; !(await page.evaluate(f)); i++) { if (i > 200) throw new Error(`đợi mãi không thấy: ${f}`); await page.evaluate(() => __step(1, 0)); await page.waitForTimeout(50); } }, // the page's own timers stand still between steps
     screen: () => page.evaluate(() => [...document.querySelectorAll('.screen')].filter((s) => !s.hidden).map((s) => s.id).join() || 'village'),
     told: async (what) => { let t = ''; for (let i = 0; i < 60 && !what.test(t); i++) { t = await page.evaluate(() => { const t = document.querySelector('#toast'); return t.hidden ? '' : t.textContent; }); await page.waitForTimeout(50); } if (!what.test(t)) throw new Error(`báo: "${t}"`); },
   };
@@ -136,18 +137,21 @@ const seen = (g) => g.page.evaluate(() => {
 for (const [name, size] of [['cầm dọc', [390, 844]], ['cầm ngang', [844, 390]]]) check(`điện thoại ${name}: chơi ở sân đình thật, thẻ không che người, không nhắc phím`, { size, touch: true }, async (g) => {
   await g.press('#menu-btn'); const wrong = [];
   for (const [game, mode] of [['Nhảy dây', 2], ['Kéo co', 2], ['Ném còn', 1], ['Ô ăn quan', 1], ['Cờ gánh', 1], ['Caro', 2]]) {
-    await g.press(`#game-cards button:has-text("${game}")`); await g.press(`#modes button:nth-child(${mode})`); await g.press('#vs-bot'); await g.page.waitForFunction(() => { __step(1, 1); return document.querySelector('#turn').innerText || document.querySelector('#howto button')?.offsetParent; }, null, { polling: 100 });
+    await g.press(`#game-cards button:has-text("${game}")`); await g.press(`#modes button:nth-child(${mode})`); await g.press('#vs-bot'); await g.until(() => document.querySelector('#turn').innerText || document.querySelector('#howto button')?.offsetParent);
     const card = async () => g.page.evaluate(() => document.querySelector('#howto').innerText), how = await g.shown('#howto button') ? await card() : ''; if (how) await g.press('#howto button'); await g.run(1.2);
-    const s = await seen(g), no = (what) => wrong.push(`${game}: ${what}`);
-    if (game !== 'Caro' && !s.village) no('không ở trong làng'); if (/phím|Shift|\(F\)/.test(how + s.words)) no('nhắc tên phím');
-    if (s.ring && s.ring[1] < s.top) no(`vòng còn ở ${s.ring[1]}, thẻ tới ${s.top}`);
-    for (const [x, y, , feet] of s.people) if (x > 0 && x < s.wide && (y < s.top || feet > s.low)) no(`người từ ${y} tới ${feet}, chỗ trống từ ${s.top} tới ${s.low}`);
-    await g.press('#quit'); await g.press('#menu-btn');
+    let s, bad; const no = (what) => bad.push(`${game}: ${what}`);
+    for (let k = 0; k < 4 && (!bad || bad.length); k++) { // what lies under the words and stays there: a new row of words is answered within a second
+      if (k) await g.run(1); s = await seen(g); bad = [];
+      if (game !== 'Caro' && !s.village) no('không ở trong làng'); if (/phím|Shift|\(F\)/.test(how + s.words)) no('nhắc tên phím');
+      if (s.ring && s.ring[1] < s.top) no(`vòng còn ở ${s.ring[1]}, thẻ tới ${s.top}`);
+      for (const [x, y, , feet] of s.people) if (x > 0 && x < s.wide && (y < s.top || feet > s.low)) no(`người từ ${y} tới ${feet}, chỗ trống từ ${s.top} tới ${s.low}`);
+    }
+    wrong.push(...bad); await g.press('#quit'); await g.press('#menu-btn');
   }
   if (wrong.length) throw new Error(wrong.join('; '));
 });
 check('bàn 3D: đầu ngón tay ở đúng chỗ đang trỏ', {}, async (g) => {
-  await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Cờ gánh")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.page.waitForFunction(() => { __step(1, 1); return document.querySelector('#turn').innerText; }, null, { polling: 100 });
+  await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Cờ gánh")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.until(() => document.querySelector('#turn').innerText);
   for (const [x, y] of [[640, 400], [470, 330], [820, 560]]) { await g.page.mouse.move(x, y); await g.run(1); const { tip } = await seen(g), off = Math.hypot(tip[0] - x, tip[1] - y); if (off > 25) throw new Error(`trỏ ${x},${y} mà ngón tay ở ${tip}`); }
 });
 check('hai cửa sổ: cửa sổ vừa vào thì vẽ, cửa sổ kia nghỉ và chạy tiếp khi bấm', {}, async (g) => {
