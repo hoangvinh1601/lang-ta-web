@@ -1,6 +1,6 @@
 // Walks round every house with the camera on three sides and asks one thing: how much of the window is filled by what
 // stands nearer than you do (a roof, a wall, leaves)? The picture tour looks hard at a few chosen spots; this looks
-// quickly at hundreds, because players do not stay on the chosen ones. Anything see-through counts as open.
+// quickly at hundreds, because players do not stay on the chosen ones.
 //   node tests/visual/scan.mjs <out dir> [part/of]        exit 1 when one spot is over budget.json "front"
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { serve, launch, open } from './browser.mjs';

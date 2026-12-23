@@ -2,7 +2,7 @@ import { openSettings } from './settings.js';
 import { progress } from '../game/daily.js';
 // First screen: walk around the village, talk to villagers, Tí Lém opens Caro.
 import { createVillageView } from '../render/village3d.js';
-import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, walk, SPEED, SPRINT, nearestNpc, activity } from '../game/village.js';
+import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, walk, topSpeed, nearestNpc, activity } from '../game/village.js';
 import { drawMinimap } from '../render/minimap.js';
 import { keys, makeStick, steer, dragToTurn } from './input.js';
 import { GAMES } from '../core/modes.js';
@@ -145,19 +145,21 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     if (Math.hypot(q.x - s.player.x, q.z - s.player.z) < 6) interact(n); else say(n.id, 'Lại đây chơi nè!', 2.5);
   });
 
-  let splashT = 0, coveredDt = 0;
+  let splashT = 0, coveredDt = 0; const blink = root.querySelector('.blink');
   function tick(now) {
     if (!running) return;
     const dt = Math.min(0.25, (now - last) / 1000 || 0);
     last = now; s.t += dt;
     if (!s.intro && active) {
-      const [mx, mz] = steer(view.view, stick, dt);
-      s.moving = Math.hypot(s.player.vx || 0, s.player.vz || 0) > 0.08;
+      const raw = steer({ yaw: 0 }, stick, 0); if (view.door.room !== s.room) { s.room = view.door.room; if (!view.view.firstPerson && Math.hypot(...raw) > 0.05) s.keep = { yaw: s.yaw, raw }; } // through a door the picture turns, your steps do not: until you press another way
+      if (s.keep && Math.hypot(raw[0] - s.keep.raw[0], raw[1] - s.keep.raw[1]) > 0.3) s.keep = null;
+      let [mx, mz] = steer(view.view, stick, dt); s.yaw = s.keep ? s.keep.yaw : view.view.yaw; if (s.keep) [mx, mz] = steer({ yaw: s.keep.yaw }, stick, 0);
+      const going = Math.hypot(mx, mz) > 0.05; if (going && !s.going && !s.keep) { view.settle(); [mx, mz] = steer(view.view, stick, 0); } s.going = going; // set off the way the picture shows; from then on your direction holds, whatever the camera does
       if (s.moving && !s.player.swim && !s.player.ride && (stepT -= dt) <= 0) { sound('step', 0.25); stepT = 0.36; }
       s.player.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
-      s.speed = Math.hypot(s.player.vx || 0, s.player.vz || 0) * (s.player.sprint ? SPRINT : SPEED) * (s.player.wade || s.player.swim ? 0.55 : 1);
       const step = walk(s.seat ? { ...s.player, vx: 0, vz: 0 } : s.player, s.seat ? 0 : mx, s.seat ? 0 : mz, dt, s.t); // seated: the action button gets you up
       s.player = step.p;
+      const top = topSpeed(s.player); s.vel = { x: s.player.vx * top, z: s.player.vz * top }; s.speed = Math.hypot(s.vel.x, s.vel.z); s.moving = s.speed > 0.3; // m/s
       if (s.player.wade && s.moving && (splashT -= dt) <= 0) { sound('splash', 0.35); splashT = 0.5; }
       if (step.event?.type === 'rope') { say(step.event.npc, 'Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!', 2.5); say('me', 'Bị dây quất văng ra!', 1.5); view.shake(0.35); }
     }
@@ -165,7 +167,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     // a menu over the village (character, bag, settings): redraw it about 8 times a second, not every frame, so the
     // blurred view behind and the menu's own 3D preview never ask the GPU for two full scenes at once
     coveredDt += dt;
-    if (active || s.intro || coveredDt > 0.12) { view.draw(s, coveredDt, !active && !s.intro); coveredDt = 0; }
+    if (active || s.intro || coveredDt > 0.12) { view.draw(s, coveredDt, !active && !s.intro); coveredDt = 0; blink.style.opacity = view.door.dark; }
     near = s.intro || !active ? null : nearestNpc(s.player, s.t);
     talkBtn.hidden = !near;
     spot = s.intro ? null : nearSpot();

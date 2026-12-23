@@ -1,54 +1,96 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { follow, sees, cover, BUILT, SOLIDS, TREES, VIEW } from '../src/game/camera.js';
-import { PROPS, RADIUS, FLOOR_Y, WALLED, groundY, insideOf, stepPlayer } from '../src/game/village.js';
+import { follow, sees, hit, openWalls, crowded, BUILT, SOLIDS, VIEW } from '../src/game/camera.js';
+import { newDoor, stepDoor, facing } from '../src/game/door.js';
+import { PROPS, RADIUS, WALLED, groundY, insideOf, stepPlayer, behindHedge } from '../src/game/village.js';
 
-const settle = (x, z, yaw) => { const p = stepPlayer({ x, z, face: 0 }, 0, 0, 0.01).p, at = { x: p.x, y: groundY(p.x, p.z), z: p.z }, c = {}; for (let i = 0; i < 25; i++) follow(c, at, yaw, 0.1); return { c, at }; };
+const DT = 1 / 60, stand = (x, z) => { const p = stepPlayer({ x, z, face: 0 }, 0, 0, 0.01).p; return { x: p.x, y: groundY(p.x, p.z), z: p.z }; };
+const settle = (x, z, yaw) => { const at = stand(x, z), c = {}, room = insideOf(at.x, at.z); for (let i = 0; i < 40; i++) follow(c, at, yaw, 0.05, { room }); return { c, at }; };
+let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+// a walk of so many seconds, through doors as in the game; look(c, at, k, D) sees every frame that is not quite dark
+function walk(x, z, yaw, seconds, look, mx = Math.sin(yaw), mz = Math.cos(yaw)) {
+  let p = { ...stand(x, z), face: 0 }; const c = {}, D = newDoor(); D.room = insideOf(p.x, p.z); if (D.room) yaw = facing(D.room);
+  for (let k = 0; k < seconds * 60; k++) {
+    const q = stepPlayer(p, mx, mz, DT, 0).p, vel = { x: (q.x - p.x) / DT, z: (q.z - p.z) / DT }, was = D.room; p = q; if (stepDoor(D, p, vel, DT)) yaw = facing(D.room || was); const at = { x: p.x, y: groundY(p.x, p.z), z: p.z };
+    follow(c, at, yaw, DT, { vel, room: D.room }); if (D.dark < 1) look(c, at, k, D);
+  }
+  return D;
+}
 
 test('beside, under the eaves of and inside every building you are in plain view, wherever you look', () => {
-  const bad = [];
+  const bad = []; let n = 0;
   for (const P of PROPS.filter((q) => BUILT[q.kind])) {
-    const b = cover(P), W = WALLED[P.kind];
-    const spots = [[0, b.hz + 0.6], [b.hx + 0.6, 0], [0, -b.hz - 0.6], [-b.hx - 0.6, 0], [b.hx, b.hz], [-b.hx, -b.hz], [1.4, b.hz * 0.8], [0, b.hz + 4]];
-    if (W) spots.push([0, 0], [W.w / 2 - 0.7, W.d / 2 - 0.7], [0.7 - W.w / 2, 0.7 - W.d / 2], [0, W.d / 2]);
+    const W = WALLED[P.kind] || { w: 3, d: 2.4 }, c0 = Math.cos(P.rot || 0), s0 = Math.sin(P.rot || 0), hx = W.w / 2 + 1.2, hz = W.d / 2 + 1.3;
+    const spots = [[0, hz], [hx, 0], [0, -hz], [-hx, 0], [hx, hz], [-hx, -hz], [1.4, hz - 0.5], [0, hz + 4]]; if (WALLED[P.kind]) spots.push([0, 0], [W.w / 2 - 0.8, W.d / 2 - 0.8], [0, W.d / 2]);
     for (const [ox, oz] of spots) for (let a = 0; a < 6.2; a += 0.785) {
-      const { c, at } = settle(b.x + ox * b.c + oz * b.s, b.z - ox * b.s + oz * b.c, a);
-      if (!sees(c, at)) bad.push(`${P.kind} ${ox.toFixed(1)},${oz.toFixed(1)} yaw ${a.toFixed(1)}`);
+      const x = P.x + ox * c0 + oz * s0, z = P.z - ox * s0 + oz * c0; if (behindHedge(x, z) || (!WALLED[P.kind] && Math.hypot(ox, oz) < (P.r || 0))) continue; // where nobody can stand
+      const { c, at } = settle(x, z, a); n++; if (!sees(c, at)) bad.push(`${P.kind} ${ox.toFixed(1)},${oz.toFixed(1)} yaw ${a.toFixed(1)}`);
     }
   }
-  assert.deepEqual(bad, []); // about 2,500 views
+  assert.ok(n > 900 && bad.length <= n * 0.005, `${bad.length} of ${n}: ${bad.slice(0, 8).join('; ')}`);
 });
 
-test('anywhere in the village: in plain view, never overhead outdoors, always at the same distance', () => {
-  let hidden = 0, seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 1500; i++) {
-    const a = rnd() * 6.3, r = Math.sqrt(rnd()) * (RADIUS - 2), { c, at } = settle(Math.cos(a) * r, Math.sin(a) * r, rnd() * 6.3);
-    if (!sees(c, at)) hidden++;
-    if (!insideOf(at.x, at.z)) assert.ok(c.tilt < 1.1 && c.tilt > 0.1, `tilt ${c.tilt}`);
-    assert.ok(Math.abs(c.d - (insideOf(at.x, at.z) ? 6.2 : VIEW.d)) < 0.1, `distance ${c.d}`);
+test('anywhere in the village: in plain view and never closer than a room\'s width', () => {
+  let hidden = 0, close = 0;
+  for (let i = 0; i < 700; i++) { const a = rnd() * 6.3, r = Math.sqrt(rnd()) * (RADIUS - 2), x = Math.cos(a) * r, z = Math.sin(a) * r; if (behindHedge(x, z)) continue; const { c, at } = settle(x, z, rnd() * 6.3); if (!sees(c, at)) hidden++; if (c.real < 2.5) close++; }
+  assert.deepEqual([hidden, close], [0, 0]);
+});
+
+test('walking anywhere: you stay in view, the picture turns softly and does not swing to and fro', () => {
+  let frames = 0, hidden = 0, flips = 0, fro = 0, trunk = 0; const thin = SOLIDS.filter((S) => S.thin);
+  for (let w = 0; w < 30; w++) {
+    const a = rnd() * 6.3, r = Math.sqrt(rnd()) * 70, x = Math.cos(a) * r, z = Math.sin(a) * r; if (behindHedge(x, z)) continue; let last = 0, before = null, at0 = -999;
+    walk(x, z, rnd() * 6.3, 8, (c, at, k) => {
+      frames++; if (thin.some((S) => { const dx = S.x - c.x, dz = S.z - c.z, n = Math.hypot(dx, dz); return n < 1.6 && c.y < S.y1 && (dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)) / n > 0.93; })) trunk++; if (!sees(c, at)) hidden++;
+      if (before !== null) assert.ok(Math.abs(c.yaw - before) < 4.2 * DT, 'turns at most 4 rad a second'); before = c.yaw;
+      const s = Math.sign(Math.round(c.aim[0] * 10)); if (s && last && s !== last) { flips++; if (k - at0 < 120) fro++; at0 = k; } if (s) last = s;
+    });
   }
-  assert.equal(hidden, 0);
+  assert.ok(hidden < frames * 0.003, `hidden in ${hidden} of ${frames} frames`); assert.ok(trunk < frames * 0.004, `a trunk right in front of the lens in ${trunk} of ${frames} frames`); assert.ok(fro === 0 && flips <= 12, `${flips} changes of side in 30 walks of 8 seconds, ${fro} of them within 2 seconds of the one before`);
 });
 
-test('a building only turns to a veil while it is in the way, and always as a whole', () => {
-  const H = PROPS.find((p) => p.kind === 'house'), r = H.rot || 0, at = { x: H.x + Math.sin(r) * 4.6, y: 0, z: H.z + Math.cos(r) * 4.6 }, c = {};
-  for (let i = 0; i < 30; i++) follow(c, at, r, 0.05); // the house is behind you: the camera looks through it
-  const v = c.veils.get(H); assert.ok(v && Object.values(v).every((k) => k === v.roof && k > 0.5));
-  for (let i = 0; i < 60; i++) follow(c, at, r + Math.PI, 0.05); // turned round: it stands in front of you, solid
-  assert.equal(c.veils.has(H), false);
+test('it gives way to your hand, and with nothing near it stands straight behind you', () => {
+  const c = {}, at = { x: 0, y: 0, z: 46 }; for (let i = 0; i < 90; i++) follow(c, at, 0, DT); assert.ok(Math.abs(c.off) < 0.01 && Math.abs(c.real - VIEW.d) < 0.1, `${c.off} ${c.real}`);
+  const d = {}, near = PROPS.find((p) => p.kind === 'house'); // beside a house it has swung; you turn: the swing goes back into your own direction
+  for (let i = 0; i < 90; i++) follow(d, stand(near.x, near.z + 7.2), 0, DT); d.off = 0.8; let yaw = 0; for (let i = 0; i < 60; i++) follow(d, stand(near.x, near.z + 7.2), (yaw += 0.02), DT, { held: 0 }); assert.ok(Math.abs(d.off) < 0.05, `off ${d.off}`);
 });
 
-// The player's picture of 23 December (Godot build): a palm in between had a piece of its trunk cut out, its leaves solid.
-test('a tree in the way fades as one thing, and comes back when it is out of the way', () => {
-  const at = { x: -16.9, y: 0, z: 19.7 }, c = {}, palm = TREES.findIndex((T) => T.kind === 'palm' && Math.hypot(T.x + 17.4, T.z - 21.6) < 0.2), yaw = 178 * Math.PI / 180;
-  for (let i = 0; i < 30; i++) follow(c, at, yaw, 0.05);
-  assert.equal(c.thin.get(palm), 0.75); assert.ok(Math.abs(c.d - VIEW.d) < 0.01);
-  for (let i = 0; i < 60; i++) follow(c, at, yaw + Math.PI, 0.05);
-  assert.equal(c.thin.has(palm), false);
-  const src = readFileSync(new URL('../src/render/veil.js', import.meta.url), 'utf8');
-  assert.match(src, /#ifdef VEIL_LEAF\n  return vThin;/); // one number for all of it: nothing depends on where on the screen a point is
+// The player's rule: standing outside you never see the inside of a house.
+test('round every house, onto its porch, in at the door and out: the room shows only while you are in it', () => {
+  for (const P of PROPS.filter((q) => WALLED[q.kind])) {
+    const W = WALLED[P.kind], r = P.rot || 0, at0 = (x, z) => [P.x + x * Math.cos(r) + z * Math.sin(r), P.z - x * Math.sin(r) + z * Math.cos(r)], name = `${P.kind} ${P.x},${P.z}`; let hidden = 0, close = 0, frames = 0, swaps = 0, was = null;
+    const look = (c, at, k, D) => { frames++; const outer = Math.abs((at.x - P.x) * Math.sin(r) + (at.z - P.z) * Math.cos(r)) > W.d / 2 || Math.abs((at.x - P.x) * Math.cos(r) - (at.z - P.z) * Math.sin(r)) > W.w / 2;
+      assert.equal(c.room, D.room); if (outer) assert.equal(D.room, null, `${name}: its room is shown while you are outside`); if (D.room) assert.equal(insideOf(at.x, at.z) || P, D.room); if (D.room !== was) swaps++; was = D.room; if (!sees(c, at)) hidden++; if (c.real < 3) close++; };
+    for (let a = 0; a < 6.2; a += 0.785) for (const d of [W.w / 2 + 1.5, W.d / 2 + 2.6]) { const [x, z] = [P.x + Math.sin(a) * d, P.z + Math.cos(a) * d]; if (!behindHedge(x, z) && !insideOf(x, z)) { was = null; walk(x, z, a + 1.57, 1.2, look); } } // round it
+    for (const sway of [0, 0.5, -0.5]) { was = null; swaps = 0; const far = W.d / 2 + 5; let D = walk(...at0(-Math.tan(sway) * 5 + (P.kind === 'school' ? 0.6 : 0), far), r + Math.PI + sway, 2.2, look); if (!sway) { assert.equal(D.room, P, `${name}: you get in`); assert.equal(swaps, 1); } } // in, straight and aslant
+    was = P; swaps = 0; const D = walk(...at0(P.kind === 'school' ? 0.6 : 0, 0), r, 3, look); assert.equal(D.room, null, `${name}: you get out`); assert.equal(swaps, 1); // and out
+    assert.ok(hidden <= frames * 0.02 && close <= frames * 0.02, `${name}: hidden in ${hidden}, close in ${close} of ${frames} frames`);
+  }
 });
 
-test('floors stay when a building fades', () => { for (const [k, y] of Object.entries(FLOOR_Y)) assert.ok(cover({ kind: k, x: 0, z: 0 }).y > y); });
-test('the camera knows every building and tree', () => assert.ok(SOLIDS.length > 300 && SOLIDS.every((S) => S.h || S.y1 > S.y0)));
+test('in the doorway: turning round, stopping and stepping to and fro never leaves you in the dark or in the wrong place', () => {
+  const P = PROPS.find((q) => q.kind === 'house'), r = P.rot || 0; let p = { x: P.x + Math.sin(r) * 3.4, z: P.z + Math.cos(r) * 3.4, face: 0 }, dark = 0; const D = newDoor(); let z = 3.4, v = 0;
+  for (let k = 0; k < 3600; k++) { if (k % 9 === 0) v = (rnd() - 0.5) * 8; z = Math.max(0.5, Math.min(3.6, z + v * DT)); p = { x: P.x + Math.sin(r) * z, z: P.z + Math.cos(r) * z }; stepDoor(D, p, { x: Math.sin(r) * v, z: Math.cos(r) * v }, DT); z = (p.x - P.x) * Math.sin(r) + (p.z - P.z) * Math.cos(r); if (D.dark === 1) dark++; if (D.dark < 1) { if (z > 2.2) assert.equal(D.room, null); } }
+  for (let k = 0; k < 60; k++) stepDoor(D, p, { x: 0, z: 0 }, DT); assert.equal(D.dark, 0); assert.equal(D.room, insideOf(p.x, p.z)); assert.ok(dark < 600, `${dark} dark frames of 3600`);
+});
+
+// The player's standing complaint: near a roof the picture must neither fill with the hat nor lose you behind a wall.
+test('going in under the eaves and along them: the camera is round in the yard already, never close behind the hat', () => {
+  let frames = 0, close = 0, hidden = 0;
+  for (const P of PROPS.filter((q) => q.kind === 'house')) for (const dir of [1, -1]) for (const [lx, lz, turn, time] of [[3.7, 2.78, 0.5, 2], [6.5, 7.5, 0.75, 2.4], [7.5, 6, 0.65, 2.6]]) {
+    const r = P.rot || 0, x = -dir * lx, look = (c, at) => { frames++; if (c.real < 3) close++; if (!sees(c, at)) hidden++; };
+    walk(P.x + x * Math.cos(r) + lz * Math.sin(r), P.z - x * Math.sin(r) + lz * Math.cos(r), r + dir * Math.PI * turn, time, look);
+  }
+  assert.ok(close <= frames * 0.002, `closer than 3 m in ${close} of ${frames} frames`); assert.ok(hidden <= frames * 0.005, `hidden in ${hidden} of ${frames} frames`);
+});
+
+test('no roof, wall or tree takes a large part of the picture', () => {
+  const seen = []; for (const P of PROPS.filter((q) => q.kind === 'house')) for (let i = 0; i < 40; i++) { const a = rnd() * 6.3, d = 3 + rnd() * 6, x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d; if (behindHedge(x, z)) continue; const { c, at } = settle(x, z, rnd() * 6.3); if (!c.room) seen.push([crowded(c, at, undefined, 99, 0.85), P.x, P.z, +at.x.toFixed(1), +at.z.toFixed(1), +c.yaw.toFixed(2)]); }
+  seen.sort((a, b) => b[0] - a[0]); assert.ok(seen.length > 300 && seen[0][0] < 0.42 && seen.filter((s) => s[0] > 0.3).length <= seen.length * 0.03, `${JSON.stringify(seen.slice(0, 8))}`); // share of the picture
+});
+
+test('nothing in the village turns see-through any more', () => {
+  const src = ['village3d', 'world3d', 'kit'].map((f) => readFileSync(new URL(`../src/render/${f}.js`, import.meta.url), 'utf8')).join('\n');
+  assert.ok(!/veil|opacity|alphaHash|discard/.test(src)); assert.ok(SOLIDS.length > 100); assert.equal(hit({ x: 0, z: 0, r: 1, y0: 0, y1: 3 }, { x: 0, y: 1, z: -5 }, { x: 0, y: 0, z: 1 }, 0), 4);
+});

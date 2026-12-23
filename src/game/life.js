@@ -24,16 +24,16 @@ const FISH = [['ca-ro', 0.4], ['ca-tre', 0.25], ['ca-loc', 0.12]]; // the rest i
 
 // Places to do things. kind: plot (garden), fish (riverbank / pond edge).
 export const SPOTS = [
-  ...[[-24, 14], [-21.5, 14], [-24, 16.5], [-21.5, 16.5]].map(([x, z], i) => ({ id: `plot-${i}`, kind: 'plot', x, z })),
-  { id: 'fish-river', kind: 'fish', x: 36.6, z: 22 }, { id: 'fish-pond', kind: 'fish', x: 4, z: -37.8 },
+  ...[[-24, 18], [-21.5, 18], [-24, 20.5], [-21.5, 20.5]].map(([x, z], i) => ({ id: `plot-${i}`, kind: 'plot', x, z })),
+  { id: 'fish-river', kind: 'fish', x: 36.6, z: 24 }, { id: 'fish-pond', kind: 'fish', x: 4, z: -37.8 },
   // pebble piles (5 sỏi each, grow back) and two big stones (1 đá quan each, once)
-  ...[[29, -5], [35.5, -13], [36.5, 9], [36.5, -24], [18, -19], [11, -15]].map(([x, z], i) => ({ id: `pile-${i}`, kind: 'pile', x, z })),
-  ...[[28.5, -18], [36.5, 32]].map(([x, z], i) => ({ id: `big-${i}`, kind: 'big', x, z })),
+  ...[[29, -5], [35.5, -13], [36.5, 9], [36.5, -24], [18, -20], [13.5, -16]].map(([x, z], i) => ({ id: `pile-${i}`, kind: 'pile', x, z })),
+  ...[[28.5, -18], [36.5, 27.5]].map(([x, z], i) => ({ id: `big-${i}`, kind: 'big', x, z })),
   // jobs and pastimes (see jobs.js)
   { id: 'plough', kind: 'plough', x: -36, z: 8 }, { id: 'transplant', kind: 'transplant', x: -48, z: 14 },
-  { id: 'buffalo', kind: 'ride', x: -30, z: 22 }, { id: 'paper', kind: 'paper', x: -4, z: 50 },
+  { id: 'buffalo', kind: 'ride', x: -31, z: 24.5 }, { id: 'paper', kind: 'paper', x: -4, z: 56 },
   { id: 'dance', kind: 'dance', x: 55, z: 16 }, { id: 'catch', kind: 'catch', x: -2.6, z: -44 },
-  { id: 'rent', kind: 'rent', x: -12, z: 34.6 }, { id: 'build', kind: 'build', x: -30, z: -9.6 },
+  { id: 'rent', kind: 'rent', x: -6.2, z: 22.3 }, { id: 'build', kind: 'build', x: -31, z: -9.6 },
 ];
 export const SPOT_NAME = {
   plot: 'Vườn rau', fish: 'Câu cá', pile: 'Đống sỏi', big: 'Đá quan', plough: 'Cày ruộng', transplant: 'Cấy lúa', ride: 'Cưỡi trâu',

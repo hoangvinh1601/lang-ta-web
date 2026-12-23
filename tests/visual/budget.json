@@ -1,6 +1,6 @@
 {
- "draws": 700,
- "tris": 450000,
+ "draws": 230,
+ "tris": 360000,
  "screens": [
   "mo-dau",
   "lang",

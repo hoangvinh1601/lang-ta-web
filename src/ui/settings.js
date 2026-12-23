@@ -36,7 +36,7 @@ export function openSettings(box) {
     <label class="row item">Âm thanh <input type="range" min="0" max="100" value="${pct(settings.sfx)}" data-k="sfx"></label>
     <label class="row item">Đồ họa <select data-k="quality"><option value="cao">Cao</option><option value="thap">Thấp (máy yếu)</option></select></label>
     <p class="hint-small">Đồ họa đổi khi vào lại làng hoặc tải lại trang.</p>
-    <details><summary>Ghi công và giấy phép</summary><p class="hint-small">Mô hình: Kenney, Quaternius, KayKit (CC0), Polygon World Vietnam. Nhạc: Pixabay (Pixabay Content License). Âm thanh: Kenney RPG Audio (CC0). Chi tiết trong docs/ASSETS.md.</p></details>
+    <details><summary>Ghi công và giấy phép</summary><p class="hint-small">Mô hình: nhà cửa, cây cối và dân làng tự làm; trâu và chó của Quaternius (CC0). Nhạc: Pixabay (Pixabay Content License). Âm thanh: Kenney RPG Audio (CC0). Chi tiết trong docs/ASSETS.md.</p></details>
     <p class="hint-small">Làng Ta bản ${VERSION}. Dữ liệu chơi chỉ lưu trên máy này, không gửi đi đâu.</p>
     <h3>Báo lỗi</h3>
     <textarea data-bug rows="3" placeholder="Bạn gặp lỗi gì? Đang làm gì thì bị?"></textarea>

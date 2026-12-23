@@ -1,6 +1,6 @@
 // Animated villagers: sculpted chibis dressed from their look, with motion-capture clips.
 // Until the files load, chibi() draws the simple shapes; then every chibi already made is upgraded in place.
-import { THREE, people, blob } from './models.js';
+import { THREE, people, blob, clay } from './models.js';
 import { pieces, colours, FACE, ON_HEAD } from '../game/dress.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneRig } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/SkeletonUtils.js';
@@ -13,10 +13,7 @@ const BASE = new URL('../../assets/models/animals/', import.meta.url);
 const RIG = new URL('../../assets/models/rig/', import.meta.url);
 const CHIBI_H = 1.72;                     // a head shorter than a door (the hat goes on top)
 let rig = null; const dressed = new Map();
-const matte = new THREE.MeshLambertMaterial({ vertexColors: true });
-matte.onBeforeCompile = (s) => { // shade never goes black, and a soft rim of light like a lit clay toy
-  s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * ( 0.20 + 0.32 * pow( 1.0 - max( dot( normal, normalize( vViewPosition ) ), 0.0 ), 3.0 ) );\n#include <opaque_fragment>');
-};
+const matte = clay({ vertexColors: true });
 function dress(l) {
   const names = pieces(l), col = colours(l), key = JSON.stringify([names, col, l.face]);
   if (dressed.has(key)) return dressed.get(key);
@@ -47,7 +44,7 @@ function makeChibi(l = {}, g = new THREE.Group()) {
   m.traverse((o) => { if (o.isSkinnedMesh) { o.geometry = dress(l); o.material = matte; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } if (o.isBone) bones[o.name.replace('.', '')] = o; }); // three.js drops the dot: upperarm.L is upperarmL
   g.add(m, blob());
   if (l.ring != null) {
-    const r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 28), new THREE.MeshBasicMaterial({ color: l.ring, side: THREE.DoubleSide }));
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.78, 28), new THREE.MeshBasicMaterial({ color: l.ring, side: THREE.DoubleSide }));
     r.rotation.x = -Math.PI / 2; r.position.y = 0.04; g.add(r);
   }
   const mixer = new THREE.AnimationMixer(m), actions = {};
@@ -82,7 +79,7 @@ function makeBuffalo(g = new THREE.Group()) {
   m.scale.setScalar(k); m.position.y = -box.min.y * k;
   let head = null;
   m.traverse((o) => {
-    if (o.isMesh) { const mats = (Array.isArray(o.material) ? o.material : [o.material]).map((x) => new THREE.MeshToonMaterial({ color: HIDE[x.name] ?? 0x4d4f5a })); o.material = mats.length > 1 ? mats : mats[0]; o.castShadow = true; }
+    if (o.isMesh) { const mats = (Array.isArray(o.material) ? o.material : [o.material]).map((x) => clay({ color: HIDE[x.name] ?? 0x4d4f5a })); o.material = mats.length > 1 ? mats : mats[0]; o.castShadow = true; }
     if (o.isBone && o.name === 'Head') head = o;
   });
   g.add(m); m.updateMatrixWorld(true);
@@ -91,7 +88,7 @@ function makeBuffalo(g = new THREE.Group()) {
     head.getWorldQuaternion(q); head.getWorldScale(sc);
     holder.quaternion.copy(q.invert()); holder.scale.setScalar(1 / sc.x * g.scale.x); head.add(holder);
     for (const s of [-1, 1]) {
-      const horn = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 6, 12, Math.PI), new THREE.MeshToonMaterial({ color: 0xe8e0d0 }));
+      const horn = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 6, 12, Math.PI), clay({ color: 0xe8e0d0 }));
       horn.position.set(s * 0.16, BUFF.hornY, BUFF.hornZ); horn.rotation.set(0, Math.PI / 2, s * 0.6); holder.add(horn);
     }
   }
@@ -107,7 +104,7 @@ let shiba = null;
 function makeDog(g = new THREE.Group()) {
   const m = cloneRig(shiba.scene);
   m.scale.setScalar(0.24); // the model is about 4 m nose to tail: this makes it a 1 m village dog
-  m.traverse((o) => { if (o.isMesh) { o.material = new THREE.MeshToonMaterial({ color: o.material.color }); o.castShadow = true; o.frustumCulled = false; } });
+  m.traverse((o) => { if (o.isMesh) { o.material = clay({ color: o.material.color }); o.castShadow = true; o.frustumCulled = false; } });
   g.add(m);
   const mixer = new THREE.AnimationMixer(m), actions = {};
   for (const c of shiba.animations) actions[c.name.replace('-loop', '')] = mixer.clipAction(c);

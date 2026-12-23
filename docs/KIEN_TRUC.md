@@ -12,8 +12,10 @@ Mỗi tầng chỉ dùng các tầng đứng trước nó. `tests/layers.test.js
 
 `src/guard.js` nằm ngoài các tầng, chạy trước game: giữ nhịp khung hình, chọn mức đồ họa, dừng khi mất đồ họa. Bản Godot chép nguyên file này.
 
-**Dữ liệu dùng chung hai bản:** làng được viết ở `src/game/village.js`, xuất sang Godot bằng `node tools/export-village.mjs ../lang-ta-godot/assets/data/village.json`. Sửa ở web rồi xuất, không sửa tay bên Godot.
+**Dữ liệu dùng chung hai bản:** làng được viết ở `src/game/village.js`, xuất sang Godot bằng `node tools/export-village.mjs ../lang-ta-godot/assets/data/village.json`. Cảnh làng (hình, màu, chỗ đứng) xuất bằng `node tools/export-world.mjs ../lang-ta-godot`, đường đi mẫu của camera bằng `node tools/camera-trace.mjs ../lang-ta-godot/tests/camera_same_as_web.json`. Sửa ở web rồi chạy cả ba, không sửa tay bên Godot.
+
+**Camera và cửa nhà:** `game/camera.js` chọn góc bằng cách chấm điểm từng góc quanh người chơi, không làm mờ hay cắt vật nào. `game/door.js` giữ luật vào ra: ở ngoài chỉ thấy nhà kín, căn phòng chỉ hiện khi đang ở trong.
 
 **Thêm một trò:** luật ở `src/games/<trò>.js` kèm bài kiểm, hình ở `src/render`, màn ở `src/ui`, thêm màn vào `tests/visual/shoot.mjs` và `budget.json`.
 
-**Nợ đang có:** `render/village3d.js` quá lớn, nên tách theo việc (dựng làng, dân làng, camera, thời tiết), mỗi lần một phần, ảnh không đổi. Bốn chỗ gọi ngược từ `render` sang `ui` ghi trong bài kiểm, chỉ được giảm.
+**Nợ đang có:** bốn chỗ gọi ngược từ `render` sang `ui` ghi trong bài kiểm, chỉ được giảm.
