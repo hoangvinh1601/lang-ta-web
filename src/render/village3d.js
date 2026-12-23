@@ -60,6 +60,7 @@ export function createVillageView(canvas) {
     await wait(400);
     if (!new URLSearchParams(location.search).has('nobake')) Object.assign(perf, await bake(scene, before));
     await Promise.race([stage.renderer.compileAsync(scene, camera), wait(20000)]);
+    stage.warmShadows();
     globalThis.langtaGuard?.settle(3); open = globalThis.langtaOpen = true; // tests measure play from here
   });
 

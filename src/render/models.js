@@ -230,6 +230,13 @@ export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { //
       renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = sh.intensity > 0 && freshShadows;
       renderer.render(scene, camera);
     },
+    // Draws the whole place into the shadow map once while it opens, so the shaders for shadows are ready before the level
+    // rises to one that shows them: built then, they stop the game in the middle of a walk.
+    warmShadows() {
+      if (!renderer.shadowMap.enabled) return;
+      const c = sun.shadow.camera, box = [c.left, c.right, c.top, c.bottom], fit = (l, r, t, b) => { Object.assign(c, { left: l, right: r, top: t, bottom: b }); c.updateProjectionMatrix(); };
+      fit(-150, 150, 150, -150); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); fit(...box);
+    },
     dispose() { tickers.splice(from); globalThis.langtaGuard?.bye(canvas); renderer.dispose(); renderer.forceContextLoss(); }, // give the graphics memory back now, not when the browser gets round to it
   };
 }
