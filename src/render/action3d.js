@@ -24,7 +24,7 @@ export function createActionView(canvas, game, avatar) {
       scene3.update(s, me, t, person);
       const a = view.yaw; camera.position.set(Math.sin(a) * scene3.dist, scene3.height, Math.cos(a) * scene3.dist + scene3.z);
       camera.lookAt(0, scene3.look, scene3.z - 2);
-      stage.follow(0, 0, dt); stage.renderer.render(scene, camera);
+      stage.follow(0, 0, dt); stage.render();
     },
     resize: stage.resize, dispose: stage.dispose,
   };

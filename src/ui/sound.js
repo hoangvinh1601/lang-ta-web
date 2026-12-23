@@ -19,7 +19,7 @@ const cache = new Map();
 
 function playTrack() {
   if (pick < 0) { music.pause(); return; }
-  music.src = new URL(`music/${TRACKS[pick][0]}.mp3`, BASE).href;
+  const src = new URL(`music/${TRACKS[pick][0]}.mp3`, BASE).href; if (music.src !== src) music.src = src;
   music.play().catch(() => {});
 }
 
@@ -38,6 +38,7 @@ export function sound(kind, volume = 0.5) {
   const a = new Audio(cache.get(name)); a.volume = Math.min(1, volume * sfxVol); a.play().catch(() => {});
 }
 
+addEventListener('langta-pause', () => { if (globalThis.langtaGuard.blocked) music.pause(); else if (started) playTrack(); }); // quiet while the tab is hidden or another tab plays
 const start = () => { if (!started) { started = true; playTrack(); } };
 addEventListener('pointerdown', start, { once: true });
 addEventListener('keydown', start, { once: true });

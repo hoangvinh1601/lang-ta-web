@@ -79,7 +79,7 @@ export function createBoard3D(canvas, game, opts = {}) {
       camera.position.set(sx, TOP + (oaq ? 4.2 : 4.6), side * (oaq ? 5.6 : 6.2));
       camera.lookAt(0, TOP, side * (oaq ? 0.4 : 0.6));
       stage.follow(0, 0, dt);
-      stage.renderer.render(scene, camera);
+      stage.render();
     },
     resize: stage.resize, dispose: stage.dispose,
   };

@@ -127,6 +127,18 @@ Còn lại: lần mở Godot đầu tiên vẫn có vài khung khoảng 1 giây 
 | B6 | Chữ "Vườn rau" nhỏ, lặp 4 lần; dòng hướng dẫn sát mép | Mỗi luống một nhãn, chữ cao 13 cm | Mỗi cụm một nhãn, chữ to hơn, nhà che được nhãn; dòng hướng dẫn có nền, tự ẩn sau 12 giây | Ảnh máy tính và cỡ điện thoại | Pass |
 | B7 | Tre bản Godot quá mập, che kín | Phóng to đều cả bề ngang | Thân thon như bản web | Ảnh | Pass |
 
+## 1j. Vòng 20 (23/12): màn hình chớp đen, giật lag. Bản vá an toàn
+Không mở game trên máy người chơi báo lỗi; mọi số đo dưới đây là trên máy thử không có card đồ họa.
+| # | Việc | Nguyên nhân | Cách làm | Kiểm tra | Kết quả |
+|---|---|---|---|---|---|
+| C1 | Màn hình chớp đen liên tục khi mở game | Mất đồ họa thì trang tự tải lại sau 2,5 giây, không giới hạn: lỗi thành vòng lặp | `src/guard.js` dùng chung hai bản: dừng hẳn, báo rõ, chỉ mở lại khi bấm, lần sau mở ở mức nhẹ nhất | Làm mất đồ họa trên trang thật: 0 khung hình sau đó, 0 lần tự tải lại | Pass, chưa thử trên card NVIDIA |
+| C2 | Hai, ba bản chạy cùng lúc | Không có gì chặn | Thẻ mới nhất chơi, thẻ cũ tạm dừng, cả khi một thẻ là web và một thẻ là Godot | Hai thẻ thật | Pass |
+| C3 | Vẽ không giới hạn trên màn hình 144 Hz, vẽ khi thẻ ẩn | Theo tần số màn hình | Khoảng 60 khung/giây, cách đều; 15 khi đang dùng cửa sổ khác; 0 khi ẩn | `tests/guard.test.js` | Pass |
+| C4 | Mở game nặng ngay | Web vẽ 2.897 lệnh mỗi khung lúc mới mở rồi mới gộp hình | Gộp hình và biên dịch xong mới vẽ; bắt đầu ở mức 1, mượt 8 giây mới lên một mức | Đo lệnh vẽ: lúc mở 2.897 còn khoảng 530 | Pass |
+| C5 | Tự đổi chất lượng làm màn hình trống một khung, tắt bóng phải biên dịch lại | Đổi cỡ sau khi vẽ; đổi loại vật liệu | Đổi cỡ ngay trước khi vẽ; bóng mờ dần bằng một con số | Xem mã, chạy thử | Pass |
+| C6 | Bộ nhớ đồ họa tăng sau mỗi ván | Cảnh cũ không trả lại | Trả ngay khi đóng | Chơi đủ 7 kiểu: luôn 3 cảnh sống | Pass |
+| C7 | Godot trên web: máy và card đồ họa phải chờ nhau mỗi khung | Mã trang của Godot hỏi GPU hai câu mỗi khung | `web/glue.js` tự trả lời | Phần việc của máy: 329 còn 5 ms mỗi khung | Pass, chưa biết số khung trên máy thật |
+
 ## 2. Người chơi – góp ý (đối chiếu dữ liệu thị trường)
 | # | Góp ý | Dựa vào | Ưu tiên |
 |---|-------|---------|---------|

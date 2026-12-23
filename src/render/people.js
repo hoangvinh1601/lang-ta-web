@@ -1,6 +1,6 @@
 // Animated villagers: sculpted chibis dressed from their look, with motion-capture clips.
 // Until the files load, chibi() draws the simple shapes; then every chibi already made is upgraded in place.
-import { THREE, people } from './models.js';
+import { THREE, people, blob } from './models.js';
 import { pieces, colours, FACE, ON_HEAD } from '../game/dress.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneRig } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/SkeletonUtils.js';
@@ -45,7 +45,7 @@ function makeChibi(l = {}, g = new THREE.Group()) {
   const m = cloneRig(rig.scene), tall = { thap: 0.9, cao: 1.1 }[l.height] || 1, wide = { gay: 0.88, tron: 1.15 }[l.build] || 1, bones = {};
   m.scale.set(CHIBI_H * wide, CHIBI_H * tall, CHIBI_H * wide);
   m.traverse((o) => { if (o.isSkinnedMesh) { o.geometry = dress(l); o.material = matte; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } if (o.isBone) bones[o.name.replace('.', '')] = o; }); // three.js drops the dot: upperarm.L is upperarmL
-  g.add(m);
+  g.add(m, blob());
   if (l.ring != null) {
     const r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 28), new THREE.MeshBasicMaterial({ color: l.ring, side: THREE.DoubleSide }));
     r.rotation.x = -Math.PI / 2; r.position.y = 0.04; g.add(r);

@@ -58,7 +58,7 @@ export function createArenaView(canvas, n, avatar = null) {
       placeCamera(c.position);
       stage.follow(c.position.x, c.position.z, dt);
     }
-    stage.renderer.render(scene, camera);
+    stage.render();
   }
 
   function placeCamera(at) {

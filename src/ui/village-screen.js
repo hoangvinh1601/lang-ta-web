@@ -131,7 +131,9 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   }
 
   talkBtn.onclick = () => near && interact(near);
-  root.querySelector('#enter').onclick = () => { s.intro = false; root.classList.remove('intro'); onEnter(); };
+  const enter = root.querySelector('#enter'); enter.disabled = true; enter.textContent = 'Đang dựng làng…';
+  view.opened.then(() => { enter.disabled = false; enter.textContent = 'Vào làng'; });
+  enter.onclick = () => { s.intro = false; root.classList.remove('intro'); onEnter(); };
   root.querySelector('#avatar-btn').onclick = onAvatar;
   root.querySelector('#quick').onclick = () => { s.intro = false; root.classList.remove('intro'); onMenu(); };
   root.querySelector('#menu-btn').onclick = onMenu;

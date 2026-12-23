@@ -1,4 +1,4 @@
-import { pixelRatio, shadows } from '../ui/settings.js';
+import { pixelRatio, shadows, level } from '../ui/settings.js';
 // Shared cartoon art kit (arena and village use the same look): toon shading in 3 steps,
 // dark-brown outlines, soft shadows, sky dome, drifting clouds. Everything is built from code shapes.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
@@ -155,21 +155,24 @@ export function ripples(r, count = 3) {
   return g;
 }
 
+// A soft round shade under each villager, seen only while real shadows are off, so nobody seems to float.
+const blobMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0 });
+export function blob() {
+  if (!blobMat.map) {
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 64;
+    const r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgb(33,41,13)'); r.addColorStop(0.45, 'rgba(33,41,13,.8)'); r.addColorStop(1, 'rgba(33,41,13,0)');
+    x.fillStyle = r; x.fillRect(0, 0, 64, 64); blobMat.map = new THREE.CanvasTexture(c); blobMat.map.colorSpace = THREE.SRGBColorSpace;
+  }
+  const m = new THREE.Mesh(blob.geo ||= new THREE.PlaneGeometry(1.25, 1.25), blobMat); m.rotation.x = -Math.PI / 2; m.position.y = 0.07; return m;
+}
+
 // Renderer, sky, light and shadows shared by every 3D screen.
 // where the sun stands, and the two axes of its shadow map
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('bool frustumTest = inFrustum &&', 'bool frustumTest = shadowIntensity > 0. && inFrustum &&'); // shadows off: skip their texture reads too
 const SUN = new THREE.Vector3(18, 30, 12), SIDE = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(), UP = SUN.clone().normalize().cross(SIDE);
 export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { // warm: golden afternoon light (the village)
   // powerPreference default: never wake a laptop's second GPU (the switch can flash the whole screen black)
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'default' });
-  // the village starts light (one pixel per screen pixel, a small shadow map) and only goes up once the machine
-  // has kept a smooth frame rate for a while: opening the game never asks a laptop GPU for everything at once
-  renderer.setPixelRatio(warm ? Math.min(1, pixelRatio()) : pixelRatio());
-  canvas.addEventListener('webglcontextlost', (e) => { // the browser dropped the graphics: say so and reload, never a blank screen
-    e.preventDefault();
-    const d = document.createElement('div'); d.textContent = 'Máy đang bận đồ họa, Làng Ta tải lại sau giây lát…';
-    d.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#8fd8ff;color:#3b2a1e;font:600 20px sans-serif;z-index:99';
-    document.body.append(d); setTimeout(() => location.reload(), 2500);
-  });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: level() > 0, powerPreference: 'default' });
   renderer.shadowMap.enabled = shadows();
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; // richer colours, softer highlights
@@ -187,7 +190,8 @@ export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { //
   scene.add(new THREE.HemisphereLight(warm ? 0xfff0d6 : 0xdff4ff, warm ? 0x9fc85e : 0x8fcf6a, 1.4));
   const sun = new THREE.DirectionalLight(warm ? 0xffdca8 : 0xfff1d6, warm ? 2.5 : 2.2);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(warm ? 1024 : 2048, warm ? 1024 : 2048);
+  const size = level() > 2 ? 2048 : 1024; sun.shadow.mapSize.set(size, size); // stays this size: a new map in the middle of play is a stutter
+  sun.shadow.intensity = level() > 1 ? 1 : 0;
   Object.assign(sun.shadow.camera, { left: -shadowSpan, right: shadowSpan, top: shadowSpan, bottom: -shadowSpan, near: 1, far: 120 });
   sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3; // clean shadows: no stripes, no gaps
   scene.add(sun, sun.target);
@@ -201,7 +205,7 @@ export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { //
   const sea = new THREE.Mesh(new THREE.CircleGeometry(220, 48), waterMat(60, [0.02, 0.012], '#2fa8dc'));
   sea.rotation.x = -Math.PI / 2; sea.position.y = -0.7;
   scene.add(sea);
-  let t = 0;
+  let t = 0, drawnAt = -1, w = 1, h = 1; const from = tickers.length;
   return {
     renderer, scene, camera, sun,
     // keep the shadow box around what the camera looks at, clouds drifting
@@ -215,19 +219,18 @@ export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { //
       for (const f of tickers) f(dt);
       sea.position.y = -0.7 + Math.sin(t * 0.8) * 0.05;
     },
-    resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); },
-    // a slow machine: fewer pixels first, then a smaller shadow map, then no shadows (step 0 is full quality)
-    // a machine that keeps up: full sharpness and the big shadow map (the village starts without them)
-    raise() {
-      const c = renderer.domElement; renderer.setPixelRatio(pixelRatio()); renderer.setSize(c.clientWidth, c.clientHeight, false);
-      if (shadows() && sun.shadow.map && sun.shadow.mapSize.x < 2048) { sun.shadow.mapSize.set(2048, 2048); sun.shadow.map.dispose(); sun.shadow.map = null; }
+    resize(nw, nh) { w = nw; h = nh; camera.aspect = w / h; camera.updateProjectionMatrix(); drawnAt = -1; },
+    // Draws one frame at the guard's level. A new size is set right before drawing, in the same turn, so the canvas is never
+    // shown empty; shadows fade in or out by a number the shaders read, so nothing is compiled again while you play.
+    render(freshShadows = true) {
+      const now = level(), sh = sun.shadow, want = now > 1 ? 1 : 0;
+      if (drawnAt !== now) { drawnAt = now; renderer.setPixelRatio(pixelRatio(w, h)); renderer.setSize(w, h, false); }
+      sh.intensity += Math.sign(want - sh.intensity) * Math.min(0.04, Math.abs(want - sh.intensity));
+      blobMat.opacity = 0.4 * (1 - (renderer.shadowMap.enabled ? sh.intensity : 0)); blobMat.visible = blobMat.opacity > 0;
+      renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = sh.intensity > 0 && freshShadows;
+      renderer.render(scene, camera);
     },
-    lower(step) {
-      if (step === 1) { const c = renderer.domElement; renderer.setPixelRatio(Math.min(1, renderer.getPixelRatio())); renderer.setSize(c.clientWidth, c.clientHeight, false); }
-      if (step === 2 && sun.shadow.map) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map.dispose(); sun.shadow.map = null; }
-      if (step === 3) { renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
-    },
-    dispose() { renderer.dispose(); },
+    dispose() { tickers.splice(from); globalThis.langtaGuard?.bye(canvas); renderer.dispose(); renderer.forceContextLoss(); }, // give the graphics memory back now, not when the browser gets round to it
   };
 }
 

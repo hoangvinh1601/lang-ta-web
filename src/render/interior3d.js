@@ -67,7 +67,7 @@ const SLOT_AT = { giua: [0, 0, 0.3, 0], 'goc-trai': [-2.6, 0, 1.2, Math.PI / 2],
 
 export function createInterior(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(pixelRatio()); renderer.shadowMap.enabled = shadows();
+  renderer.shadowMap.enabled = shadows();
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xf6ead2);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 50); camera.position.set(0, 4.6, 6.4); camera.lookAt(0, 0.8, -0.4);
   scene.add(new THREE.HemisphereLight(0xfff4e0, 0xb08a60, 1.6));
@@ -88,7 +88,7 @@ export function createInterior(canvas) {
   }
   return {
     show,
-    resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.render(scene, camera); },
-    dispose() { renderer.dispose(); },
+    resize(w, h) { renderer.setPixelRatio(pixelRatio(w, h)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.render(scene, camera); },
+    dispose() { globalThis.langtaGuard?.bye(canvas); renderer.dispose(); renderer.forceContextLoss(); },
   };
 }

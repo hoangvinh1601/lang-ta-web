@@ -15,9 +15,13 @@ addEventListener('unhandledrejection', (e) => note(`promise: ${e.reason?.message
 const report = () => [`Làng Ta ${VERSION}`, navigator.userAgent, `đồ họa: ${settings.quality}`, ...errors].join('\n');
 const ISSUE = 'https://github.com/hoangvinh1601/lang-ta-web/issues/new';
 
-// Low quality: one pixel per CSS pixel and no shadows, for weak phones.
-export const pixelRatio = () => (settings.quality === 'thap' ? 1 : Math.min(devicePixelRatio, 2));
-export const shadows = () => settings.quality !== 'thap';
+// How much to draw follows the guard's level (src/guard.js), which starts light and rises only while frames stay smooth.
+// Đồ họa "Thấp" keeps it at level 1: fewer pixels and no shadows, for weak phones.
+const guard = globalThis.langtaGuard || { level: 3 };
+export const level = () => (settings.quality === 'thap' ? Math.min(1, guard.level) : guard.level);
+const PIXELS = [0.6e6, 1.0e6, 1.6e6, 3.0e6]; // the most pixels a frame may have at each level, whatever the screen
+export const pixelRatio = (w = innerWidth, h = innerHeight) => Math.min(devicePixelRatio, Math.sqrt(PIXELS[level()] / Math.max(1, w * h)));
+export const shadows = () => settings.quality !== 'thap' && guard.level > 0;
 
 export function openSettings(box) {
   const pct = (v) => Math.round(v * 100);
@@ -37,6 +41,7 @@ export function openSettings(box) {
   box.oninput = (e) => {
     const k = e.target.dataset.k; if (!k) return;
     settings[k] = k === 'quality' ? e.target.value : e.target.value / 100;
+    if (k === 'quality' && e.target.value === 'cao') guard.reset?.();
     setVolumes(settings.music, settings.sfx); keep();
   };
   box.onclick = (e) => {

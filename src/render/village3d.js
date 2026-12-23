@@ -4,7 +4,7 @@ import { THREE, part, tpart, toon, toonTex, waterMat, ripples, createStage, isla
 import { ready, kitPiece, kitInstances } from './kit.js';
 import { snapshot, bake } from './bake.js';
 import { sound } from '../ui/sound.js';
-import { animateBuffalo, tickHerd } from './people.js';
+import { animateBuffalo, tickHerd, readyPeople } from './people.js';
 import { NPCS, PROPS, ROADS, RIVER, RADIUS, NATURE, WALLED, isFree, insideOf, groundY, npcPos, activity, isMoving } from '../game/village.js';
 import { follow, BUILT } from '../game/camera.js';
 import { veilable, seeThrough, setVeils, veilOn } from './veil.js';
@@ -39,13 +39,18 @@ export function createVillageView(canvas) {
   const cam = { yaw: Math.PI, face: 0 }, eye = {}, NONE = new Map(); // what the screen shows, eased towards view and the player
   const ray = new THREE.Raycaster(), v = new THREE.Vector3();
   const pre = new Set(scene.children), plots = buildSpots(scene), spotGroups = scene.children.filter((c) => !pre.has(c));
-  // once the models are in, merge whatever stands still (two looks 1.5 s apart) into a few big meshes
-  loaded.then(() => {
+  // Nothing is drawn until the models are in, whatever stands still (two looks 0.4 s apart) is merged into a few big
+  // meshes, and the shaders are compiled in the background. Drawing the loose pieces first cost 2,900 draw calls a frame.
+  let open = false; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const opened = Promise.allSettled([loaded, readyPeople()]).then(async () => {
     const keep = new Set([...npcs.values(), player, mount, ...targets, ...spotGroups,
       ...live.roofs.values(), ...live.swings.map((w) => w.seat), ...live.bells.map((b) => b.bell), ...live.gates.map((g) => g.hinge)]);
     if (plotProp) keep.add(plotProp);
     const before = snapshot(scene.children.filter((c) => !keep.has(c)), keep);
-    setTimeout(() => { if (!new URLSearchParams(location.search).has('nobake')) bake(scene, before).then((r) => Object.assign(perf, r)); }, 1500);
+    await wait(400);
+    if (!new URLSearchParams(location.search).has('nobake')) Object.assign(perf, await bake(scene, before));
+    await Promise.race([stage.renderer.compileAsync(scene, camera), wait(20000)]);
+    globalThis.langtaGuard?.settle(3); open = true;
   });
   ready(KIT.stones).then(() => { // Quaternius pebbles in place of the drawn ones on each Ô ăn quan pile
     for (const p of plots.values()) {
@@ -135,16 +140,11 @@ export function createVillageView(canvas) {
       const veils = view.firstPerson ? NONE : eye.veils; setVeils(veils, view.firstPerson ? NONE : eye.thin);
       for (const [P, roof] of live.roofs) roof.visible = !(veils.get(P)?.roof === 1); // gone: let the sun in too
     }
-    const sm = stage.renderer.shadowMap; sm.autoUpdate = false; sm.needsUpdate = s.moving || (perf.frame = (perf.frame || 0) + 1) % 2 === 0; // every frame while you move (a stale shadow trails and smears), every other frame standing still
-    stage.renderer.render(scene, camera);
+    if (!open) return; // still building: the page shows its own sky and the title card
+    stage.render(s.moving || (perf.frame = (perf.frame || 0) + 1) % 2 === 0); // shadows every frame while you move (a stale shadow trails and smears), every other frame standing still
     const inf = stage.renderer.info;
-    if (covered) return; // the quality steps judge only the village as you play it
+    if (covered) return;
     perf.fps += ((dt > 0 ? 1 / dt : 60) - perf.fps) * 0.05; // what the frame cost, for tests and the debug line
-    perf.slow = Math.max(0, (perf.slow || 0) + (perf.fps < 40 ? dt : -dt * 0.5)); // under 40 fps for 3 s: step the quality down
-    perf.age = (perf.age || 0) + dt; // judge only after the models are in and merged
-    if (perf.slow > 3 && (perf.step || 0) < 3 && perf.age > 10) { perf.step = (perf.step || 0) + 1; stage.lower(perf.step); perf.slow = 0; }
-    perf.good = perf.fps > 56 ? (perf.good || 0) + dt : 0; // smooth for 6 s once settled: allow full quality (once)
-    if (perf.good > 6 && perf.age > 12 && !perf.step && !perf.raised) { perf.raised = true; stage.raise(); }
     Object.assign(perf, { calls: inf.render.calls, tris: inf.render.triangles, geos: inf.memory.geometries, pr: stage.renderer.getPixelRatio(), objects: scene.children.length });
   }
 
@@ -162,7 +162,7 @@ export function createVillageView(canvas) {
     return null;
   }
 
-  return { draw, resize: stage.resize, dispose: stage.dispose, view, screenPos, pickNpc, setAvatar, updatePlots, setTargets, setHome, shake: (k) => { cam.shake = k; } };
+  return { opened, draw, resize: stage.resize, dispose: stage.dispose, view, screenPos, pickNpc, setAvatar, updatePlots, setTargets, setHome, shake: (k) => { cam.shake = k; } };
 }
 
 // Props that belong to a villager's activity. The returned function animates them; busy = working now.
