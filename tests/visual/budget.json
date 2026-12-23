@@ -16,6 +16,7 @@
   "keo-co",
   "nem-con"
  ],
+ "front": 0.3,
  "smooth": {
   "query": "?at=0,41",
   "saved": {
