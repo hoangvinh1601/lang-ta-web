@@ -267,6 +267,15 @@ export const COLLIDERS = [
   ...NATURE,
 ];
 
+// The solid things you could touch from each 6 m square, so a step tries a few dozen of them and not all 1,400.
+const SQUARE = 6, squares = new Map();
+for (const o of COLLIDERS) {
+  const far = o.r + HAT + 2, at = (v) => Math.floor(v / SQUARE);
+  for (let i = at(o.x - far); i <= at(o.x + far); i++) for (let j = at(o.z - far); j <= at(o.z + far); j++) { const k = `${i},${j}`; if (!squares.has(k)) squares.set(k, []); squares.get(k).push(o); }
+}
+const solidsNear = (x, z) => squares.get(`${Math.floor(x / SQUARE)},${Math.floor(z / SQUARE)}`) || [];
+const WATERS = PROPS.filter((o) => o.water);
+
 export function stepPlayer(p, mx, mz, dt, t = 0) {
   const q = { ...p };
   let event = null;
@@ -278,7 +287,7 @@ export function stepPlayer(p, mx, mz, dt, t = 0) {
   q.kx = (q.kx || 0) * Math.max(0, 1 - dt * 5); q.kz = (q.kz || 0) * Math.max(0, 1 - dt * 5);
   const d0 = Math.hypot(q.x, q.z);
   if (d0 > RADIUS) { q.x *= RADIUS / d0; q.z *= RADIUS / d0; } // the shore first, so the bamboo ring can still push you off it
-  for (const o of COLLIDERS) pushOut(q, o.x, o.z, o.r + (o.thin ? WALL_GAP : HAT)); // hat brim is ~1 wide, keep it clear of trunks; walls with doors only push the body
+  for (const o of solidsNear(q.x, q.z)) pushOut(q, o.x, o.z, o.r + (o.thin ? WALL_GAP : HAT)); // hat brim is ~1 wide, keep it clear of trunks; walls with doors only push the body
   for (const n of NPCS) {
     const s = npcPos(n, t);
     if (n.jump && activity(n, t).busy && Math.hypot(q.x - s.x, q.z - s.z) < ROPE) {
@@ -292,11 +301,23 @@ export function stepPlayer(p, mx, mz, dt, t = 0) {
   }
   // river: walk over the bridge, or swim across anywhere else (a buffalo will not go in)
   q.swim = q.x > RIVER.x0 && q.x < RIVER.x1 && Math.abs(q.z) > RIVER.bridge;
-  q.wade = PROPS.some((o) => o.water && Math.hypot(q.x - o.x, q.z - o.z) < o.water - 0.6);
+  q.wade = WATERS.some((o) => Math.hypot(q.x - o.x, q.z - o.z) < o.water - 0.6);
   if (q.swim && q.ride) { q.x = p.x; q.z = p.z; q.swim = false; }
   const d = Math.hypot(q.x, q.z);
   if (d > RADIUS) { q.x *= RADIUS / d; q.z *= RADIUS / d; }
   return { p: q, event };
+}
+
+// One frame of walking, however long the frame took: the pace eases in and out (vx, vz), and a slow frame is walked in
+// short steps, so a slow machine covers the same ground as a quick one and never skips through a wall.
+export function walk(p, mx, mz, dt, t = 0) {
+  const n = Math.max(1, Math.ceil(dt / 0.05)), h = dt / n, k = 1 - Math.exp(-h * (Math.hypot(mx, mz) > 0.05 ? 14 : 18)); // quick to start, quicker to stop
+  let event = null;
+  for (let i = 0; i < n; i++) {
+    const vx = (p.vx || 0) + (mx - (p.vx || 0)) * k, vz = (p.vz || 0) + (mz - (p.vz || 0)) * k, r = stepPlayer(p, vx, vz, h, t);
+    p = { ...r.p, vx, vz }; event ||= r.event;
+  }
+  return { p, event };
 }
 
 export function nearestNpc(p, t) {

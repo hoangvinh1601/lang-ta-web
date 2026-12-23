@@ -152,6 +152,22 @@ Không mở game trên máy người chơi báo lỗi; mọi số đo dưới đ
 Chạy lại toàn bộ: web 81/81, 7 kiểu chơi đều chạy, mất đồ họa không tự tải lại, hai thẻ không chạy cùng lúc; Godot 31/31, soi vật chắn máy quay, chạy thử làng, dân làng, trận 2v2: không lỗi.
 Chưa kiểm tra: máy có card NVIDIA thật, điện thoại thật, Safari, bản Windows trên Windows thật.
 
+## 1l. Vòng 22 (23/12): không di chuyển được, vẫn giật. Sửa từ gốc, gỡ lớp vá cũ
+Máy người báo: Intel Iris Xe, 1920x1080 phóng 125%, 60 Hz, có thể đang bật bộ gõ tiếng Việt. Máy thử không có card đồ họa: số lần và số mét là thật, số khung hình không suy ra được.
+| # | Lỗi | Gốc | Sửa | Trước | Sau | Bài kiểm |
+|---|---|---|---|---|---|---|
+| E1 | Bản Godot giật nặng ở màn hình phóng 125%, 150% | Trang của Godot 4.3 so cỡ khung vẽ với cỡ cửa sổ nhân độ phóng mà không làm tròn, nên không bao giờ khớp và tạo lại mọi khung hình (bản 4.7.2 đã làm tròn) | Trang tự đặt cỡ, chỉ khi cửa sổ đổi (`web/glue.js`) | 2 lần tạo lại mỗi khung hình | 0 | `play.mjs` chạy ở 125%, cao lẻ |
+| E2 | Bấm W không đi, cả hai bản | UniKey, EVKey kiểu Telex nuốt phím W, chỉ gửi chữ ư không có vị trí phím | Chữ gửi tới được trả về đúng phím (`src/keys.js`) | 0 m trong 3 giây | đi như phím thường | `keys.test.js` |
+| E3 | Máy chậm thì đi chậm | Mỗi khung hình chỉ tính tối đa 0,1 giây | Khung hình dài được đi thành nhiều bước ngắn | 4 hình/giây: 6,7 m trong 3 giây | 12,7 m | `village.test.js` |
+| E4 | Hai bản đi lại khác luật: Godot đi trên mặt sông, xuyên dân làng, không bị dây quất | Luật nằm trong phần vẽ | `scripts/game/walk.gd` theo luật web | | cùng 14 ca mẫu | `walk_cases.json` |
+| E5 | Mỗi bước thử cả 1.398 vật cản | Không chia ô | Chia ô | cả bộ kiểm web 160 giây | 21 giây | |
+| E6 | Dữ liệu guard cũ thiếu mức vẽ: mức thành NaN, không lên không xuống | Tin dữ liệu lưu mà không kiểm | Chỉ nhận 0, 1, 2, 3 | kẹt | mức 1, vẫn lên xuống | `guard.test.js` |
+| E7 | Mất card đồ họa rồi mở lại: vài giây sau tự leo lại mức vừa làm mất card | Chỉ nhớ mức, không nhớ là đã mất card | Nhớ tới khi người chơi chọn Đồ họa Cao | leo lại | ở mức 0 | `guard.test.js` |
+| E8 | Màn hình 120, 144 Hz vẽ gấp đôi | Bỏ nhịp chung khi viết lại guard | Một vòng lặp chung, bỏ đều các lần làm mới; khung hình đã lâu hơn một lần làm mới thì không bỏ thêm | 144 | 72 | `guard.test.js` |
+
+Đã gỡ khỏi `guard.js` (92 còn 52 dòng): khoá một thẻ, 15 hình/giây khi mất tiêu điểm, sổ ghi mức hỏng theo ngày. Giảm mức khi hơn 1/10 khung hình trễ; trước đây chịu tới khoảng 1/4 nên giật đều đều vẫn được coi là mượt.
+Chưa kiểm được: máy Iris Xe thật, UniKey thật trên Windows (mô phỏng theo cách nó gửi phím), bản Windows với bộ gõ. Chưa chứng minh E1 là nguyên nhân chớp đen.
+
 ## 2. Người chơi – góp ý (đối chiếu dữ liệu thị trường)
 | # | Góp ý | Dựa vào | Ưu tiên |
 |---|-------|---------|---------|

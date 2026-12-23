@@ -41,7 +41,7 @@ export function sound(kind, volume = 0.5) {
   a.volume = Math.min(1, volume * sfxVol); a.play().catch(() => {});
 }
 
-addEventListener('langta-pause', () => { if (globalThis.langtaGuard.blocked) music.pause(); else if (started) playTrack(); }); // quiet while the tab is hidden or another tab plays
+addEventListener('visibilitychange', () => { if (document.hidden) music.pause(); else if (started) playTrack(); }); // quiet while the tab is hidden
 const start = () => { if (!started) { started = true; playTrack(); } };
 addEventListener('pointerdown', start, { once: true });
 addEventListener('keydown', start, { once: true });

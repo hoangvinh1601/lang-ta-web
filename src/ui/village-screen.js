@@ -2,7 +2,7 @@ import { openSettings } from './settings.js';
 import { progress } from '../game/daily.js';
 // First screen: walk around the village, talk to villagers, Tí Lém opens Caro.
 import { createVillageView } from '../render/village3d.js';
-import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, stepPlayer, SPEED, SPRINT, nearestNpc, activity } from '../game/village.js';
+import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, walk, SPEED, SPRINT, nearestNpc, activity } from '../game/village.js';
 import { drawMinimap } from '../render/minimap.js';
 import { keys, makeStick, steer, dragToTurn } from './input.js';
 import { GAMES } from '../core/modes.js';
@@ -21,7 +21,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   const talkBtn = root.querySelector('#talk'), layer = root.querySelector('.bubbles');
   // ?at=x,z starts somewhere else (for testing a spot)
   const at = new URLSearchParams(location.search).get('at')?.split(',').map(Number);
-  const s = { t: 0, player: at?.length === 2 && at.every(Number.isFinite) ? { ...SPAWN, x: at[0], z: at[1] } : { ...SPAWN }, moving: false, intro: true, vel: { x: 0, z: 0 } };
+  const s = { t: 0, player: at?.length === 2 && at.every(Number.isFinite) ? { ...SPAWN, x: at[0], z: at[1] } : { ...SPAWN }, moving: false, intro: true };
   const bubbles = new Map();
   let stepT = 0, running = false, active = true, last = 0, frame = 0, nextChat = 3, nextLoa = 8, near = null;
   // Village life: money, bag, garden, fishing, market, gifts (saved on this device).
@@ -148,18 +148,15 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   let splashT = 0, coveredDt = 0;
   function tick(now) {
     if (!running) return;
-    const dt = Math.min(0.1, (now - last) / 1000 || 0);
+    const dt = Math.min(0.25, (now - last) / 1000 || 0);
     last = now; s.t += dt;
     if (!s.intro && active) {
       const [mx, mz] = steer(view.view, stick, dt);
-      // ease into and out of a walk instead of starting and stopping dead
-      const k = Math.min(1, dt * (Math.hypot(mx, mz) > 0.05 ? 10 : 14));
-      s.vel.x += (mx - s.vel.x) * k; s.vel.z += (mz - s.vel.z) * k;
-      s.moving = Math.hypot(s.vel.x, s.vel.z) > 0.08;
+      s.moving = Math.hypot(s.player.vx || 0, s.player.vz || 0) > 0.08;
       if (s.moving && !s.player.swim && !s.player.ride && (stepT -= dt) <= 0) { sound('step', 0.25); stepT = 0.36; }
       s.player.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
-      s.speed = Math.hypot(s.vel.x, s.vel.z) * (s.player.sprint ? SPRINT : SPEED) * (s.player.wade || s.player.swim ? 0.55 : 1);
-      const step = stepPlayer(s.player, s.seat ? 0 : s.vel.x, s.seat ? 0 : s.vel.z, dt, s.t); // seated: the action button gets you up
+      s.speed = Math.hypot(s.player.vx || 0, s.player.vz || 0) * (s.player.sprint ? SPRINT : SPEED) * (s.player.wade || s.player.swim ? 0.55 : 1);
+      const step = walk(s.seat ? { ...s.player, vx: 0, vz: 0 } : s.player, s.seat ? 0 : mx, s.seat ? 0 : mz, dt, s.t); // seated: the action button gets you up
       s.player = step.p;
       if (s.player.wade && s.moving && (splashT -= dt) <= 0) { sound('splash', 0.35); splashT = 0.5; }
       if (step.event?.type === 'rope') { say(step.event.npc, 'Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!', 2.5); say('me', 'Bị dây quất văng ra!', 1.5); view.shake(0.35); }

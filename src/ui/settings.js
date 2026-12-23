@@ -43,7 +43,7 @@ export function openSettings(box) {
     <div class="row"><button data-copy>Chép thông tin lỗi</button><button data-send>Gửi lên GitHub</button></div>
     <p class="hint-small">Thông tin gửi kèm: phiên bản, trình duyệt, ${errors.length} lỗi gần nhất. Không có tên hay dữ liệu chơi của bạn.</p>
     <div class="row"><button data-wipe>Xoá dữ liệu trên máy này</button><button class="big" data-close>Đóng</button></div>`;
-  box.querySelector('select').value = settings.quality;
+  box.querySelector('select').value = guard.light ? 'thap' : settings.quality; // after lost graphics: choosing Cao tries again
   box.oninput = (e) => {
     const k = e.target.dataset.k; if (!k) return;
     settings[k] = k === 'quality' ? e.target.value : e.target.value / 100;
