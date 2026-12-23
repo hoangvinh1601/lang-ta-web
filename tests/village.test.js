@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NPCS, PROPS, RADIUS, SPAWN, BODY, RIVER, npcPos, stepPlayer, nearestNpc, activity } from '../src/game/village.js';
+import { NPCS, PROPS, RADIUS, SPAWN, BODY, RIVER, npcPos, stepPlayer, walk, nearestNpc, activity } from '../src/game/village.js';
 
 const walkTo = (p, x, z, t = 0, steps = 1200) => {
   for (let i = 0; i < steps && Math.hypot(x - p.x, z - p.z) > 0.5; i++) p = stepPlayer(p, x - p.x, z - p.z, 0.05, t).p;
@@ -109,4 +109,14 @@ test('nothing solid stands on a road', async () => {
   const bad = [];
   for (const c of COLLIDERS) for (const [a, b, x, y, w] of ROADS) if (distSeg(c.x, c.z, a, b, x, y) < c.r + w / 2) bad.push(`${c.kind}@${c.x},${c.z}`);
   assert.deepEqual(bad, []);
+});
+
+test('a slow machine covers the same ground, and no frame is so long that you pass through a wall', () => {
+  const go = (rate) => { let p = { ...SPAWN }; for (let i = 0; i < 3 * rate; i++) p = walk(p, 0, -1, 1 / rate).p; return SPAWN.z - p.z; };
+  for (const rate of [4, 5, 10, 30, 144]) assert.ok(Math.abs(go(rate) - go(60)) < 0.35, `${rate} frames a second: ${go(rate).toFixed(2)} m, ${go(60).toFixed(2)} m at 60`);
+});
+
+test('the cases the Godot build is held to are up to date (node tools/walk-cases.mjs, see its first lines)', async () => {
+  const { cases } = await import('../tools/walk-cases.mjs'), { readFileSync } = await import('node:fs');
+  assert.deepEqual(JSON.parse(readFileSync(new URL('walk_cases.json', import.meta.url))), JSON.parse(JSON.stringify(cases)));
 });
