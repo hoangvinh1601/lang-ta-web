@@ -7,6 +7,7 @@ import { drawMinimap } from '../render/minimap.js';
 import { keys, onKey, makeStick, steer, dragToTurn } from './input.js';
 import { GAMES } from '../core/modes.js';
 import { createJobs } from './village-jobs.js';
+import { nextStep } from '../game/jobs.js';
 import { ITEMS, SHOP, OAQ_SET, SET_XU, hasOaqSet, pickStones, stoneWait, loadLife, saveLife, buy, sell, plant, nextSeed, harvest, plotState, fish, gift, matchDone } from '../game/life.js';
 import { sound, nextTrack, trackLabel } from './sound.js';
 
@@ -26,7 +27,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   let stepT = 0, running = false, active = true, last = 0, frame = 0, nextChat = 3, nextLoa = 8, near = null;
   // Village life: money, bag, garden, fishing, market, gifts (saved on this device).
   const life = loadLife(), clock = () => Date.now() / 1000; // wall clock: crops grow while you are away
-  const actBtn = root.querySelector('#act'), xuChip = root.querySelector('#xu'), bagBox = root.querySelector('#bag');
+  const actBtn = root.querySelector('#act'), xuChip = root.querySelector('#xu'), bagBox = root.querySelector('#bag'), hint = root.querySelector('.hint');
   let spot = null, extra = null, plotTimer = 0;
   // What was begun and has yet to happen, by the village's own time. One thing under each name; leaving the village ends them all.
   const soon = new Map(), after = (name, secs, run) => soon.set(name, { at: s.t + secs, run });
@@ -140,7 +141,10 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   root.querySelector('#avatar-btn').onclick = onAvatar;
   quick.onclick = () => { s.intro = false; root.classList.remove('intro'); onMenu(); };
   root.querySelector('#menu-btn').onclick = onMenu;
-  onKey((e) => { if (running && active && !s.intro && (e.code === 'Enter' || e.code === 'Space') && near) { e.preventDefault(); interact(near); } });
+  onKey((e) => { // Space, Enter: talk to who is near, else what the place offers; F: the place, whoever stands by
+    if (!running || !active || s.intro || e.repeat || !['Space', 'Enter', 'KeyF'].includes(e.code)) return;
+    e.preventDefault(); if (near && e.code !== 'KeyF') interact(near); else if (!actBtn.hidden) actBtn.onclick();
+  });
   dragToTurn(canvas, () => (s.intro ? null : view.view), (e) => {
     const id = view.pickNpc(e.clientX, e.clientY), n = NPCS.find((x) => x.id === id);
     if (!n) return;
@@ -174,11 +178,11 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     if (active || s.intro || coveredDt > 0.12) { view.draw(s, coveredDt, !active && !s.intro); coveredDt = 0; blink.style.opacity = view.door.dark; }
     near = s.intro || !active ? null : nearestNpc(s.player, s.t);
     talkBtn.hidden = !near;
-    spot = s.intro ? null : nearSpot();
+    spot = s.intro || s.player.ride ? null : nearSpot(); // on the buffalo's back there is one thing to do: get off
     extra = s.intro || spot ? null : jobs.free();
     actBtn.hidden = !spot && !extra; if (spot) actBtn.textContent = spotLabel(spot); else if (extra) actBtn.textContent = extra.label;
     if (!s.intro) jobs.update(dt);
-    if ((plotTimer -= dt) <= 0) { plotTimer = 1; jobs.refreshHome(); view.updatePlots((id) => { const sp = SPOTS.find((x) => x.id === id); return sp.kind === 'pile' || sp.kind === 'big' ? { stage: stoneWait(life, sp, clock()) ? 'gone' : 'ready' } : plotState(life, id, clock()); }); }
+    if ((plotTimer -= dt) <= 0) { plotTimer = 1; jobs.refreshHome(); hint.textContent = nextStep(life); view.updatePlots((id) => { const sp = SPOTS.find((x) => x.id === id); return sp.kind === 'pile' || sp.kind === 'big' ? { stage: stoneWait(life, sp, clock()) ? 'gone' : 'ready' } : plotState(life, id, clock()); }); }
     if (near) {
       const a = activity(near, s.t);
       talkBtn.classList.toggle('waiting', a.busy);

@@ -25,7 +25,7 @@ export const CROPS = { 'hat-rau': { grows: 'rau-muong', seconds: 40 }, 'hat-bi':
 export const SHOP = ['hat-rau', 'hat-bi', 'banh-bo', 'ban-ghe', 'chong-tre', 'ban-tho', 'tranh-dong-ho', 'binh-hoa', 'den-dau']; // what Cô Lan sells
 const FISH = [['ca-ro', 0.4], ['ca-tre', 0.25], ['ca-loc', 0.12]]; // the rest is a miss
 
-export const newLife = () => ({ xu: 10, bag: { 'hat-rau': 2 }, plots: {}, friends: {}, picked: {}, home: null, route: null });
+export const newLife = () => ({ xu: 10, bag: { 'hat-rau': 2 }, plots: {}, friends: {}, picked: {}, home: null, route: null, played: 0 }); // played: matches to the end
 
 const HOME = { rent: 'rent', built: 'built', build: 'built' }; // 'build': how the plot itself is called, taken for a house on it
 // Whatever was saved, by this version, an older one or by hand, comes out as a life the rules can go on with.
@@ -38,6 +38,7 @@ export function normalizeLife(l) {
   for (const [k, v] of entries(l.bag)) if (known(ITEMS, k) && whole(v)) out.bag[k] = whole(v);
   for (const [k, v] of entries(l.plots)) if (SPOTS.some((s) => s.id === k) && known(CROPS, v?.seed) && Number.isFinite(v.at)) out.plots[k] = { seed: v.seed, at: v.at };
   for (const [k, v] of entries(l.friends)) if (whole(v)) out.friends[k] = whole(v);
+  out.played = whole(l.played);
   for (const [k, v] of entries(l.picked)) if (Number.isFinite(v)) out.picked[k] = v;
   const h = l.home;
   if (known(HOME, h?.kind) && Number.isFinite(h.at)) {
@@ -126,7 +127,7 @@ export function gift(l, npcId, item) {
 }
 
 // A match played to its end: a win pays, and it counts for today's goals. Returns what progress() says of the goal.
-export function matchDone(l, won, day) { if (won) l.xu += WIN_XU; return progress(l, 'game', 1, day); }
+export function matchDone(l, won, day) { l.played++; if (won) l.xu += WIN_XU; return progress(l, 'game', 1, day); }
 
 export const loadLife = () => normalizeLife(read('life'));
 export const saveLife = (l) => write('life', l);

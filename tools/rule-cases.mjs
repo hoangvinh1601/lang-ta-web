@@ -135,13 +135,19 @@ function home() {
   const l = LIFE.newLife(), ask = (now) => ['rent', 'build'].map((k) => JOBS.houseAt(l, k, now)), out = [ask(0)];
   l.xu = 100; JOBS.buildHouse(l, 100); out.push(ask(101), ask(159), ask(161)); l.home = null; JOBS.rentHouse(l, 200); out.push(ask(200)); return out;
 }
+// What the village tells you to do next, as you get on.
+function next() {
+  const l = LIFE.newLife(), out = [], ask = () => out.push(JOBS.nextStep(l, 'd')); l.daily = { day: 'd', kinds: ['talk', 'fish', 'gift'], n: {}, paid: false }; ask();
+  l.played = 1; ask(); l.xu = 20; ask(); JOBS.rentHouse(l, 0); ask(); LIFE.give(l, 'den-dau'); ask(); JOBS.decorate(l, 'den-dau'); ask();
+  l.daily.n = { talk: 3 }; ask(); l.daily.n = { talk: 3, fish: 1, gift: 1 }; ask(); return out;
+}
 
 // What may lie in the saved file: from an older version, half written, changed by hand. Each comes back as a life one can go on with.
 const SAVES = [
   '', '{oops', 'null', '7', '[]', '{}', '{"xu":77,"bag":{"ca-ro":2,"soi":50},"plots":{"plot-1":{"seed":"hat-bi","at":1700000000.5}},"friends":{"ba-nam":3},"picked":{"pile-0":1700000000.25,"big-0":5}}',
   '{"xu":40,"bag":{},"home":{"kind":"built","at":5,"decor":{"giua":"ban-ghe"}}}', '{"xu":40,"bag":{},"home":{"kind":"build","at":5,"decor":{}}}', '{"xu":40,"bag":{},"home":{"kind":"rent","at":5}}',
   '{"xu":10,"home":{"kind":"rent"}}', '{"xu":10,"home":{"kind":"lau-dai","at":5}}', '{"xu":10,"home":"nha"}', '{"xu":10,"home":{"kind":"rent","at":5,"decor":{"giua":"den-dau","mai":"ban-ghe","ban":"den-dau","goc-trai":7}}}',
-  '{"xu":-5}', '{"xu":"nhieu"}', '{"xu":12.9}', '{"xu":1e300,"bag":{}}', '{"xu":null,"bag":{"soi":1e300}}', '{"xu":10,"bag":5}', '{"xu":10,"bag":[1,2]}', '{"xu":10,"bag":{"hat-rau":[1],"hat-bi":"3","ca-ro":-2,"ca-tre":1.5,"constructor":5,"vang":9,"ca-loc":2}}',
+  '{"xu":-5,"played":3}', '{"played":"2"}', '{"xu":"nhieu"}', '{"xu":12.9}', '{"xu":1e300,"bag":{}}', '{"xu":null,"bag":{"soi":1e300}}', '{"xu":10,"bag":5}', '{"xu":10,"bag":[1,2]}', '{"xu":10,"bag":{"hat-rau":[1],"hat-bi":"3","ca-ro":-2,"ca-tre":1.5,"constructor":5,"vang":9,"ca-loc":2}}',
   '{"xu":10,"plots":{"plot-0":{"seed":"hat-rau"},"plot-1":{"seed":"da","at":1},"plot-2":7,"plot-99":{"seed":"hat-rau","at":1},"plot-3":{"seed":"hat-rau","at":"1"}}}', '{"xu":10,"plots":[]}',
   '{"xu":10,"friends":{"ba-nam":"ban","ong-tu":2},"picked":{"pile-0":"x","pile-1":3}}', '{"xu":10,"friends":4,"picked":null}',
   '{"xu":10,"daily":{"day":"x"}}', '{"xu":10,"daily":{"day":"2026-1-1","kinds":["zzz"],"n":{},"paid":false}}', '{"xu":10,"daily":{"day":"2026-1-1","kinds":["talk","talk","fish"],"n":{},"paid":false}}',
@@ -158,7 +164,7 @@ export const cases = () => round({
     action('nhay-day', { a: 22, b: 30, c: 24, d: 1 }, 200),
   ],
   throws: Array.from({ length: 11 }, (_, i) => ACTION['nem-con'].height(i / 10)),
-  mat: mat(), knot: knot(), day: day(), goals: goals(), pay: pay(), home: home(), saves: saves(),
+  mat: mat(), knot: knot(), day: day(), goals: goals(), pay: pay(), home: home(), next: next(), saves: saves(),
 });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) for (const out of [new URL('../tests/rule-cases.json', import.meta.url), ...process.argv.slice(2)]) { writeFileSync(out, JSON.stringify(cases()) + '\n'); console.log('wrote', String(out)); }

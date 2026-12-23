@@ -44,7 +44,7 @@ test('every third gift to the same villager gives 5 xu back', () => {
 
 test('a tampered save is cleaned up', () => {
   const l = normalizeLife({ xu: -5, bag: { 'vang-bac': 9, 'ca-ro': 2 }, plots: { 'plot-0': { seed: 'x', at: 1 } } });
-  assert.deepEqual(l, { xu: 10, bag: { 'ca-ro': 2 }, plots: {}, friends: {}, picked: {}, home: null, route: null });
+  assert.deepEqual(l, { xu: 10, bag: { 'ca-ro': 2 }, plots: {}, friends: {}, picked: {}, home: null, route: null, played: 0 });
 });
 
 test('Ô ăn quan set: pick pebble piles and big stones until you have 50 + 2', async () => {

@@ -3,6 +3,7 @@
 // and having a house (rent or build, then decorate). Pure rules on the life save; the screen draws them.
 import { ITEMS, DECOR_SLOTS, give, take } from './life.js';
 import { PROPS, HOUSES } from './village.js';
+import { dailyGoals } from './daily.js';
 
 const wait = (l, id, now, secs) => Math.max(0, secs - (now - (l.picked[id] ?? -1e9)));
 
@@ -107,6 +108,14 @@ export const buildLeft = (l, now) => (l.home?.kind === 'built' ? Math.max(0, BUI
 // Your house, asked at the place where one is let ('rent') or built ('build'): 'free' to take, 'building', 'yours' to walk
 // into, or 'other' when you have the other kind.
 export const houseAt = (l, kind, now) => (!l.home ? 'free' : (l.home.kind === 'rent') !== (kind === 'rent') ? 'other' : buildLeft(l, now) ? 'building' : 'yours');
+// What to do next, for someone who does not know: a first match, a house, something in it, then today's goals.
+export function nextStep(l, day) {
+  if (!l.played && !l.home) return 'Đi tới Tí Lém ở sân đình để chơi Caro';
+  if (!l.home) return l.xu < RENT ? `Kiếm ${RENT} xu để thuê nhà, còn thiếu ${RENT - l.xu} xu` : 'Đủ xu rồi, tới thuê nhà gần giữa làng';
+  if (!Object.keys(l.home.decor).length) return Object.keys(l.bag).some((k) => ITEMS[k].decor) ? 'Về nhà bày đồ mới mua' : 'Ra chợ Cô Lan mua đồ về bày trong nhà';
+  const g = dailyGoals(l, day).find((x) => x.have < x.need);
+  return g ? `Việc hôm nay: ${g.text.toLowerCase()} (${g.have}/${g.need})` : 'Xong việc hôm nay rồi, mai có việc mới';
+}
 // Put a piece of furniture from the bag into its place; whatever stood there goes back to the bag.
 export function decorate(l, item) {
   const slot = ITEMS[item]?.decor;

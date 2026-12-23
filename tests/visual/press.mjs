@@ -13,8 +13,8 @@ const LEM = NPCS.find((n) => n.game === 'caro'), NAM = NPCS.find((n) => n.id ===
 const at = (id) => { const s = SPOTS.find((x) => x.id === id); return [s.x, s.z]; };
 
 // how: { life, where: [x, z], query, before }. The player stands in the village, with a character of their own.
-async function play({ life, where = [0, 30], query = '', before, saved = {} } = {}) {
-  const p = await open(browser, `${site.url}?at=${where}${query}`, { saved: before ? {} : { 'langta.avatar': '{"name":"An"}', 'langta.guard': '{"level":0}', ...(life ? { 'langta.life': JSON.stringify({ xu: 10, bag: {}, ...life }) } : {}), ...saved }, before });
+async function play({ life, where = [0, 30], query = '', before, saved = {}, size = [1280, 720] } = {}) {
+  const p = await open(browser, `${site.url}?at=${where}${query}`, { saved: before ? {} : { 'langta.avatar': '{"name":"An"}', 'langta.guard': '{"level":0}', ...(life ? { 'langta.life': JSON.stringify({ xu: 10, bag: {}, ...life }) } : {}), ...saved }, before, width: size[0], height: size[1] });
   const { page } = p, outside = []; page.on('request', (r) => { if (!/^(http:\/\/localhost|data:|blob:)/.test(r.url())) outside.push(r.url()); });
   const go = {
     ...p, outside,
@@ -23,6 +23,8 @@ async function play({ life, where = [0, 30], query = '', before, saved = {} } = 
     shown: (q) => page.locator(q).first().isVisible(),
     press: async (q) => { await page.locator(q).first().click({ timeout: 20000 }); await page.evaluate(() => __step(2, 0)); },
     life: () => page.evaluate(() => JSON.parse(JSON.stringify(langta.life))),
+    box: (q) => page.evaluate((q) => { const b = [...document.querySelectorAll(q)].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return b.length && [Math.min(...b.map((r) => r.left)), Math.min(...b.map((r) => r.top)), Math.max(...b.map((r) => r.right)), Math.max(...b.map((r) => r.bottom))].map(Math.round); }, q),
+    fits: async (q) => { const b = await go.box(q); if (!b || b[0] < 0 || b[1] < 0 || b[2] > size[0] || b[3] > size[1]) throw new Error(`${q} nằm ở ${b}, màn ${size}`); return b; },
     stand: async (x, z) => { await page.evaluate(([x, z]) => { langta.s.player = { ...langta.s.player, x, z, vx: 0, vz: 0 }; __step(3, 0); }, [x, z]); },
     beside: async (n) => { const [x, z] = await page.evaluate(async (id) => { const V = await import('/src/game/village.js'), q = V.npcPos(V.NPCS.find((n) => n.id === id), langta.s.t); return [q.x, q.z]; }, n.id); for (const [a, b] of [[1.4, 0], [0, 1.4], [-1.4, 0], [0, -1.4]]) { await go.stand(x + a, z + b); if ((await go.text('#talk')).includes(n.name) && await go.shown('#talk')) return; } throw new Error(`không đứng cạnh ${n.name} được`); },
     screen: () => page.evaluate(() => [...document.querySelectorAll('.screen')].filter((s) => !s.hidden).map((s) => s.id).join() || 'village'),
@@ -57,6 +59,18 @@ check('leo cây rồi bỏ đi thì không có xoài', { life: {}, where: [FRUIT
   is(await g.text('#act'), 'Leo cây hái xoài', 'nút'); await g.press('#act'); await g.run(0.4); await g.stand(0, 30); await g.run(4); is((await g.life()).bag, {}, 'túi');
   await g.stand(FRUIT_TREES[1].x + 1.6, FRUIT_TREES[1].z); await g.press('#act'); await g.run(4); is((await g.life()).bag, { 'trai-xoai': 2 }, 'túi khi leo xong');
 });
+check('cưỡi trâu: xuống được ở bất cứ đâu', { life: {}, where: at('buffalo') }, async (g) => {
+  await g.press('#act'); await g.stand(0, 30); is(await g.text('#act'), 'Xuống trâu', 'nút giữa đường'); await g.stand(...at('pile-0')); await g.press('#act'); is(await g.page.evaluate(() => langta.s.player.ride), false, 'còn cưỡi');
+});
+check('việc làng bấm được bằng phím', { life: { bag: { soi: 0 } }, where: at('pile-0') }, async (g) => {
+  const pile = async (key) => { await g.page.keyboard.press(key); await g.run(0.1); return (await g.life()).bag.soi || 0; };
+  is(await pile('Space'), 5, 'phím cách, sỏi'); await g.stand(...at('pile-1')); is(await pile('KeyF'), 10, 'phím F, sỏi');
+});
+check('dòng gợi ý theo việc tiếp theo', { life: { xu: 10 } }, async (g) => {
+  const hint = async () => { await g.run(1.2); return g.text('.vhud .hint'); };
+  if (!/Tí Lém/.test(await hint())) throw new Error(await hint()); await g.page.evaluate(() => { langta.life.played = 1; }); if (!/thuê nhà/.test(await hint())) throw new Error(await hint());
+  await g.page.evaluate(() => { langta.life.home = { kind: 'rent', at: 0, decor: {} }; }); if (!/chợ/.test(await hint())) throw new Error(await hint());
+});
 // ---------- bag, gifts, market ----------
 check('quà tới đúng người ghi trên nút', { life: { bag: { 'banh-bo': 3 } } }, async (g) => {
   await g.beside(LEM); await g.press('#bag-btn'); is(await g.text('[data-gift]'), `Tặng ${LEM.name}`, 'nút'); await g.beside(NAM); await g.press('[data-gift]'); is(Object.keys((await g.life()).friends), [LEM.id], 'người nhận');
@@ -87,6 +101,21 @@ check('thắng ném còn: thưởng đúng một lần', { life: {} }, async (g)
   await match(); for (let i = 0; i < 6 && !/bạn thắng/.test(await g.text('#result h3')); i++) { await g.page.evaluate(() => document.querySelector('#again').click()); await match(); } // the other one may hit every time too
   is(await g.text('#result h3'), 'Đội bạn thắng!', 'kết quả'); const xu = (await g.life()).xu; await g.run(2); const goal = (await g.life()).daily.kinds.includes('game') ? 5 : 0;
   is([xu, (await g.life()).xu], [15 + goal, 15 + goal], 'xu'); await g.press('#home-btn'); is(await g.screen(), 'village', 'màn');
+});
+for (const size of [[390, 844], [844, 390]]) check(`kéo co trên điện thoại ${size[0]}x${size[1]}: thấy đủ nút`, { size }, async (g) => {
+  for (const kind of ['ghep', 'xep', 'nut']) {
+    await g.page.evaluate(async (kind) => { const { TUG } = await import('/src/game/tug.js'); TUG.MINIS.splice(0, 9, kind); }, kind);
+    await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Kéo co")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.page.waitForSelector('#howto button'); await g.page.waitForTimeout(400); await g.press('#howto button');
+    await g.fits('.tug-row button'); for (let i = 0; i < 60 && !(await g.box('.tug-mini button')); i++) await g.run(0.5);
+    await g.run(0.2); await g.fits('.tug-mini button'); await g.fits('.tug-row button'); await g.press('#quit'); await g.run(0.5);
+  }
+});
+check('hết ván Caro: bảng kết quả không che bàn cờ', {}, async (g) => {
+  for (const [w, h] of [[1280, 720], [390, 844], [844, 390]]) {
+    await g.page.setViewportSize({ width: w, height: h }); await g.press('#menu-btn'); await g.press('#game-cards button'); await g.press('#modes button'); await g.page.locator('.seg button', { hasText: '2D' }).click({ timeout: 2000 }).catch(() => {}); await g.press('#vs-bot'); await g.run(1);
+    const over = await g.page.evaluate(() => { const r = document.querySelector('#result'); r.innerHTML = '<h3>Đội bạn thắng!</h3><p>Bạn được thưởng 5 xu!</p><table><tr><td>An</td><td>1 điểm</td></tr><tr><td>Bé Na (máy)</td><td>0 điểm</td></tr></table><div class="row"><button class="big">Chơi lại</button><button>Về làng</button></div>'; r.hidden = false; const b = r.getBoundingClientRect(), s = Math.min(innerWidth, innerHeight - 80) * 0.94, x = (innerWidth - s) / 2, y = (innerHeight - s) / 2 + 30; r.hidden = true; return Math.max(0, Math.min(b.right, x + s) - Math.max(b.left, x)) * Math.max(0, Math.min(b.bottom, y + s) - Math.max(b.top, y)) / s / s; });
+    if (over > 0.1) throw new Error(`${w}x${h}: che ${Math.round(over * 100)}% bàn`); await g.press('#quit'); await g.run(0.3);
+  }
 });
 // ---------- settings ----------
 check('gửi báo lỗi thì nói rõ ai cũng đọc được', {}, async (g) => { await g.press('#set-btn'); if (!/ai cũng đọc được/.test(await g.text('#settings'))) throw new Error('chưa nói'); });

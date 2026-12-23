@@ -31,7 +31,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
       case 'plough': case 'transplant': case 'dance': {
         const w = J.workWait(life, spot, now); return busy(spot.id) || (w ? `Nghỉ tay · ${Math.ceil(w)}s` : `${J.WORK[spot.kind].name} (+${J.WORK[spot.kind].xu} xu)`);
       }
-      case 'ride': return s.player.ride ? 'Xuống trâu' : 'Cưỡi trâu';
+      case 'ride': return 'Cưỡi trâu';
       case 'paper': return life.route ? `Còn ${life.route.left.length} tờ báo phải giao` : 'Nhận 3 tờ báo đi giao';
       case 'catch': return 'Bắt cá bằng tay';
       case 'rent': case 'build': return {
@@ -50,7 +50,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
       begin(spot.id, seconds, name, () => { const r = J.finishWork(life, spot, clock()); say('me', r.ok ? `Xong việc, được ${r.xu} xu!` : r.reason, 3); });
       return;
     }
-    if (spot.kind === 'ride') { s.player = { ...s.player, ride: !s.player.ride }; say('me', s.player.ride ? 'Lên lưng trâu! Trâu đi nhanh, nhưng không lội sông đâu.' : 'Xuống trâu rồi.', 3); return; }
+    if (spot.kind === 'ride') { s.player = { ...s.player, ride: true }; return say('me', 'Lên lưng trâu! Trâu đi nhanh, nhưng không lội sông đâu.', 3); }
     if (spot.kind === 'paper') {
       const r = J.startRoute(life); save(); targets();
       return say('me', r.ok ? 'Nhận 3 tờ báo! Giao tới các nhà có dấu vàng trên mái.' : r.reason, 3.5);
@@ -67,6 +67,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
   function free() {
     const p = s.player;
     if (s.seat) return { label: 'Đứng dậy', run: () => { s.seat = null; } };
+    if (p.ride) return { label: 'Xuống trâu', run: () => { s.player = { ...s.player, ride: false }; say('me', 'Xuống trâu rồi.', 3); } };
     for (const P of PROPS) {
       const d = Math.hypot(P.x - p.x, P.z - p.z);
       if (P.kind === 'bell' && d < 2.6) return { label: 'Đánh chuông', run: () => { const b = live.bells.find((x) => x.P === P); if (b) b.ring = true; sound('bell', 0.6); say('me', 'Boong… boong…', 2); } };
