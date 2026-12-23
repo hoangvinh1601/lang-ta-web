@@ -146,9 +146,9 @@ export function createVillageView(canvas) {
   // Plants far off are drawn light, small ones not at all. In a room, the walls between you and the camera are left out, whole.
   function show(x, z) {
     if (room) { const w = view.firstPerson ? [] : openWalls(eye); room.userData.walls.forEach((o, i) => { o.visible = !w[i]; }); return; }
-    const full = [0, 3, 16, 24][stage.level()], mid = [8, 12, 26, 40][stage.level()], gap = (m) => { const b = m.geometry.boundingSphere; return Math.hypot(b.center.x - x, b.center.z - z) - b.radius; };
+    const full = [0, 3, 16, 24][stage.level()], mid = [8, 12, 26, 34][stage.level()], gap = (m) => { const b = m.geometry.boundingSphere; return Math.hypot(b.center.x - x, b.center.z - z) - b.radius; };
     for (const { m, cells } of live.tall) { m.visible = gap(m) > mid - (m.visible ? 2 : 0); for (const [f, light] of cells) { light.visible = !m.visible; f.visible = light.visible && gap(f) < full - (f.visible ? 0 : 2); } }
-    const far = [18, 24, 40, 52][stage.level()]; for (const m of live.small) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < far; }
+    const far = [18, 24, 38, 44][stage.level()]; for (const m of live.small) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < far; }
   }
 
   const size = [1, 1], resize = (w, h) => { size[0] = w; size[1] = h; stage.resize(w, h); };

@@ -30,10 +30,13 @@ for (const at of spots) {
     return n / (W * H);
   }), at.map((v) => +v.toFixed(1))]);
 }
+// A square of plants near you is drawn in full; its light stand-in then only throws the shadow (render/world3d.js)
+const twice = await page.evaluate(() => { const all = __drawn.scene.children, bad = []; for (const l of all) if (l.name === 'light') { const f = all.find((o) => o.name === 'plants' && String(o.userData.cell) === String(l.userData.cell)), was = f.visible, n = () => l.geometry.drawRange.count, got = [];
+  l.onBeforeShadow(); got.push(n()); f.visible = true; l.onBeforeRender(); got.push(n()); f.visible = false; l.onBeforeRender(); got.push(n()); f.visible = was; if (String(got) !== 'Infinity,0,Infinity') bad.push(l.userData.cell); } return bad; });
 seen.sort((a, b) => b[0] - a[0]); const over = seen.filter(([c]) => c > MOST);
 for (const [i, [, at]] of over.slice(0, 3).entries()) { await go(at); writeFileSync(`${out}/che-${part}-${i}.png`, await page.screenshot()); }
 await browser.close(); site.close();
-const why = [...(over.length ? [`${over.length}/${spots.length} chỗ quanh nhà bị mái, tường hay lá phía trước che quá ${MOST * 100}% màn hình`] : []), ...(up ? [] : ['không mở được làng']), ...errors.slice(0, 3)];
+const why = [...(over.length ? [`${over.length}/${spots.length} chỗ quanh nhà bị mái, tường hay lá phía trước che quá ${MOST * 100}% màn hình`] : []), ...(twice.length ? [`cây ở ${twice.length} ô bị vẽ hai lần hoặc mất bóng`] : []), ...(up ? [] : ['không mở được làng']), ...errors.slice(0, 3)];
 writeFileSync(`${out}/scan${part}.json`, JSON.stringify({ why, worst: seen.slice(0, 8) }, null, 1));
 for (const [c, at] of over) console.log(`HỎNG  che ${(c * 100).toFixed(0)}% ở x ${at[0]}, z ${at[1]}, hướng ${at[2]}`);
-console.log(`${spots.length} chỗ, ${over.length} chỗ bị che quá mức`); process.exit(why.length ? 1 : 0);
+console.log(`${spots.length} chỗ, ${over.length} chỗ bị che quá mức${twice.length ? `, HỎNG ${twice.length} ô cây vẽ hai lần` : ''}`); process.exit(why.length ? 1 : 0);

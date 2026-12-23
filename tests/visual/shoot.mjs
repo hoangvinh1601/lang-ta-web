@@ -46,7 +46,7 @@ const spots = tour.filter((_, i) => i % of === part);
     await page.evaluate(() => {
       const { scene } = __drawn, p = langta.s.player, skinned = (c) => { let y = false; c.traverse((o) => { y ||= o.isSkinnedMesh; }); return y; };
       window.__me = scene.children.find((c) => c.visible && Math.hypot(c.position.x - p.x, c.position.z - p.z) < 0.01 && skinned(c));
-      __me.traverse((o) => { if (/Ring|Torus/.test(o.geometry?.type)) o.visible = false; }); // the ring under your feet is not you
+      window.__ring = []; __me.traverse((o) => { if (/Ring|Torus/.test(o.geometry?.type)) { o.visible = false; __ring.push(o); } }); // the ring under your feet is not you
       window.__parts = scene.children.filter((c) => c.visible && !c.isLight && !c.isCamera);
     });
     const show = (f) => page.evaluate(f);
@@ -54,7 +54,7 @@ const spots = tour.filter((_, i) => i % of === part);
     await show(() => { __me.visible = false; }); await only(`${s.id}.noplayer`);
     await show(() => { for (const c of __parts) c.visible = c === __me; }); await only(`${s.id}.player`);
     await show(() => { __me.visible = false; }); await only(`${s.id}.empty`);
-    await show(() => { for (const c of __parts) c.visible = true; document.body.classList.remove('shot'); });
+    await show(() => { for (const c of [...__parts, ...__ring]) c.visible = true; document.body.classList.remove('shot'); });
     info.spots[s.id] = row; console.log(s.id, 'draws', row.draws, 'tris', row.tris, row.ui);
   }
   info.errors.push(...errors); await close();
