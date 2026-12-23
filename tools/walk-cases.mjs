@@ -16,4 +16,4 @@ export const cases = Object.entries(list).map(([name, [start, t, [mx, mz], frame
   for (let i = 0; i < frames; i++) { const r = walk(p, mx, mz, dt, t + i * dt); p = r.p; if (r.event) hit++; }
   return { name, x: +start.x.toFixed(4), z: +start.z.toFixed(4), sprint: !!start.sprint, ride: !!start.ride, t, mx, mz, frames, dt, end: { x: +p.x.toFixed(2), z: +p.z.toFixed(2), swim: p.swim, wade: p.wade, hit } };
 });
-for (const f of process.argv[1].endsWith('walk-cases.mjs') ? process.argv.slice(2) : []) writeFileSync(f, JSON.stringify(cases, null, 1) + '\n');
+for (const f of process.argv[1].endsWith('walk-cases.mjs') ? process.argv.slice(2) : []) writeFileSync(f, '[\n' + cases.map((c) => JSON.stringify(c)).join(',\n') + '\n]\n');
