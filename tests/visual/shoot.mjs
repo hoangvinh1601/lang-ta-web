@@ -24,11 +24,15 @@ const offScreen = (page) => page.evaluate(() => { const scrolls = (e) => { for (
   }).map((e) => `bị che, không bấm được: ${e.textContent.trim().slice(0, 40)}`);
 })()); });
 
+// the village is up: models in and merged. The clock only moves when told, so keep telling it.
+const built = async (page) => {
+  for (let i = 0; !(await page.evaluate(() => { __step(2, 0); return !document.querySelector('#enter').disabled; })); i++) { if (i > 600) throw new Error('làng không dựng xong sau 60 giây'); await page.waitForTimeout(100); }
+  await page.evaluate(() => __at(30));
+};
 const spots = tour.filter((_, i) => i % of === part);
 {
   const { page, errors, close } = await open(browser, `${site.url}?at=0,41`, { saved });
-  await page.waitForFunction(() => window.langta && window.__step); await page.click('#enter');
-  for (let i = 0; i < 200 && !(await page.evaluate(() => { __step(2, 0); return langtaPerf.pieces > 0; })); i++) await page.waitForTimeout(100); // models in and merged
+  await page.waitForFunction(() => window.langta && window.__step); await built(page); await page.click('#enter');
   const canvas = page.locator('#village-view'), snap = async (n) => { writeFileSync(`${out}/${n}.png`, await page.screenshot({ type: 'png' })); };
   const only = async (n) => { await page.evaluate(() => { document.body.classList.add('shot'); const d = window.__drawn; d.renderer.render(d.scene, d.camera); }); await snap(n); };
   await page.addStyleTag({ content: '.shot #village > :not(#village-view), .shot .screen, .shot .toast { display: none !important }' });
@@ -79,16 +83,16 @@ for (const [size, width, height, touch] of SIZES) {
   await page.waitForFunction(() => window.__step && document.querySelector('#game-cards button'));
   const run = (n) => page.evaluate((n) => __step(n), n), note = async (id) => {
     const tag = size ? `${id}@${size}` : id; info.screens[tag] = { ui: await offScreen(page) };
-    writeFileSync(`${out}/man-${tag}.png`, await page.screenshot());
+    writeFileSync(`${out}/man-${tag}.png`, await page.screenshot({ animations: 'disabled' }));
   };
-  await run(30); await page.waitForTimeout(1500); await run(30); await note('mo-dau');
+  await built(page); await note('mo-dau');
   await page.click('#enter'); await run(60); await note('lang');
   await page.click('#avatar-btn'); await page.waitForTimeout(300); await run(5); await note('tao-nhan-vat'); await page.click('#creator .done');
   await run(5); await page.click('#set-btn'); await note('cai-dat'); await page.keyboard.press('Escape');
   await page.click('#menu-btn'); await run(5); await note('chon-tro');
   const play = async (id, card, mode) => {
     await page.click(`#game-cards button:nth-child(${card})`); await page.click(`#modes button:nth-child(${mode})`); if (id === 'san-caro') await note('chon-che-do');
-    await page.click('#vs-bot'); await page.waitForTimeout(700); await run(20); await page.waitForTimeout(500);
+    await page.click('#vs-bot'); await page.waitForLoadState('networkidle'); await run(20); await page.waitForTimeout(500);
     const start = page.locator('#howto button:visible').last(); if (await start.count()) await start.click();
     await run(180); await note(id); await page.click('#quit'); await run(3); await page.click('#menu-btn');
   };
