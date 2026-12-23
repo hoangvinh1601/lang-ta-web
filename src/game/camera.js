@@ -114,7 +114,7 @@ export function cost(list, p, yaw, tilt, d, base, best = rest(p)) {
 }
 const blocked = (list, c, p) => list.some((S) => !S.thin && between(S, { x: p.x, y: p.y + VIEW.eye, z: p.z }, c, 0.2));
 const far = ([o, t, d]) => Math.abs(o) * 0.95 + Math.abs(t - VIEW.tilt) * 0.9 + (1 - d / VIEW.d) * 0.9;
-const TURNS = [0, 0.3, -0.3, 0.62, -0.62, 1, -1, 1.45, -1.45, 2.1, -2.1, 2.7, -2.7], POSES = [[0, 1], [0.2, 1], [0, 0.72], [0.28, 0.76], [0.1, 0.5], [-0.3, 0.82], [-0.24, 0.55], [-0.44, 0.42], [-0.36, 0.96]];
+const TURNS = [0, 0.3, -0.3, 0.62, -0.62, 1, -1, 1.45, -1.45, 2.1, -2.1, 2.7, -2.7], POSES = [[0, 1], [0.12, 1], [0, 0.72], [0.12, 0.76], [0.1, 0.5], [-0.3, 0.82], [-0.24, 0.55], [-0.44, 0.42], [-0.36, 0.96]];
 export const ANGLES = TURNS.flatMap((t) => POSES.map(([a, k]) => [t, VIEW.tilt + a, VIEW.d * k])).sort((a, b) => far(a) - far(b)); // every angle it may choose from, the usual ones first
 
 // a spring without overshoot: v is its speed, kept in s[k + 'V']
@@ -136,11 +136,12 @@ export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = n
     // where you will be in 0.6 and 1.2 seconds; standing still, where you would get to by setting off. Not through a wall.
     const go = Math.hypot(vel.x, vel.z) > 0.5 ? vel : { x: Math.sin(yaw) * 1.6, z: Math.cos(yaw) * 1.6 }, chest = { x: at.x, y: at.y + 1, z: at.z };
     const soon = [0.6, 1.2].map((t) => doorway({ x: at.x + go.x * t, y: at.y, z: at.z + go.z * t })).filter((q) => !list.some((S) => !S.thin && between(S, chest, { x: q.x, y: at.y + 1, z: q.z }, 0.25))); c.since += dt; c.sideFor += dt;
+    const then = (k) => ({ x: at.x + vel.x * k * 0.8, y: at.y, z: at.z + vel.z * k * 0.8 }); // where you are when that much of a swing is done
     const best = rest(at), judge = ([o, t, d], limit = Infinity) => { // limit: the best so far; what cannot beat it is not worked out. Starting afresh there is no way to go and nothing to pass
       const move = first ? 0 : Math.abs(o - c.aim[0]) * 0.22 + (Math.abs(o - c.aim[0]) > 0.7 ? 0.2 : 0) + (o * c.side < 0 ? (c.sideFor < 2.5 ? 1 : 0.3) : 0) + Math.abs(t - c.aim[1]) * 0.15, least = move + Math.abs(o) * 0.95 + Math.abs(t - best) * 0.9 + (1 - d / VIEW.d) * 0.9; if (least >= limit) return least;
       const now = cost(list, at, yaw + o, t, d, yaw, best); if (now > 9) return now + 3; if (now + move >= limit) return now + move;
       let next = now; for (const q of soon) next = Math.max(next, cost(list, q, yaw + o, t, d, yaw, best)); if (next > 9) return next; // it would be lost in a moment: time to go before that happens
-      const way = first || o === c.aim[0] ? 0 : [0.35, 0.7].reduce((n, k) => n + (blocked(list, spot(at, yaw + c.off + (o - c.off) * k, c.tilt + (t - c.tilt) * Math.min(1, k * 1.8), Math.max(2.5, c.d + (d - c.d) * k)), at) ? 0.6 : 0), 0); // on the way there it would run into something
+      const way = first || o === c.aim[0] ? 0 : [0.35, 0.7].reduce((n, k) => n + (blocked(list, spot(then(k), yaw + c.off + (o - c.off) * k, c.tilt + (t - c.tilt) * Math.min(1, k * 1.8), Math.max(2.5, c.d + (d - c.d) * k)), then(k)) ? 0.6 : 0), 0); // on the way there, while you walk on, it would run into something
       const to = spot(at, yaw + o, t, d), ex = to.x - c.x, ez = to.z - c.z, e2 = ex * ex + ez * ez; let brush = 0; // and it does not pass through a trunk to get there
       if (!first && e2 > 0.3) for (const S of list) if (S.thin) { const k = Math.max(0, Math.min(1, ((S.x - c.x) * ex + (S.z - c.z) * ez) / e2)); if (Math.hypot(c.x + ex * k - S.x, c.z + ez * k - S.z) < 0.6) brush = 0.8; }
       return next + way + brush + move; };

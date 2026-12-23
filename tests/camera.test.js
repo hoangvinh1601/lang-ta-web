@@ -67,6 +67,21 @@ test('your back to a wall and turning round by hand: the lens never goes into th
   }
 });
 
+test('walking round every house and along its porch, whichever way you look: nothing stands before you for long, you are never seen from above, and the lens is squeezed past a wall only for a moment', () => {
+  let frames = 0, above = 0, longest = 0, tightest = 0;
+  for (const H of PROPS.filter((p) => WALLED[p.kind])) for (const way of [1, -1]) for (const dy of [0, 1.57, 3.14]) {
+    const W = WALLED[H.kind], r = H.rot || 0, at = (a, b) => [H.x + a * Math.cos(r) + b * Math.sin(r), H.z - a * Math.sin(r) + b * Math.cos(r)], z = W.d / 2 + 1.6, [x, back] = H.kind === 'house' ? [7.4, -6.6] : [W.w / 2 + 1.2, -z];
+    const ring = [[0.6, z + 2.6], [x, z + 2.6], [x, back], [-x, back], [-x, z + 2.6], [0.6, z + 2.6]]; if (way < 0) ring.reverse(); ring.push([W.w / 2 - 1.2, W.d / 2 + 0.55], [1.2 - W.w / 2, W.d / 2 + 0.55], [0.6, z + 2.6]);
+    let p = { ...stand(...at(...ring[0])), face: 0 }, gone = 0, tight = 0; const c = {}, yaw = facing(H) + dy;
+    for (const to of ring.slice(1).map((q) => at(...q))) for (let k = 0; k < 400; k++) {
+      const dx = to[0] - p.x, dz = to[1] - p.z, n = Math.hypot(dx, dz); if (n < 0.3) break; const q = stepPlayer(p, dx / n, dz / n, DT, 0).p, vel = { x: (q.x - p.x) / DT, z: (q.z - p.z) / DT }; p = q; if (insideOf(p.x, p.z)) continue;
+      const a = { x: p.x, y: groundY(p.x, p.z), z: p.z }; follow(c, a, yaw, DT, { vel }); frames++;
+      gone = sees(c, a) ? 0 : gone + 1; longest = Math.max(longest, gone); tight = c.close ? tight + 1 : 0; tightest = Math.max(tightest, tight); if (Math.atan2(c.y - a.y - 1, Math.hypot(c.x - a.x, c.z - a.z)) > 0.85) above++;
+    }
+  }
+  assert.ok(longest < 24, `hidden for ${longest} frames`); assert.ok(tightest < 30, `squeezed for ${tightest} frames`); assert.ok(above < frames * 0.002, `from above in ${above} of ${frames}`);
+});
+
 // The player's rule: standing outside you never see the inside of a house.
 test('round every house, onto its porch, in at the door and out: the room shows only while you are in it', () => {
   for (const P of PROPS.filter((q) => WALLED[q.kind])) {
