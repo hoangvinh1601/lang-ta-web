@@ -16,6 +16,9 @@ export const ITEMS = {
   'binh-hoa': { name: 'Bình hoa sen', price: 3, decor: 'goc-phai' }, 'den-dau': { name: 'Đèn dầu', price: 2, decor: 'ban' },
 };
 export const DECOR_SLOTS = { giua: 'Giữa nhà', 'goc-trai': 'Góc trái', 'goc-phai': 'Góc phải', 'tuong-sau': 'Tường sau', 'tuong-trai': 'Tường trái', ban: 'Trên bàn' };
+// Where each slot is in the room, in the house's own frame: x, height above the floor, z, turn. The lamp stands on the table, or on the floor without one.
+export const SLOT_AT = { giua: [0.5, 0, -0.5, 0], 'goc-trai': [-2.0, 0, 0.5, Math.PI / 2], 'goc-phai': [2.4, 0, 1.4, 0], 'tuong-sau': [0.4, 0, -1.65, 0], 'tuong-trai': [-2.72, 1.7, -0.9, Math.PI / 2], ban: [0.9, 0.91, -0.5, 0] };
+export const placed = (decor) => Object.entries(decor).map(([slot, item]) => { const [x, y, z, turn] = SLOT_AT[slot]; return { item, x, y: slot === 'ban' && !decor.giua ? 0 : y, z, turn }; });
 // To play Ô ăn quan you bring your own set: 50 small stones and 2 big ones.
 export const OAQ_SET = { soi: 50, 'da-quan': 2 };
 export const hasOaqSet = (l) => Object.entries(OAQ_SET).every(([k, n]) => (l.bag[k] || 0) >= n);

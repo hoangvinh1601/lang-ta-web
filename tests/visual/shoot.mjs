@@ -8,7 +8,7 @@ const [out, share = '0/1'] = process.argv.slice(2), [part, of] = share.split('/'
 const tour = JSON.parse(readFileSync(new URL('tour.json', import.meta.url)));
 mkdirSync(out, { recursive: true });
 const site = await serve(), browser = await launch(), info = { spots: {}, screens: {}, errors: [] };
-const saved = { 'langta.guard': '{"level":3}', 'langta.avatar': JSON.stringify({ name: 'Bạn', outfit: 'ba-ba', shirt: 0xeb4b3d, hat: 'la' }) };
+const saved = { 'langta.guard': '{"level":3}', 'langta.avatar': JSON.stringify({ name: 'Bạn', outfit: 'ba-ba', shirt: 0xeb4b3d, hat: 'la' }), 'langta.life': readFileSync(new URL('life.json', import.meta.url), 'utf8') };
 
 // words and buttons that stick out of the window (what scrolls on purpose does not count)
 const offScreen = (page) => page.evaluate(() => { const scrolls = (e) => { for (let q = e.parentElement; q && q !== document.body; q = q.parentElement) if (/auto|scroll/.test(getComputedStyle(q).overflowY)) return true; return false; }; return [...document.querySelectorAll('button, h1, h2, h3, p, .chip, .tag, legend, label')].filter((e) => {
@@ -42,8 +42,9 @@ const spots = tour.filter((_, i) => i % of === part);
   await page.addStyleTag({ content: '.shot #village > :not(#village-view), .shot .screen, .shot .toast { display: none !important } .bubbles { visibility: hidden }' });
   await page.evaluate(() => { langtaPerf.age = -1e9; }); // no quality steps while we look
   for (const s of spots) {
-    const go = (x, z, yaw) => page.evaluate(([x, z, yaw]) => { const { s, view } = langta; Object.assign(s.player, { x, z, face: yaw }); view.view.yaw = yaw; s.vel = { x: 0, z: 0 }; __step(120); }, [x, z, yaw]);
+    const go = (x, z, yaw) => page.evaluate(([x, z, yaw]) => { const { s, view } = langta; Object.assign(s.player, { x, z, face: yaw }); s.act = null; s.lift = 0; view.view.yaw = yaw; s.vel = { x: 0, z: 0 }; __step(120); }, [x, z, yaw]);
     await go(s.x, s.z, s.yaw * Math.PI / 180); await page.waitForTimeout(50); await page.evaluate(() => __step(2));
+    if (s.do) { await page.evaluate((n) => { document.querySelector('#act').click(); __step(n); }, Math.round(s.do * 60)); }
     await snap(s.id);
     const row = { ...(await page.evaluate(() => { const i = __drawn.renderer.info.render; return { draws: i.calls, tris: i.triangles }; })), ui: await offScreen(page) };
     await page.evaluate(() => {

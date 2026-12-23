@@ -292,6 +292,9 @@ export function bunting(a, b, h = 3.2) {
     f.rotation.x = Math.PI; f.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
     g.add(f);
   }
+  const at = (k) => new THREE.Vector3(a.x + (b.x - a.x) * k, h + 0.22 - Math.sin(k * Math.PI) * 0.8, a.z + (b.z - a.z) * k); // the string they hang on, and its two poles
+  g.add(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, 0.25, 0.5, 0.75, 1].map(at)), 14, 0.02, 4), 0x7a4b1f, 0, 0, 0, { shadow: false }));
+  for (const p of [a, b]) g.add(part(new THREE.CylinderGeometry(0.06, 0.08, h + 0.4, 7), 0xa8823f, p.x, (h + 0.4) / 2, p.z));
   return g;
 }
 

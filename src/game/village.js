@@ -63,7 +63,7 @@ export const PROPS = [
   { kind: 'sign', x: -44, z: 45.5, r: 0.4, text: 'LÀNG BÊN' },
   { kind: 'mieu', x: -56, z: 56, r: 2.6 },
   { kind: 'sign', x: 38, z: 60, r: 0.4, text: 'XÓM CHÀI' },
-  ...[[47, 66, 0.5], [54, 60, 1.1], [41, 73, -0.4]].map(([x, z, rot]) => ({ kind: 'boat', x, z, rot, r: 2 })),
+  ...[[42.6, 63, 0.1], [41, -9, -0.15], [40.8, 73, -0.4]].map(([x, z, rot]) => ({ kind: 'boat', x, z, rot, r: 2 })),
   // things to use: a swing, the pagoda's bell, bamboo beds to sit on, a bamboo fence round the vegetable garden
   { kind: 'swing', x: -14, z: -23, rot: 0.3, r: 0 },
   { kind: 'bell', x: 31, z: -33, rot: 1.07, r: 1.4 },
@@ -75,14 +75,14 @@ export const HOUSES = PROPS.filter((p) => p.kind === 'house' && !p.rent).map((p,
 // Places to do things. kind: plot (garden), fish (riverbank / pond edge).
 export const SPOTS = [
   ...[[-24, 18], [-21.5, 18], [-24, 20.5], [-21.5, 20.5]].map(([x, z], i) => ({ id: `plot-${i}`, kind: 'plot', x, z })),
-  { id: 'fish-river', kind: 'fish', x: 36.6, z: 24 }, { id: 'fish-pond', kind: 'fish', x: 4, z: -37.8 },
+  { id: 'fish-river', kind: 'fish', x: 36.6, z: 24, rot: Math.PI / 2 }, { id: 'fish-pond', kind: 'fish', x: 4, z: -37.8, rot: Math.PI },
   // pebble piles (5 sỏi each, grow back) and two big stones (1 đá quan each, once)
   ...[[29, -5], [35.5, -13], [36.5, 9], [36.5, -24], [18, -20], [13.5, -16]].map(([x, z], i) => ({ id: `pile-${i}`, kind: 'pile', x, z })),
   ...[[28.5, -18], [36.5, 27.5]].map(([x, z], i) => ({ id: `big-${i}`, kind: 'big', x, z })),
   // jobs and pastimes (see jobs.js)
-  { id: 'plough', kind: 'plough', x: -36, z: 8 }, { id: 'transplant', kind: 'transplant', x: -48, z: 14 },
+  { id: 'plough', kind: 'plough', x: -36, z: 8.6, rot: -Math.PI / 2, post: [1.6, -1.6] }, { id: 'transplant', kind: 'transplant', x: -48, z: 15, rot: -Math.PI / 2, post: [-2.5, -1.4] },
   { id: 'buffalo', kind: 'ride', x: -31, z: 24.5 }, { id: 'paper', kind: 'paper', x: -4, z: 56 },
-  { id: 'dance', kind: 'dance', x: 55, z: 16 }, { id: 'catch', kind: 'catch', x: -2.6, z: -44 },
+  { id: 'dance', kind: 'dance', x: 55, z: 10.9, rot: 0, post: [1.4, 5.1] }, { id: 'catch', kind: 'catch', x: -2.6, z: -44 },
   { id: 'rent', kind: 'rent', x: -6.2, z: 22.3 }, { id: 'build', kind: 'build', x: -31, z: -9.6 },
 ];
 export const SPOT_NAME = {
@@ -96,7 +96,8 @@ export const GREEN = { 'nem-con': [3, -13], 'nhay-day': [3, -14], 'keo-co': [3, 
 // Buildings you can walk into: wall size (outside), door width in the front wall (+z before turning).
 // Their walls collide as a row of thin posts, so the door stays open; the roof hides while you are inside.
 export const WALLED = { house: { w: 6.0, d: 4.4, door: 1.6 }, school: { w: 12.0, d: 5.0, door: 1.8 }, dinh: { w: 11.0, d: 7.0, door: 3.2 } };
-export const PORCH = { house: [-3.2, -1, 1, 3.2], school: [-5.9, -2.9, 0, 2.9, 5.9] }; // the porch's posts, 1.1 m before the front wall
+WALLED.home = WALLED.house; // the house you build yourself: no hedge round it (settle, below)
+export const PORCH = { house: [-3.2, -1, 1, 3.2], home: [-3.2, -1, 1, 3.2], school: [-5.9, -2.9, 0, 2.9, 5.9] }; // the porch's posts, 1.1 m before the front wall
 export const POST = 0.18;   // radius of one wall post
 export const WALL_GAP = 0.4; // how close a body comes to a wall post (the slim chibi, not the hat brim)
 const local = (p, x, z) => { const c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0), dx = x - p.x, dz = z - p.z; return { x: dx * c - dz * s, z: dx * s + dz * c }; };
@@ -116,6 +117,10 @@ export function wallPosts(p) {
     postsAlong(p, -hw, -hd, hw, -hd, out); postsAlong(p, -hw, -hd, -hw, hd, out); postsAlong(p, hw, -hd, hw, hd, out);
     postsAlong(p, -hw, hd, -0.9, hd, out); postsAlong(p, 0.9, hd, hw, hd, out); return out;
   }
+  if (p.kind === 'stage') { // up by the steps in front, and nowhere else over the edge
+    postsAlong(p, -3.4, -2.4, 3.4, -2.4, out); for (const k of [-1, 1]) { postsAlong(p, k * 3.4, -2.4, k * 3.4, 2.4, out); postsAlong(p, k * 3.4, 2.4, k * 1.5, 2.4, out); }
+    return out;
+  }
   const W = WALLED[p.kind]; if (!W) return out;
   if (p.kind === 'house') { // the hedge: back and sides, and in to the front corners of the house
     const { hw, back, side } = PLOT;
@@ -128,16 +133,34 @@ export function wallPosts(p) {
   postsAlong(p, -hw, hd, -door, hd, out); postsAlong(p, door, hd, hw, hd, out); // front, either side of the door
   return out;
 }
-// height of the floor under a point: house plinths and porches, the đình's terrace, the school's (you step up onto them)
-export const FLOOR_Y = { house: 0.35, dinh: 0.73, school: 0.5 };
-export const STEPS = { house: [1.1, 0.5], dinh: [2, 0.9] }; // the steps in front of the porch: half their width, how far they come out
+// Furniture stands in your way like a wall: rows of posts, in its own frame, w and d its
+// half sizes. What the buildings come with (lang-ta-godot/tools/village_kit.py; what stands by a wall reaches to it), and
+// what you can buy (life.js SLOT_AT says where it goes).
+const row = (w, d) => { const r = Math.min(0.3, w, d), spread = (half, gap) => { const n = Math.ceil(2 * half / gap); return Array.from({ length: n + 1 }, (_, i) => (n ? half * (2 * i / n - 1) : 0)); }; return spread(d - r, 0.8).flatMap((z) => spread(w - r, 0.25).map((x) => [x, z, r])); };
+export const FOOT = { 'ban-ghe': row(1.6, 0.55), 'chong-tre': row(1.1, 0.65), 'ban-tho': row(0.95, 0.4), 'binh-hoa': row(0.25, 0.25) };
+const FURNISHED = { house: [[row(1.25, 0.9), -1.75, -1.15], [row(1.2, 0.3), 1.75, -1.75], [row(0.6, 0.25), 2.3, 0.2]], dinh: [[row(1.8, 0.7), 0, -2.75], [row(0.55, 0.5), 3.9, -2]] };
+const things = (p, list) => list.flatMap(([foot, x, z, turn = 0]) => foot.map(([a, b, r]) => ({ kind: 'thing', ...world(p, x + a * Math.cos(turn) + b * Math.sin(turn), z - a * Math.sin(turn) + b * Math.cos(turn)), r, thin: true, of: PROPS.indexOf(p) })));
+// Everything you can stand on, once, in its own frame: [x from, to, z from, to, height]. With two more, a slope: the height
+// at the far edge, and along which side it runs. You, the villagers and the ring at your feet all read it through groundY.
+export const FLOORS = {
+  house: [[-3.5, 3.5, -3.4, 3.4, 0.35], [-1.1, 1.1, 3.4, 3.9, 0.35, 0, 'z']], dinh: [[-6, 6, -4.7, 4.7, 0.73], [-2, 2, 4.7, 5.6, 0.73, 0, 'z']], school: [[-6.5, 6.5, -3.7, 3.7, 0.5]],
+  bridge: [[-4.5, 4.5, -2.2, 2.2, 0.475], [4.5, 5.6, -2.2, 2.2, 0.475, 0, 'x'], [-5.6, -4.5, -2.2, 2.2, 0, 0.475, 'x']], stage: [[-3.5, 3.5, -2.5, 2.5, 1], [-1.2, 1.2, 2.5, 3.75, 1, 0, 'z']],
+  fish: [[-0.6, 0.6, -0.2, 1.4, 0.175]], plot: [[-1, 1, -1, 1, 0.24]], // piers; the soil of a garden bed
+};
+FLOORS.home = FLOORS.house;
+const stands = [...PROPS, ...SPOTS].filter((p) => FLOORS[p.kind]);
 export function groundY(x, z) {
-  for (const p of PROPS) {
-    const W = WALLED[p.kind]; if (!W) continue; const q = local(p, x, z), S = STEPS[p.kind], out = q.z - W.d / 2 - 1.2;
-    if (Math.abs(q.x) < W.w / 2 + 0.5 && out < 0 && q.z > -W.d / 2 - 1.2) return FLOOR_Y[p.kind];
-    if (S && out >= 0 && out < S[1] && Math.abs(q.x) < S[0]) return FLOOR_Y[p.kind] * (1 - out / S[1]);
+  for (const p of stands) {
+    if (Math.abs(x - p.x) > 9 || Math.abs(z - p.z) > 9) continue; const q = local(p, x, z);
+    for (const [x0, x1, z0, z1, y, to, along] of FLOORS[p.kind]) if (q.x >= x0 && q.x <= x1 && q.z >= z0 && q.z <= z1) return along ? y + (to - y) * (along === 'x' ? (q.x - x0) / (x1 - x0) : (q.z - z0) / (z1 - z0)) : y;
   }
   return 0;
+}
+// How the ground lies under a ring 1.4 m wide: its middle height and how steeply it rises along x and z, so on a flight of
+// steps the ring lies on them and does not cut into them
+export function groundLie(x, z) {
+  const R = 0.7, [e, w, s, n] = [groundY(x + R, z), groundY(x - R, z), groundY(x, z + R), groundY(x, z - R)], dx = (e - w) / (2 * R), dz = (s - n) / (2 * R);
+  return { y: Math.max(groundY(x, z), (e + w) / 2, (s + n) / 2) + 0.2 * Math.hypot(dx, dz), dx, dz };
 }
 // the walled building the point is inside, if any (a little inside the walls)
 export function insideOf(x, z) {
@@ -159,7 +182,7 @@ export const NPCS = [
   { id: 'ba-ba', name: 'Bà Ba', look: { body: 'nu', outfit: 'ba-ba', shirt: 0x4f8f5a, hat: 'khan', hairStyle: 'bui', scarf: 0x3f3a40 }, move: { type: 'still', x: -7, z: 14, face: Math.PI }, cooking: true,
     activity: { name: 'nấu cơm', busy: 16, free: 10, offset: 3 }, wait: 'Nồi cơm sắp chín rồi, đợi bà chút xíu.',
     lines: ['Cơm chín rồi nè, ở lại ăn với bà không con?'] },
-  { id: 'ong-bay', name: 'Ông Bảy', look: { outfit: 'ba-ba', shirt: 0x6d5a3d, pants: 0x2b2b2b, hat: 'la', beard: 0x9a9a9a, old: true, hair: 0x6e6a66 }, move: { type: 'line', ax: -42, az: -24, bx: -42, bz: 18, speed: 1 }, buffalo: true,
+  { id: 'ong-bay', name: 'Ông Bảy', look: { outfit: 'ba-ba', shirt: 0x6d5a3d, pants: 0x2b2b2b, hat: 'la', beard: 0x9a9a9a, old: true, hair: 0x6e6a66 }, move: { type: 'line', ax: -50, az: -24, bx: -50, bz: 8.2, speed: 1 }, buffalo: true,
     activity: { name: 'cày ruộng', busy: 30, free: 12 }, wait: 'Cày xong luống này đã con.',
     lines: ['Trâu ơi ta bảo trâu này, trâu ra ngoài ruộng trâu cày với ta.', 'Mùa này lúa trổ đều lắm con.'] },
   { id: 'cu-teo', name: 'Cu Tèo', look: { outfit: 'ba-lo', shirt: 0xffd54a, hat: 'none', mouth: 'ha' }, move: { type: 'still', x: -26, z: -36 }, kite: true, game: 'nem-con',
@@ -179,10 +202,10 @@ export const NPCS = [
   { id: 'bac-gom', name: 'Bác Gốm', look: { outfit: 'ba-ba', shirt: 0xb5652e, hat: 'khan', beard: 0x5a4030, scarf: 0x7a4a2a, brows: 'rau' }, move: { type: 'still', x: 52, z: -10, face: Math.PI / 2 }, craft: 'pottery',
     activity: { name: 'nặn gốm', busy: 14, free: 10 }, wait: 'Bàn xoay đang chạy, đợi bác nặn xong cái bình đã.',
     lines: ['Đất sét sông Hồng dẻo lắm. Lại đây bác chỉ cách nặn bình nè!'] },
-  { id: 'lien-anh', name: 'Liền anh', look: { body: 'nam', outfit: 'ao-dai', shirt: 0x2b2b3a, hat: 'khan', scarf: 0x1f1d26, pants: 0xf5f0e4 }, move: { type: 'still', x: 53.5, z: 7.5 }, singing: true,
+  { id: 'lien-anh', name: 'Liền anh', look: { body: 'nam', outfit: 'ao-dai', shirt: 0x2b2b3a, hat: 'khan', scarf: 0x1f1d26, pants: 0xf5f0e4 }, move: { type: 'still', x: 53.7, z: 9.6 }, singing: true,
     activity: { name: 'hát quan họ', busy: 16, free: 9, offset: 4 }, wait: 'Đang hát dở câu, nghe hết bài rồi mình nói chuyện nha.',
     lines: ['Quan họ là hát đối đáp: liền anh hát một câu, liền chị đáp một câu.'] },
-  { id: 'lien-chi', name: 'Liền chị', look: { outfit: 'tu-than', hat: 'quai-thao', hairStyle: 'dai', eyes: 'dai', shirt: 0x9a4a2f }, move: { type: 'still', x: 56.5, z: 7.5 }, singing: true,
+  { id: 'lien-chi', name: 'Liền chị', look: { outfit: 'tu-than', hat: 'quai-thao', hairStyle: 'dai', eyes: 'dai', shirt: 0x9a4a2f }, move: { type: 'still', x: 56.3, z: 9.6 }, singing: true,
     activity: { name: 'hát quan họ', busy: 16, free: 9, offset: 4 }, wait: 'Chị đang đáp câu hát, đợi chị chút nghen.',
     lines: ['Người ơi người ở đừng về… à, câu này để lần sau chị dạy em hát nha!'] },
   { id: 'ong-do', name: 'Ông Đồ', look: { body: 'nam', outfit: 'ao-dai', shirt: 0x6d4c8a, hat: 'khan', hair: 0xdddddd, beard: 0xf2f2f2, old: true, scarf: 0x1f1d26 }, move: { type: 'still', x: 66, z: -5.5 }, craft: 'calligraphy',
@@ -264,7 +287,7 @@ export const distSeg = (px, pz, x1, z1, x2, z2) => {
 };
 const inPlot = (x, z, m) => PROPS.some((p) => { if (p.kind !== 'house') return false; const q = local(p, x, z); return Math.abs(q.x) < PLOT.hw + m && q.z > PLOT.back - m && q.z < PLOT.front + m; });
 export const isFree = (x, z) => !PROPS.some((p) => p.kind !== 'house' && (p.r || p.water) && Math.hypot(p.x - x, p.z - z) < (p.r || p.water) + 3) && !inPlot(x, z, 2.6)
-  && !SPOTS.some((p) => Math.hypot(p.x - x, p.z - z) < 4)
+  && !SPOTS.some((p) => Math.hypot(p.x - x, p.z + (p.post ? p.post[1] : 0) - z) < 4)
   && !ROADS.some(([x1, z1, x2, z2, w]) => distSeg(x, z, x1, z1, x2, z2) < w / 2 + 1.8)
   && !PROPS.some((p) => p.size && Math.hypot(p.x - x, p.z - z) < p.size + 1)
   && !(x > RIVER.x0 - 2 && x < RIVER.x1 + 2)
@@ -299,17 +322,28 @@ export const NATURE = (() => {
 // Everything solid: props with a radius, the two gate pillars, and nature.
 const gate = PROPS.find((p) => p.kind === 'gate');
 export const COLLIDERS = [
-  ...PROPS.filter((o) => o.r && !WALLED[o.kind]),
-  ...PROPS.flatMap(wallPosts),
+  ...PROPS.filter((o) => o.r && !wallPosts(o).length),
+  ...PROPS.flatMap((p) => things(p, FURNISHED[p.kind] || [])), ...PROPS.flatMap(wallPosts), // the walls have the last word
   ...(gate ? [-2.6, 2.6].map((dx) => ({ x: gate.x + dx, z: gate.z, r: 0.55 })) : []),
   ...NATURE.filter((n) => n.r && n.kind !== 'tre'),
 ];
 
 // Only what stands close by is looked at: solid things sorted into 6 m squares, each square also holding its neighbours' edges.
 const GRID = 6, grid = new Map();
-for (const o of COLLIDERS) for (let i = Math.floor((o.x - o.r - 2) / GRID); i <= Math.floor((o.x + o.r + 2) / GRID); i++) for (let j = Math.floor((o.z - o.r - 2) / GRID); j <= Math.floor((o.z + o.r + 2) / GRID); j++) { const k = i * 1000 + j; (grid.get(k) || grid.set(k, []).get(k)).push(o); }
+const mind = (o) => { for (let i = Math.floor((o.x - o.r - 2) / GRID); i <= Math.floor((o.x + o.r + 2) / GRID); i++) for (let j = Math.floor((o.z - o.r - 2) / GRID); j <= Math.floor((o.z + o.r + 2) / GRID); j++) { const k = i * 1000 + j; (grid.get(k) || grid.set(k, []).get(k)).push(o); } };
+COLLIDERS.forEach(mind);
 export const solidNear = (x, z) => grid.get(Math.floor(x / GRID) * 1000 + Math.floor(z / GRID)) || [];
 export const behindHedge = (x, z) => PROPS.some((p) => { if (p.kind !== 'house') return false; const q = local(p, x, z); return Math.abs(q.x) < PLOT.hw && q.z > PLOT.back && q.z < PLOT.side && !(Math.abs(q.x) < 2.6 && q.z > -1.8); }); // shut in by the hedge: nobody can stand there
+// Your own house stands: the bare plot becomes a building like the others, with walls, a floor and a door to go in at.
+export function settle(P) {
+  if (P.kind === 'home') return; for (const l of grid.values()) if (l.includes(P)) l.splice(l.indexOf(P), 1); COLLIDERS.splice(COLLIDERS.indexOf(P), 1);
+  P.kind = 'home'; stands.push(P); for (const o of wallPosts(P)) { COLLIDERS.push(o); mind(o); }
+}
+// Your room holds what you put in it (life.js placed) and nothing else.
+export function furnish(P, decor) {
+  const id = PROPS.indexOf(P); for (const l of [COLLIDERS, ...grid.values()]) for (let i = l.length; i--;) if (l[i].of === id) l.splice(i, 1);
+  for (const o of things(P, decor.map(({ item, x, z, turn }) => [FOOT[item] || [], x, z, turn]))) { COLLIDERS.push(o); mind(o); }
+}
 const WATERS = PROPS.filter((o) => o.water);
 
 // How fast you can go now, m/s: swimming and wading are slow, the buffalo is quick.

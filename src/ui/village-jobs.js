@@ -4,7 +4,7 @@ import { dailyGoals, GOAL_XU } from '../game/daily.js';
 // swing; your house (rent, build, go in, decorate); and the "Việc làng" list of everything to do.
 import { ITEMS, DECOR_SLOTS, SET_XU } from '../game/life.js';
 import * as J from '../game/jobs.js';
-import { createInterior } from '../render/interior3d.js';
+import { ACTS } from '../game/acts.js';
 import { sound } from './sound.js';
 import { PROPS } from '../game/village.js';
 import { live } from '../render/village3d.js';
@@ -13,29 +13,26 @@ const JOB_KINDS = new Set(['plough', 'transplant', 'dance', 'ride', 'paper', 'ca
 
 export function createJobs({ root, s, life, say, save, goal, view, clock }) {
   const box = document.createElement('div'); box.className = 'panel jobbox'; box.hidden = true; root.append(box);
-  let doing = null; // the one thing in hand that takes a while: { id, x, z, secs, left, name, end, climbs }
+  // Your body does what you do (game/acts.js): s.act = { kind, at, t, seconds, label, done }. Walking off leaves it undone.
+  const act = (kind, at, label = '', done = null, seconds = ACTS[kind].seconds) => { s.act = { kind, at, t: 0, seconds, label, done }; };
+  const drop = () => { const a = s.act; s.act = null; s.lift = 0; if (a?.done) say('me', 'Bỏ dở rồi, quay lại làm tiếp nha.', 2.5); };
   let leave = null; // what the open panel has running, to stop when it closes
   const close = () => { leave?.(); leave = null; box.hidden = true; box.innerHTML = ''; box.onclick = null; };
   const open = (html) => { close(); box.innerHTML = html + '<button class="big" data-close>Đóng</button>'; box.hidden = false; };
   box.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) close(); });
-
-  // Something that takes a while. Walk away or leave the village, and it was not done.
-  function begin(id, secs, name, end, climbs = false) { if (!doing) doing = { id, x: s.player.x, z: s.player.z, secs, left: secs, name, end, climbs }; }
-  function drop() { doing = null; s.working = false; s.lift = 0; }
-  const busy = (id) => (doing?.id === id ? `${doing.name}… ${Math.ceil(doing.left)}s` : '');
 
   // ---- the action button ----
   function labelFor(spot) {
     const now = clock();
     switch (spot.kind) {
       case 'plough': case 'transplant': case 'dance': {
-        const w = J.workWait(life, spot, now); return busy(spot.id) || (w ? `Nghỉ tay · ${Math.ceil(w)}s` : `${J.WORK[spot.kind].name} (+${J.WORK[spot.kind].xu} xu)`);
+        const w = J.workWait(life, spot, now); return w ? `Nghỉ tay · ${Math.ceil(w)}s` : `${J.WORK[spot.kind].name} (+${J.WORK[spot.kind].xu} xu)`;
       }
       case 'ride': return 'Cưỡi trâu';
       case 'paper': return life.route ? `Còn ${life.route.left.length} tờ báo phải giao` : 'Nhận 3 tờ báo đi giao';
       case 'catch': return 'Bắt cá bằng tay';
       case 'rent': case 'build': return {
-        free: spot.kind === 'rent' ? `Thuê nhà (${J.RENT} xu)` : `Xây nhà (${J.BUILD} xu)`, yours: 'Vào nhà của bạn', building: `Thợ đang xây · ${Math.ceil(J.buildLeft(life, now))}s`,
+        free: spot.kind === 'rent' ? `Thuê nhà (${J.RENT} xu)` : `Xây nhà (${J.BUILD} xu)`, yours: 'Nhà của bạn', building: `Thợ đang xây · ${Math.ceil(J.buildLeft(life, now))}s`,
         other: life.home?.kind === 'rent' ? 'Bạn đã thuê nhà rồi' : 'Bạn đã có nhà',
       }[J.houseAt(life, spot.kind, now)];
     }
@@ -44,10 +41,8 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
   function run(spot) {
     const now = clock();
     if (['plough', 'transplant', 'dance'].includes(spot.kind)) {
-      if (doing) return;
       const w = J.workWait(life, spot, now); if (w) return say('me', `Nghỉ tay chút, ${Math.ceil(w)} giây nữa làm tiếp`, 2.5);
-      const { seconds, doing: name } = J.WORK[spot.kind]; s.working = true; say('me', `${name}…`, 2);
-      begin(spot.id, seconds, name, () => { const r = J.finishWork(life, spot, clock()); say('me', r.ok ? `Xong việc, được ${r.xu} xu!` : r.reason, 3); });
+      act(spot.kind, spot, J.WORK[spot.kind].doing, () => { const r = J.finishWork(life, spot, clock()); say('me', r.ok ? `Xong việc, được ${r.xu} xu!` : r.reason, 3); }, J.WORK[spot.kind].seconds);
       return;
     }
     if (spot.kind === 'ride') { s.player = { ...s.player, ride: true }; return say('me', 'Lên lưng trâu! Trâu đi nhanh, nhưng không lội sông đâu.', 3); }
@@ -57,7 +52,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
     }
     if (spot.kind === 'catch') return catchGame();
     if (spot.kind === 'rent' || spot.kind === 'build') {
-      const at = J.houseAt(life, spot.kind, now); if (at === 'yours') return enterHome();
+      const at = J.houseAt(life, spot.kind, now); if (at === 'yours') return say('me', 'Nhà mình đây rồi, đi qua cửa vào trong thôi!', 3);
       if (at !== 'free') return say('me', labelFor(spot), 2.5);
       const r = spot.kind === 'rent' ? J.rentHouse(life, now) : J.buildHouse(life, now); save(); homeView();
       return say('me', r.ok ? (spot.kind === 'rent' ? 'Thuê được nhà rồi! Vào trong trang trí nha.' : `Thợ bắt đầu xây, ${J.BUILD_SECONDS} giây nữa xong.`) : r.reason, 3.5);
@@ -66,6 +61,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
   // Things that are not spots: a fruit tree to climb, a house on the paper round.
   function free() {
     const p = s.player;
+    if (homePlace() && view.door.room === homePlace()) return { label: 'Trang trí nhà', run: decorate };
     if (s.seat) return { label: 'Đứng dậy', run: () => { s.seat = null; } };
     if (p.ride) return { label: 'Xuống trâu', run: () => { s.player = { ...s.player, ride: false }; say('me', 'Xuống trâu rồi.', 3); } };
     for (const P of PROPS) {
@@ -79,21 +75,18 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
     }
     for (const t of J.FRUIT_TREES) if (Math.hypot(t.x - p.x, t.z - p.z) < J.CLIMB_RANGE) {
       const w = J.climbWait(life, t, clock());
-      return { label: busy(t.id) || (w ? `Hết xoài chín · ${Math.ceil(w)}s` : 'Leo cây hái xoài'), run: () => {
-        if (!w) begin(t.id, 3, 'Đang leo', () => { const r = J.pickFruit(life, t, clock()); say('me', r.ok ? 'Hái được 2 trái xoài chín!' : r.reason, 3); }, true);
-      } };
+      return { label: w ? `Hết xoài chín · ${Math.ceil(w)}s` : 'Leo cây hái xoài', run: () => { if (!w) act('climb', { x: t.x, z: t.z, rot: Math.atan2(t.x - p.x, t.z - p.z) }, 'Đang leo', () => { const r = J.pickFruit(life, t, clock()); say('me', r.ok ? 'Hái được 2 trái xoài chín!' : r.reason, 3); }); } };
     }
     return null;
   }
 
   // ---- every frame ----
   function update(dt) {
-    if (!doing) return;
-    if (Math.hypot(doing.x - s.player.x, doing.z - s.player.z) > (doing.climbs ? 0.8 : 3)) { drop(); return say('me', 'Bỏ dở rồi, quay lại làm tiếp nha.', 2.5); }
-    doing.left -= dt; if (doing.climbs) s.lift = Math.min(2.4, (doing.secs - doing.left) * 2, Math.max(0, doing.left * 2.4)); // up the trunk, pick, back down
-    if (doing.left <= 0) { const { end } = doing; drop(); end(); save(); }
+    const a = s.act; if (!a) return;
+    if ((a.t += dt) >= a.seconds) { s.act = null; s.lift = 0; if (a.done) { a.done(); save(); } }
   }
   const targets = () => view.setTargets((life.route?.left || []).map((id) => J.HOUSES.find((h) => h.id === id)));
+  const homePlace = () => { const rent = life.home?.kind === 'rent'; return life.home && J.houseAt(life, rent ? 'rent' : 'build', clock()) === 'yours' ? PROPS.find((P) => (rent ? P.rent : P.kind === 'home')) : null; };
   const homeView = () => view.setHome({ building: 'building', yours: 'built' }[J.houseAt(life, 'build', clock())] || 'none');
 
   // ---- talking: quan họ / hát đối with the singers, poetry with Ông Đồ ----
@@ -131,11 +124,9 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
   }
 
   // ---- your house ----
-  function enterHome() {
-    open('<h3>Nhà của bạn</h3><div class="room"></div><div class="decor"></div>');
-    sound('door', 0.5); const cv = box.querySelector('.room'), interior = createInterior(cv); leave = interior.dispose;
+  function decorate() { // you stand in the room itself: each piece shows there as you put it
+    open('<h3>Nhà của bạn</h3><div class="decor"></div>');
     const draw = () => {
-      interior.resize(cv.clientWidth, cv.clientHeight); interior.show(life.home.decor);
       const have = Object.keys(life.bag).filter((k) => ITEMS[k].decor);
       box.querySelector('.decor').innerHTML = Object.entries(DECOR_SLOTS).map(([slot, name]) => {
         const it = life.home.decor[slot];
@@ -145,7 +136,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
     box.onclick = (e) => {
       const put = e.target.closest('[data-put]'), off = e.target.closest('[data-off]');
       if (put) J.decorate(life, put.dataset.put); if (off) J.undecorate(life, off.dataset.off);
-      if (put || off) { save(); draw(); }
+      if (put || off) { save(); view.setDecor(homePlace(), life.home.decor); draw(); }
     };
     draw();
   }
@@ -173,9 +164,9 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
     open(`<h3>Việc hôm nay</h3>${goals}<p class="hint-small">Xong cả ba được thêm ${GOAL_XU} xu. Mai có việc mới.</p><h3>Việc làng</h3>${rows.map(([a, b]) => `<div class="job"><b>${a}</b><span>${b}</span></div>`).join('')}`);
   }
 
-  homeView(); targets();
+  homeView(); targets(); let at = null; // your room gets your furniture, as soon as you have one
   return {
-    handles: (spot) => JOB_KINDS.has(spot.kind), labelFor, run, free, update, talk, list, close, begin, busy, drop,
-    refreshHome: homeView,
+    act, drop, handles: (spot) => JOB_KINDS.has(spot.kind), labelFor, run, free, update, talk, list, close,
+    refreshHome: () => { homeView(); if (homePlace() !== at) view.setDecor(at = homePlace(), life.home.decor); },
   };
 }

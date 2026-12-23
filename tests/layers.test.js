@@ -6,7 +6,7 @@ import { join, normalize } from 'node:path';
 // Rules know nothing of the screen, the picture knows nothing of the buttons: each layer may only use the ones before it.
 const ORDER = { core: 1, games: 1, game: 2, net: 3, render: 4, ui: 5 };
 // Known debts from before this rule. The list may only get shorter: move settings (quality, volume) out of ui/ to clear it.
-const DEBTS = ['render/interior3d.js > ui/settings.js', 'render/models.js > ui/settings.js', 'render/preview3d.js > ui/settings.js', 'render/village3d.js > ui/sound.js'];
+const DEBTS = ['render/models.js > ui/settings.js', 'render/preview3d.js > ui/settings.js', 'render/village3d.js > ui/sound.js'];
 
 test('each layer only uses the layers before it', () => {
   const found = [];

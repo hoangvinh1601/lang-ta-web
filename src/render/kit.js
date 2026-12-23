@@ -92,4 +92,4 @@ export class Batch { // things that never move, joined square by square
   }
 }
 // One loose piece (a swing seat, a gate leaf): it moves, so it stays by itself.
-export const piece = (M, shadow = true) => { const b = new Batch(1e9).add(M, new THREE.Matrix4()).build(shadow)[0]; b.matrixAutoUpdate = true; return b; };
+export const piece = (M, shadow = true) => { const b = new Batch(Infinity).add(M, new THREE.Matrix4()).build(shadow)[0]; b.matrixAutoUpdate = true; return b; };

@@ -2,6 +2,7 @@
 // their team's colour (you wear your own look); the snapshot says where the rope or ball is.
 import { THREE, part } from './models.js';
 import { chibi, animateChibi } from './people.js';
+import { inTeam } from '../game/dress.js';
 import { ACTION, JUMP } from '../game/action-game.js';
 
 const SHIRT = { 1: 0x2f80ed, 2: 0xeb4b3d };
@@ -14,7 +15,7 @@ export function createActionView(yard, game, avatar) {
   const { scene } = yard, view = { yaw: 0 };
   const people = new Map();
   const person = (p, me) => {
-    if (!people.has(p.id)) { const c = chibi(p.id === me && avatar ? { ...avatar, ring: 0xffd54a } : { outfit: 'ba-ba', shirt: SHIRT[p.team], hat: 'none' }); scene.add(c); people.set(p.id, c); }
+    if (!people.has(p.id)) { const c = chibi(p.id === me && avatar ? { ...inTeam(avatar, SHIRT[p.team]), ring: 0xffd54a } : { outfit: 'ba-ba', shirt: SHIRT[p.team], hat: 'none' }); scene.add(c); people.set(p.id, c); }
     return people.get(p.id);
   };
   const from = new THREE.Vector3(), to = new THREE.Vector3(), all = []; let t = 0;

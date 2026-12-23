@@ -18,6 +18,8 @@ Mỗi tầng chỉ dùng các tầng đứng trước nó. `tests/layers.test.js
 
 **Camera và cửa nhà:** `game/camera.js` chọn góc bằng cách chấm điểm từng góc quanh người chơi, không làm mờ hay cắt vật nào. `game/door.js` giữ luật vào ra: ở ngoài chỉ thấy nhà kín, căn phòng chỉ hiện khi đang ở trong.
 
+**Đứng lên, đụng vào, làm việc:** `FLOORS` trong `village.js` ghi độ cao của mọi thứ đứng lên được (nền nhà, cầu, sân khấu, bến câu); người chơi, dân làng và vòng dưới chân cùng đọc qua `groundY`. `FURNISHED` và `FOOT` ghi đồ đạc chắn đường. `game/acts.js` ghi động tác của từng việc làng. Bản Godot đọc cả ba từ `village.json`, không viết lại số.
+
 **Thêm một trò:** luật ở `src/games/<trò>.js` kèm bài kiểm, hình ở `src/render`, màn ở `src/ui`, thêm màn vào `tests/visual/shoot.mjs` và `budget.json`.
 
 **Nợ đang có:** bốn chỗ gọi ngược từ `render` sang `ui` ghi trong bài kiểm, chỉ được giảm.

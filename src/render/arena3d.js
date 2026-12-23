@@ -1,6 +1,7 @@
 // Đối kháng arena: the Caro board laid on the sân đình during a village festival.
 import { THREE, TEAM, toon, part, createStage, island, palm, bamboo, bush, lantern, bunting, dinh, haystack, itemMesh, beacon, setCarry } from './models.js';
 import { chibi, animateChibi } from './people.js';
+import { inTeam } from '../game/dress.js';
 import { MARGIN } from '../game/arena.js';
 
 export function createArenaView(place, n, avatar = null) {
@@ -37,7 +38,7 @@ export function createArenaView(place, n, avatar = null) {
     let mine = null;
     for (const p of s.players) {
       if (!people.has(p.id)) {
-        const c = p.id === me && avatar ? chibi({ ...avatar, ring: TEAM[p.team] }) : chibi({ shirt: TEAM[p.team], ring: TEAM[p.team], hat: p.bot ? 'la' : 'coi' });
+        const c = p.id === me && avatar ? chibi({ ...inTeam(avatar, TEAM[p.team]), ring: TEAM[p.team] }) : chibi({ shirt: TEAM[p.team], ring: TEAM[p.team], hat: p.bot ? 'la' : 'coi' });
         c.position.set(p.x, 0, p.z); scene.add(c); people.set(p.id, c);
       }
       const c = people.get(p.id);
@@ -90,10 +91,10 @@ function buildWorld(scene, n) {
     tiles.setColorAt(i, ((i % n) + Math.floor(i / n)) % 2 ? a : b);
   }
   scene.add(tiles);
-  // corner lanterns and festival bunting across the board
+  // corner lanterns and festival bunting beside the board
   const corners = [[-0.6, -0.6], [n + 0.6, -0.6], [n + 0.6, n + 0.6], [-0.6, n + 0.6]];
   corners.forEach(([x, z], i) => { const l = lantern(i % 2 ? 0xffb02e : 0xe8432f); l.position.set(x, 0, z); l.rotation.y = -Math.PI / 4 + i * Math.PI / 2; scene.add(l); });
-  scene.add(bunting({ x: -0.6, z: -0.6 }, { x: n + 0.6, z: n + 0.6 }, 3.4), bunting({ x: n + 0.6, z: -0.6 }, { x: -0.6, z: n + 0.6 }, 3.4));
+  for (const x of [-2.4, n + 2.4]) scene.add(bunting({ x, z: -0.6 }, { x, z: n + 0.6 }, 3.4)); // along both sides, from pole to pole: nothing hangs over the board or between you and it
   // village around: palms, bamboo, bushes with flowers, haystacks, the đình behind
   for (let k = 0; k < 18; k++) {
     const ang = (k / 18) * Math.PI * 2, r = R - 1.5 + (k % 2) * 0.8;
