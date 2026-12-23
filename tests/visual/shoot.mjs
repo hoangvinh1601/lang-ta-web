@@ -77,9 +77,9 @@ for (const [size, width, height, touch] of SIZES) {
   await page.click('#avatar-btn'); await page.waitForTimeout(300); await run(5); await note('tao-nhan-vat'); await page.click('#creator .done');
   await run(5); await page.click('#set-btn'); await note('cai-dat'); await page.keyboard.press('Escape');
   await page.click('#menu-btn'); await run(5); await note('chon-tro');
-  const play = async (id, card, mode) => {
+  let at = 45; const play = async (id, card, mode) => { // every match starts from its own fixed moment, whatever loaded late before it
     await page.click(`#game-cards button:nth-child(${card})`); await page.click(`#modes button:nth-child(${mode})`); if (id === 'san-caro') await note('chon-che-do');
-    await page.click('#vs-bot'); await page.waitForLoadState('networkidle'); await run(20); await page.waitForTimeout(500);
+    await page.evaluate((s) => __at(s), at += 15); await page.click('#vs-bot'); await page.waitForLoadState('networkidle'); await run(20); await page.waitForTimeout(500);
     const start = page.locator('#howto button:visible').last(); if (await start.count()) await start.click();
     await run(180); await note(id); await page.click('#quit'); await run(3); await page.click('#menu-btn');
   };
