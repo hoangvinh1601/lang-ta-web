@@ -9,7 +9,7 @@ input { border: 3px solid var(--ink); border-radius: 12px; padding: .45em .7em; 
 [hidden] { display: none !important; }
 .screen { position: absolute; inset: 0; background: rgba(40, 90, 60, .35); backdrop-filter: blur(3px); padding: max(16px, env(safe-area-inset-top)) 16px 16px; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .logo { font-size: clamp(48px, 12vw, 96px); margin: 8vh 0 0; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke; text-shadow: 0 6px 0 var(--ink); letter-spacing: 1px; }
-.tagline { margin: 0; font-weight: 700; background: #ffffffcc; padding: .3em .9em; border-radius: 99px; }
+.tagline { margin: 0 16px; font-weight: 700; background: #ffffffcc; padding: .3em .9em; border-radius: 20px; text-align: center; text-wrap: balance; }
 .modes { display: grid; gap: 14px; width: min(420px, 100%); margin-top: 3vh; }
 .modes button { font-size: 1.25em; padding: .8em; text-align: left; }
 .modes button small { display: block; font-size: .65em; font-weight: 600; opacity: .75; }
@@ -21,6 +21,7 @@ input { border: 3px solid var(--ink); border-radius: 12px; padding: .45em .7em; 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; width: min(560px, 100%); }
 .cards button { aspect-ratio: 1; font-size: 1.2em; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; background: var(--paper); }
 .cards button span { font-size: 2.2em; }
+@media (max-height: 620px) { .cards { grid-template-columns: repeat(3, 1fr); flex: 1; align-content: center; } .screen .cards { margin: 0; } .cards button { aspect-ratio: auto; font-size: 1.1em; padding: .3em; } } /* a low window: all six at once, nothing to scroll */
 .cards button[disabled] { opacity: .55; cursor: default; }
 .panel { background: var(--paper); border: 3px solid var(--ink); border-radius: var(--r); padding: 16px; width: min(560px, 100%); display: grid; gap: 12px; box-shadow: 0 6px 0 var(--ink); }
 fieldset { border: 0; padding: 0; margin: 0; }
