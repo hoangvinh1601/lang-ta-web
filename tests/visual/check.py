@@ -20,6 +20,7 @@ TILE = 15                  # compared in squares, so a small broken spot is not 
 TILE_DIFF, TILE_SHARE = 14, 0.015   # a square counts as changed over 14/255 mean difference; more than 1.5% of them = changed
 SEEN = 0.8                 # at least this much of the player shows
 CUT = (0.02, 0.95)         # a thing in the way is whole or gone: between these it is cut
+HOW = ' (xem sheet.jpg; nếu hình mới đúng ý thì push một commit có [ảnh mới] ở nhánh riêng)'
 FILL = 0.55                # things in the way never fill more of the window than this
 
 
@@ -50,7 +51,7 @@ def cuts(shots, i, things):
     empty, bad = load(f'{shots}/{i}.empty.png'), []; fill = np.zeros(empty.shape[:2], bool)
     for t in things:
         whole = differs(load(f"{shots}/{i}.off{t['k']}.png"), empty)
-        now = differs(load(f"{shots}/{i}.on{t['k']}.png"), empty, 6); fill |= now
+        now = differs(load(f"{shots}/{i}.on{t['k']}.png"), empty, 6); fill |= differs(load(f"{shots}/{i}.on{t['k']}.png"), empty, 45) # a tree turned to glass is not in the way
         now = ndimage.binary_dilation(now, iterations=2)
         labels, n = ndimage.label(whole)
         for j in range(1, n + 1):
@@ -99,9 +100,9 @@ def main():
         for t in (spot or info['screens'].get(i[4:], {})).get('ui', []): why.append(f'chữ hoặc nút {t}')
         if '@' in i: rows.append((i, i, small, small, why)); fails.update({i: why}); continue
         old = Image.open(old_path).convert('RGB') if os.path.exists(old_path) else None
-        if approve: small.save(old_path, quality=88, method=6)
-        elif old is None: why.append('chưa có ảnh đã duyệt')
-        elif (c := changed(small, old)) > TILE_SHARE: why.append(f'hình khác bản đã duyệt ở {c:.0%} khung hình')
+        if approve: why or small.save(old_path, quality=88, method=6) # a picture with a fault is never approved
+        elif old is None: why.append('chưa có ảnh đã duyệt' + HOW)
+        elif os.environ.get('CI') and (c := changed(small, old)) > TILE_SHARE: why.append(f'hình khác bản đã duyệt ở {c:.0%} khung hình{HOW}')
         if why: fails[i] = why
         rows.append((i, names.get(i, i), old or small, small, why))
     if info['errors']: fails['lỗi khi chạy'] = info['errors'][:10]

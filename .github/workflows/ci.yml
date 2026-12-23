@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   rules:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,7 +21,7 @@ jobs:
       - run: python3 tools/publish_test.py
       - run: npm run loadtest -- 200 4 5
   pictures:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix: { part: [0, 1, 2] }
@@ -35,7 +35,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "shots-${{ matrix.part }}", path: shots, retention-days: 5 }
   smooth:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,20 +50,28 @@ jobs:
         with: { name: smooth, path: smooth, retention-days: 5 }
   look:
     needs: pictures
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: "shots-*", path: shots, merge-multiple: true }
       - run: pip install -q numpy pillow scipy
       - run: python3 tests/visual/check.py shots
+      - name: New approved pictures, when the commit says [ảnh mới] (never on main; the machine that compares also makes them)
+        if: always() && github.event_name == 'push' && github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[ảnh mới]')
+        run: |
+          python3 tests/visual/check.py shots --approve || true
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add tests/visual/approved; git diff --cached --quiet || { git commit -qm "Approved pictures of ${GITHUB_SHA::7}" && git push -q origin "HEAD:$GITHUB_REF_NAME"; }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: look, path: "shots/sheet.jpg\nshots/report.json", retention-days: 14 }
   try-out:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     needs: [rules, look, smooth]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     concurrency: site
     permissions:
       contents: write

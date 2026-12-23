@@ -8,7 +8,7 @@ const [out, share = '0/1'] = process.argv.slice(2), [part, of] = share.split('/'
 const tour = JSON.parse(readFileSync(new URL('tour.json', import.meta.url)));
 mkdirSync(out, { recursive: true });
 const site = await serve(), browser = await launch(), info = { spots: {}, screens: {}, errors: [] };
-const saved = { 'langta.avatar': JSON.stringify({ name: 'Bạn', outfit: 'ba-ba', shirt: 0xeb4b3d, hat: 'la' }) };
+const saved = { 'langta.guard': '{"level":3}', 'langta.avatar': JSON.stringify({ name: 'Bạn', outfit: 'ba-ba', shirt: 0xeb4b3d, hat: 'la' }) };
 
 // words and buttons that stick out of the window (what scrolls on purpose does not count)
 const offScreen = (page) => page.evaluate(() => { const scrolls = (e) => { for (let q = e.parentElement; q && q !== document.body; q = q.parentElement) if (/auto|scroll/.test(getComputedStyle(q).overflowY)) return true; return false; }; return [...document.querySelectorAll('button, h1, h2, h3, p, .chip, .tag, legend, label')].filter((e) => {
