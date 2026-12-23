@@ -2,7 +2,7 @@
 // Kept in localStorage 'langta.settings'; quality applies the next time a 3D scene is built.
 import { setVolumes } from './sound.js';
 
-const KEY = 'langta.settings', VERSION = '0.2.0';
+const KEY = 'langta.settings', VERSION = document.querySelector('meta[name=ban]')?.content || 'đang làm'; // tools/publish.py writes which build this is
 export const settings = { music: 0.35, sfx: 0.5, quality: 'cao', ...JSON.parse(localStorage.getItem(KEY) || '{}') };
 const keep = () => localStorage.setItem(KEY, JSON.stringify(settings));
 setVolumes(settings.music, settings.sfx);

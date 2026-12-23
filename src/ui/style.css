@@ -139,3 +139,7 @@ summary { font-weight: 800; cursor: pointer; }
 .howto ol { padding-left: 1.2em; line-height: 1.5; } .howto li { margin: .3em 0; }
 .swing.idle { opacity: .35; }
 #turn b { color: var(--red); }
+/* phones: the top buttons wrap into rows, nothing lies on top of anything you press */
+@media (max-width: 700px), (max-height: 480px) { .vhud { display: block; } .vhud .row { flex-wrap: wrap; margin: 0 130px 0 0; } .vhud .row button, .vhud .chip { font-size: .8em; padding: .35em .7em; } .vhud .hint { display: inline-block; margin-top: 6px; font-size: .8em; } .minimap { top: max(10px, env(safe-area-inset-top)); width: 100px; height: 100px; } }
+@media (max-width: 700px) { .talk { bottom: 170px; } }
+main:has(> .screen:not([hidden])) .minimap { display: none; }
