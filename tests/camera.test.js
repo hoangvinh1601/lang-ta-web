@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { follow, sees, cover, BUILT, SOLIDS, VIEW } from '../src/game/camera.js';
+import { readFileSync } from 'node:fs';
+import { follow, sees, cover, BUILT, SOLIDS, TREES, VIEW } from '../src/game/camera.js';
 import { PROPS, RADIUS, FLOOR_Y, WALLED, groundY, insideOf, stepPlayer } from '../src/game/village.js';
 
 const settle = (x, z, yaw) => { const p = stepPlayer({ x, z, face: 0 }, 0, 0, 0.01).p, at = { x: p.x, y: groundY(p.x, p.z), z: p.z }, c = {}; for (let i = 0; i < 25; i++) follow(c, at, yaw, 0.1); return { c, at }; };
@@ -19,13 +20,13 @@ test('beside, under the eaves of and inside every building you are in plain view
   assert.deepEqual(bad, []); // about 2,500 views
 });
 
-test('anywhere in the village: in plain view, never overhead outdoors, never on top of the player', () => {
+test('anywhere in the village: in plain view, never overhead outdoors, always at the same distance', () => {
   let hidden = 0, seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 1500; i++) {
     const a = rnd() * 6.3, r = Math.sqrt(rnd()) * (RADIUS - 2), { c, at } = settle(Math.cos(a) * r, Math.sin(a) * r, rnd() * 6.3);
     if (!sees(c, at)) hidden++;
     if (!insideOf(at.x, at.z)) assert.ok(c.tilt < 1.1 && c.tilt > 0.1, `tilt ${c.tilt}`);
-    assert.ok(c.d >= VIEW.min - 1e-6 && c.d <= VIEW.d + 1e-6);
+    assert.ok(Math.abs(c.d - (insideOf(at.x, at.z) ? 6.2 : VIEW.d)) < 0.1, `distance ${c.d}`);
   }
   assert.equal(hidden, 0);
 });
@@ -36,6 +37,17 @@ test('a building only turns to a veil while it is in the way, and always as a wh
   const v = c.veils.get(H); assert.ok(v && Object.values(v).every((k) => k === v.roof && k > 0.5));
   for (let i = 0; i < 60; i++) follow(c, at, r + Math.PI, 0.05); // turned round: it stands in front of you, solid
   assert.equal(c.veils.has(H), false);
+});
+
+// The player's picture of 23 December (Godot build): a palm in between had a piece of its trunk cut out, its leaves solid.
+test('a tree in the way fades as one thing, and comes back when it is out of the way', () => {
+  const at = { x: -16.9, y: 0, z: 19.7 }, c = {}, palm = TREES.findIndex((T) => T.kind === 'palm' && Math.hypot(T.x + 17.4, T.z - 21.6) < 0.2), yaw = 178 * Math.PI / 180;
+  for (let i = 0; i < 30; i++) follow(c, at, yaw, 0.05);
+  assert.equal(c.thin.get(palm), 0.75); assert.ok(Math.abs(c.d - VIEW.d) < 0.01);
+  for (let i = 0; i < 60; i++) follow(c, at, yaw + Math.PI, 0.05);
+  assert.equal(c.thin.has(palm), false);
+  const src = readFileSync(new URL('../src/render/veil.js', import.meta.url), 'utf8');
+  assert.match(src, /#ifdef VEIL_LEAF\n  return vThin;/); // one number for all of it: nothing depends on where on the screen a point is
 });
 
 test('floors stay when a building fades', () => { for (const [k, y] of Object.entries(FLOOR_Y)) assert.ok(cover({ kind: k, x: 0, z: 0 }).y > y); });

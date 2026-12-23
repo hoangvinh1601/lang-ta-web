@@ -64,7 +64,7 @@ export async function ready(names) {
 }
 
 // Many copies of one model in a few draw calls (grass, flowers): one InstancedMesh per part.
-// list: [{ x, z, rot, h, thin }] with h the height of each copy (thin < 1 squeezes it sideways).
+// list: [{ x, z, rot, h, thin, tree }] with h the height of each copy (thin < 1 squeezes it sideways), tree: [x, z] of the clump it fades with.
 // a copy drawn hundreds of times keeps its outline with far fewer triangles (cached per model part)
 const simpler = new Map();
 function lowPoly(geo, maxTris) {
@@ -88,7 +88,12 @@ export function kitInstances(name, list, maxTris = 120) {
     if (!o.isMesh) return;
     const geo = lowPoly(o.geometry, maxTris);
     for (const part of cells.values()) {
-      const inst = new THREE.InstancedMesh(geo, o.material, part.length);
+      let own = geo;
+      if (part[0].tree) { // the same shape, shared, with each copy's clump beside it
+        own = new THREE.BufferGeometry(); own.index = geo.index; Object.assign(own.attributes, geo.attributes); own.groups = geo.groups;
+        own.setAttribute('tree', new THREE.InstancedBufferAttribute(new Float32Array(part.flatMap((c) => [...c.tree, 1])), 3));
+      }
+      const inst = new THREE.InstancedMesh(own, o.material, part.length);
       part.forEach((c, i) => {
         const k = c.h / p.size.y, th = c.thin || 1;
         m4.compose(new THREE.Vector3(c.x, -p.minY * k, c.z), q.setFromAxisAngle(up, c.rot), new THREE.Vector3(k * th, k, k * th)).multiply(o.matrixWorld);

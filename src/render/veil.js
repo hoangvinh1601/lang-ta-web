@@ -1,24 +1,30 @@
 // A building between the camera and the player turns to a light veil. The screen keeps four samples per pixel to smooth
 // its edges; a veiled wall fills only some of them (alpha to coverage), so it looks like thin glass: no dots, no sorting,
-// and only its nearest surface shows. Trees and bamboo thin out the same way in a round patch between the camera and
-// the player, so you see yourself through any grove. Without those samples an even grid of pixels is left out instead. The materials
+// and only its nearest surface shows. A tree, a bamboo clump or a signboard goes the same way, whole: every point of it knows
+// where its tree stands and reads one number for all of it. Without those samples an even grid of pixels is left out instead. The materials
 // are ready from the start and only read numbers, so a building fades without loading or rebuilding anything.
 import { THREE, toonVC } from './models.js';
-import { cover } from '../game/camera.js';
+import { cover, TREES } from '../game/camera.js';
 
-const MAX = 3; // buildings that can be fading at once
-const vecs = () => ({ value: Array.from({ length: MAX }, () => new THREE.Vector4()) });
-const U = { veilAt: vecs(), veilSize: vecs(), veilWall: vecs(), veilSide: vecs(), veilBody: { value: new Array(MAX).fill(0) }, veilDots: { value: false }, seeAt: { value: new THREE.Vector4() } }; // seeAt: the player's middle, and 1 when the camera follows them
+const MAX = 3, THINS = 6; // buildings, and trees, that can be fading at once
+const vecs = (n = MAX) => ({ value: Array.from({ length: n }, () => new THREE.Vector4()) });
+const U = { veilAt: vecs(), veilSize: vecs(), veilWall: vecs(), veilSide: vecs(), veilBody: { value: new Array(MAX).fill(0) }, veilDots: { value: false }, thinAt: vecs(THINS) }; // thinAt: where a fading tree stands (x, z) and how far it is gone
 export const veilOn = (gl) => { U.veilDots.value = gl.getParameter(gl.SAMPLES) < 4; };
 function patch(sh) {
   Object.assign(sh.uniforms, U);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <project_vertex>', '#include <project_vertex>\nvAt = (modelMatrix *\n#ifdef USE_INSTANCING\ninstanceMatrix *\n#endif\nvec4(transformed, 1.)).xyz;');
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+varying vec3 vAt;
+#ifdef VEIL_LEAF
+attribute vec3 tree; varying float vThin; uniform vec4 thinAt[${THINS}]; // tree: x, z and 1 once it is merged or drawn many times; before that its own place
+#endif`).replace('#include <project_vertex>', '#include <project_vertex>\nvAt = (modelMatrix *\n#ifdef USE_INSTANCING\ninstanceMatrix *\n#endif\nvec4(transformed, 1.)).xyz;\n#ifdef VEIL_LEAF\nvec2 root = tree.z > .5 ? tree.xy : modelMatrix[3].xz; vThin = 0.;\nfor (int i = 0; i < ' + THINS + '; i++) if (distance(root, thinAt[i].xy) < (tree.z > .5 ? .05 : 1.3)) vThin = max(vThin, thinAt[i].z);\n#endif');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vAt; uniform vec4 veilAt[${MAX}], veilSize[${MAX}], veilWall[${MAX}], veilSide[${MAX}]; uniform float veilBody[${MAX}]; uniform bool veilDots; uniform vec4 seeAt;
+varying vec3 vAt; uniform vec4 veilAt[${MAX}], veilSize[${MAX}], veilWall[${MAX}], veilSide[${MAX}]; uniform float veilBody[${MAX}]; uniform bool veilDots;
+#ifdef VEIL_LEAF
+varying float vThin;
+#endif
 float veil() { // how much of this spot is gone
 #ifdef VEIL_LEAF
-  vec3 a = vAt - cameraPosition, b = seeAt.xyz - cameraPosition; float t = dot(a, b) / dot(b, b), r = .15 + 1.5 * t;
-  return t < 0. || t > .94 ? 0. : seeAt.w * (gl_FrontFacing ? .8 : 1.) * (1. - smoothstep(.6 * r, r, length(a - b * t)));
+  return vThin;
 #else
   float k = 0.;
   for (int i = 0; i < ${MAX}; i++) {
@@ -61,10 +67,12 @@ function dress(o, part, roof) {
 }
 // Everything of this building can fade from now on; what hangs under its roof node goes with the roof.
 export const veilable = (building, roof) => dress(building, 'BODY', roof);
-export const seeThrough = (tree) => { dress(tree, 'LEAF'); return tree; };
-// veils: what camera.js keeps, Map(prop -> how far each of its parts is gone); at: the player, or nothing in first person
-export function setVeils(veils, at) {
-  if (at) U.seeAt.value.set(at.x, at.y + 0.9, at.z, 1); else U.seeAt.value.w = 0;
+// Everything of this tree or sign, standing at (x, z) as TREES has it, fades as one.
+export const seeThrough = (tree, x, z) => { dress(tree, 'LEAF'); tree.traverse((o) => { if (o.isMesh) o.userData.tree = [x, z, 1]; }); return tree; };
+// veils: what camera.js keeps, Map(prop -> how far each of its parts is gone); thin: Map(place in TREES -> how far the whole tree is gone)
+export function setVeils(veils, thin) {
+  const go = [...thin].sort((a, b) => b[1] - a[1]);
+  U.thinAt.value.forEach((v, i) => (go[i] ? v.set(TREES[go[i][0]].x, TREES[go[i][0]].z, go[i][1], 0) : v.set(1e4, 1e4, 0, 0)));
   const list = [...veils].sort((a, b) => b[1].roof - a[1].roof);
   for (let i = 0; i < MAX; i++) {
     const [P, v] = list[i] || [];

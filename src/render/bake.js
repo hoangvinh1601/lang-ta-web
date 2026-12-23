@@ -43,7 +43,7 @@ export async function bake(scene, before) {
   let pieces = 0, merged = 0, perf_skip = 0;
   let t0 = performance.now();
   for (const list of groups.values()) {
-    if (list.length < 2) continue;
+    if (list.length < 2 && !list[0].userData.tree) continue;
     if (performance.now() - t0 > 8) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
     if (list.some((m) => !m.parent)) continue; // something moved or went away while we waited
     const vc = plain(list[0].material);
@@ -64,6 +64,7 @@ export async function bake(scene, before) {
         }
       }
       if (c.attributes.color?.itemSize === 4) { const at = c.attributes.color, f = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) { f[i * 3] = at.getX(i); f[i * 3 + 1] = at.getY(i); f[i * 3 + 2] = at.getZ(i); } c.setAttribute('color', new THREE.BufferAttribute(f, 3)); }
+      if (m.userData.tree) { const a = new Float32Array(c.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) a.set(m.userData.tree, i); c.setAttribute('tree', new THREE.BufferAttribute(a, 3)); } // which tree this is a part of
       return c.applyMatrix4(m.matrixWorld);
     });
     const geo = mergeGeometries(geos, false);

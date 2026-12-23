@@ -118,7 +118,7 @@ export function createVillageView(canvas) {
       camera.position.set(Math.cos(a) * 46, 26, 10 + Math.sin(a) * 46);
       camera.lookAt(0, 0, 4);
       stage.follow(0, 4, dt);
-      setVeils(NONE);
+      setVeils(NONE, NONE);
     } else {
       cam.yaw += angleDiff(view.yaw, cam.yaw) * Math.min(1, dt * 10); // drag turns ease in
       const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), p = player.position;
@@ -132,7 +132,7 @@ export function createVillageView(canvas) {
         camera.position.set(eye.x + sh, eye.y, eye.z); camera.lookAt(eye.tx, eye.ty, eye.tz);
       }
       stage.follow(p.x + fx * 8, p.z + fz * 8, dt); // shadows where you look, not behind the camera
-      const veils = view.firstPerson ? NONE : eye.veils; setVeils(veils, !view.firstPerson && { x: p.x, y: Math.max(0, p.y), z: p.z });
+      const veils = view.firstPerson ? NONE : eye.veils; setVeils(veils, view.firstPerson ? NONE : eye.thin);
       for (const [P, roof] of live.roofs) roof.visible = !(veils.get(P)?.roof === 1); // gone: let the sun in too
     }
     const sm = stage.renderer.shadowMap; sm.autoUpdate = false; sm.needsUpdate = s.moving || (perf.frame = (perf.frame || 0) + 1) % 2 === 0; // every frame while you move (a stale shadow trails and smears), every other frame standing still
@@ -243,8 +243,7 @@ function buildSpots(scene) {
   for (const sp of SPOTS) {
     const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z); scene.add(g);
     if (JOB_SIGN[sp.kind]) { // jobs and pastimes: a signpost so you can find them, a buffalo to ride
-      const sign = seeThrough(signBoard(JOB_SIGN[sp.kind], 2.6, 1.4, 2.1, 0)); g.add(sign);
-      g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 2.1, 6), 0x7a4b1f, 1.4, 1.05, -0.05));
+      const sign = new THREE.Group(); sign.add(signBoard(JOB_SIGN[sp.kind], 2.6, 1.4, 2.1, 0), part(new THREE.CylinderGeometry(0.06, 0.06, 2.1, 6), 0x7a4b1f, 1.4, 1.05, -0.05)); g.add(seeThrough(sign, sp.x + 1.4, sp.z));
       const mark = part(new THREE.OctahedronGeometry(0.2), 0xffd54a, 0, 2.2, 0, { outline: 0 }); g.add(mark);
       if (sp.kind === 'ride') { const b = buffalo(); b.position.set(-1.6, 0, 0); g.add(b); plots.set(sp.id, { buffalo: b, mark }); }
       else plots.set(sp.id, { mark });
@@ -324,19 +323,20 @@ function build(scene) {
     spots.forEach(({ g, n }, i) => {
       const k = KIT[n.kind], o = kitPiece(pick(k, i), SIZE[n.kind](n));
       if (!o) return;
-      g.clear(); g.add(n.kind === 'rock' ? o : seeThrough(o));
+      g.clear(); g.add(seeThrough(o, n.x, n.z));
     });
     for (const [i, P] of fruit.entries()) {
       const o = kitPiece(pick(KIT.fruit, i), { h: 5.5 }); if (!o) continue;
-      const old = scene.children.find((c) => c.userData.prop === P); if (old) { old.clear(); old.add(seeThrough(o)); }
+      const old = scene.children.find((c) => c.userData.prop === P); if (old) { old.clear(); old.add(seeThrough(o, P.x, P.z)); }
     }
     for (const P of PROPS) {
       const sw = SWAP[P.kind]?.(P), o = sw && kitPiece(sw[0], sw[1]); if (!o) continue;
       const old = scene.children.find((c) => c.userData.prop === P); if (!old) continue;
-      old.clear(); old.scale.setScalar(1); old.position.y = 0; old.add(o); if (sw[2]) old.add(sw[2]()); // the simple shape may have been stretched: the model comes in metres
+      old.clear(); old.scale.setScalar(1); old.position.y = 0; old.add(o); const extra = sw[2]?.(); if (extra) old.add(extra); // the simple shape may have been stretched: the model comes in metres
       const roof = o.getObjectByName('roof'), seat = o.getObjectByName('seat'), bell = o.getObjectByName('bell');
       if (roof && WALLED[P.kind]) live.roofs.set(P, roof);
-      if (BUILT[P.kind]) veilable(old, roof);
+      if (['haystack', 'kiln', 'chua', 'terrace'].includes(P.kind)) seeThrough(o, P.x, P.z);
+      if (BUILT[P.kind]) { veilable(o, roof); if (extra && P.kind !== 'house') veilable(extra); } // a yard stays; its banana tree and sign fade on their own
       if (seat) live.swings.push({ P, seat, a: 0, v: 0 });
       if (bell) live.bells.push({ P, bell, a: 0, v: 0 });
     }
@@ -355,9 +355,9 @@ function build(scene) {
     // lũy tre: every bamboo clump as 6 stems, all drawn as instances
     const stems = KIT.bamboo.map(() => []);
     NATURE.filter((n) => n.kind === 'bamboo').forEach((n, i) => {
-      for (let k = 0; k < 4; k++) { const a = k * 1.57 + n.rot, r = 0.25 + (k % 2) * 0.3; stems[k % 2].push({ x: n.x + Math.cos(a) * r, z: n.z + Math.sin(a) * r, rot: a, h: (5 + ((i * 7 + k * 3) % 5) * 0.6) * n.scale, thin: 0.3 }); }
+      for (let k = 0; k < 4; k++) { const a = k * 1.57 + n.rot, r = 0.25 + (k % 2) * 0.3; stems[k % 2].push({ x: n.x + Math.cos(a) * r, z: n.z + Math.sin(a) * r, rot: a, h: (5 + ((i * 7 + k * 3) % 5) * 0.6) * n.scale, thin: 0.3, tree: [n.x, n.z] }); }
     });
-    stems.forEach((list, k) => { const o = kitInstances(KIT.bamboo[k], list); if (o) scene.add(seeThrough(o)); });
+    stems.forEach((list, k) => { const o = kitInstances(KIT.bamboo[k], list); if (o) { seeThrough(o); scene.add(o); } });
     // grass tufts and mushrooms on open ground
     const tufts = Object.fromEntries(KIT.grass.map((n) => [n, []]));
     for (let i = 0; i < 900; i++) { // drawn as instances: hundreds of tufts in a handful of draw calls
@@ -397,9 +397,10 @@ const SWAP = {
   kiln: () => ['vn/lo-gom', AS_IS], mieu: () => ['vn/mieu', AS_IS], haystack: () => ['vn/cay-rom', AS_IS],
   bench: () => ['vn/chong-tre', AS_IS], chong: () => ['vn/chong-tre', AS_IS], swing: () => ['vn/xich-du', AS_IS], bell: () => ['vn/gac-chuong', AS_IS],
 };
+const at = (P, x, z) => { const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0); return [P.x + x * c + z * s, P.z - x * s + z * c]; }; // a place in a prop's own frame
 function houseExtras(P) { // the yard in front, and the rent sign
   const g = new THREE.Group(); g.add(yard(P, true));
-  if (P.rent) { g.add(seeThrough(signBoard('CHO THUÊ · 20 XU', 3.4, 0, 2.2, 5.2))); g.add(part(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), 0x7a4b1f, 0, 1.1, 5.1)); }
+  if (P.rent) { const s = new THREE.Group(); s.add(signBoard('CHO THUÊ · 20 XU', 3.4, 0, 2.2, 5.2), part(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), 0x7a4b1f, 0, 1.1, 5.1)); g.add(seeThrough(s, ...at(P, 0, 5.2))); }
   return g;
 }
 // What each villager's body does: the motion-capture moves (walk, carry a pole, fish, kneel at the wheel, chat…)
@@ -441,7 +442,7 @@ function yard(P, kit = false) { // kit: around the walk-in house (6 x 4.4 walls 
   const banana = new THREE.Group(); banana.position.set(-3.6 - o * 0.8, 0, -1.6);
   banana.add(part(new THREE.CylinderGeometry(0.12, 0.17, 2.2, 8), 0x8fa64a, 0, 1.1, 0));
   for (let i = 0; i < 6; i++) { const l = part(new THREE.BoxGeometry(0.42, 0.03, 1.7), i % 2 ? 0x5cbf3a : 0x4aa83a, Math.cos(i) * 0.6, 2.1, Math.sin(i) * 0.6, { outline: 0.04 }); l.rotation.set(-0.5, -i * 1.05, 0, 'YXZ'); banana.add(l); }
-  g.add(banana);
+  g.add(kit ? seeThrough(banana, ...at(P, -4.4, -1.6)) : banana);
   if (!kit) for (const x of [-1.9, -1.35]) { g.add(part(new THREE.SphereGeometry(0.34, 10, 8), 0x8a4a2a, x, 0.33, 2.55)); g.add(part(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 10), 0x5a2e1a, x, 0.66, 2.55, { outline: 0 })); } // chum: water jars by the door
   for (let i = 0; i < 6; i++) { const b = part(new THREE.SphereGeometry(0.55, 8, 6), i % 2 ? 0x4f9a3a : 0x5aa844, -2.6 + i * 1.05, 0.4, -3.0 - o * 1.2, { outline: 0.03 }); b.scale.y = 0.75; g.add(b); } // hedge behind
   return g;
@@ -501,7 +502,7 @@ const PROP = {
     g.add(signBoard('LÀNG TA', 3.8, 0, 3.7, 0));
     return g;
   },
-  sign(P) { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 6), 0x7a4b1f, 0, 1.3, 0)); g.add(signBoard(P.text, 3.2, 0, 2.4, 0)); return seeThrough(g); },
+  sign(P) { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 6), 0x7a4b1f, 0, 1.3, 0)); g.add(signBoard(P.text, 3.2, 0, 2.4, 0)); return seeThrough(g, P.x, P.z); },
   dinh: () => dinh(),
   yard(P) { const m = new THREE.Mesh(new THREE.CircleGeometry(P.size, 40), toonTex('stone', '#e9d6a8', 8)); m.rotation.x = -Math.PI / 2; m.position.y = 0.045; m.receiveShadow = true; return m; },
   'caro-table'() {
@@ -513,7 +514,7 @@ const PROP = {
     return g;
   },
   bench() { const g = new THREE.Group(); g.add(tpart(new THREE.BoxGeometry(1.8, 0.1, 0.5), 'planks', wood, 0, 0.5, 0)); for (const x of [-0.75, 0.75]) g.add(part(new THREE.BoxGeometry(0.1, 0.5, 0.45), 0x7a4b1f, x, 0.25, 0)); return g; },
-  banyan: () => seeThrough(banyan()),
+  banyan: (P) => seeThrough(banyan(), P.x, P.z),
   'oaq-board'() { const g = new THREE.Group(); g.add(tpart(new THREE.BoxGeometry(1.8, 0.1, 0.7), 'planks', wood, 0, 0.1, 0)); for (let i = 0; i < 5; i++) for (const z of [-0.15, 0.15]) g.add(part(new THREE.SphereGeometry(0.05, 6, 4), 0x777777, -0.6 + i * 0.3, 0.18, z, { outline: 0 })); return g; },
   loa() { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.1, 0.12, 6, 8), 0x8a8a8a, 0, 3, 0)); for (const r of [0.6, -0.6]) { const h = part(new THREE.ConeGeometry(0.35, 0.8, 12, 1, true), 0xdddddd, r * 0.5, 5.8, 0); h.rotation.z = r * 2.2; g.add(h); } return g; },
   well() {
@@ -592,11 +593,11 @@ const PROP = {
     if (P.rent) { g.add(signBoard('CHO THUÊ · 20 XU', 3.4, 0, 2.2, 4.6)); g.add(part(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), 0x7a4b1f, 0, 1.1, 4.5)); }
     return g;
   },
-  'build-plot'() { // fenced bare land; scaffolding while building; your house when done (see setHome)
+  'build-plot'(P) { // fenced bare land; scaffolding while building; your house when done (see setHome)
     const g = new THREE.Group();
     const soil = part(new THREE.BoxGeometry(6, 0.1, 5), 0xa77b4f, 0, 0.05, 0, { outline: 0 }); soil.receiveShadow = true; g.add(soil);
     for (const [x, z, w, d] of [[0, -2.6, 6.2, 0.12], [-3.1, 0, 0.12, 5.2], [3.1, 0, 0.12, 5.2]]) g.add(part(new THREE.BoxGeometry(w, 0.5, d), 0x9b6b3d, x, 0.4, z, { outline: 0.02 }));
-    const sign = seeThrough(signBoard('ĐẤT XÂY NHÀ · 60 XU', 3.6, 0, 2.2, 4.2)); g.add(sign); g.add(part(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), 0x7a4b1f, 0, 1.1, 4.1));
+    const sign = new THREE.Group(); sign.add(signBoard('ĐẤT XÂY NHÀ · 60 XU', 3.6, 0, 2.2, 4.2), part(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), 0x7a4b1f, 0, 1.1, 4.1)); g.add(seeThrough(sign, ...at(P, 0, 4.2)));
     const scaffold = new THREE.Group();
     for (const [x, z] of [[-2.4, -2], [2.4, -2], [-2.4, 2], [2.4, 2]]) scaffold.add(part(new THREE.CylinderGeometry(0.08, 0.08, 3.6, 6), 0xc9a04a, x, 1.8, z, { outline: 0.02 }));
     for (const y of [1.2, 2.4, 3.4]) scaffold.add(part(new THREE.BoxGeometry(5, 0.08, 0.08), 0xc9a04a, 0, y, 2, { outline: 0 }));

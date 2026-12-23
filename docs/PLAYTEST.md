@@ -116,6 +116,17 @@ Còn lại: lần mở Godot đầu tiên vẫn có vài khung khoảng 1 giây 
 | A7 | Bóng răng cưa | Bộ lọc bóng Godot bản web ở mức thấp nhất | Tăng một mức, máy mượt thì dùng bản đồ bóng 2.048 | Ảnh phóng to | Pass |
 | A8 | Godot: kéo co hai đội quay lưng vào nhau | Sai góc quay | Quay mặt vào nhau, dây ngang tay | Ảnh | Pass |
 
+## 1i. Vòng 19 (23/12): cây dừa bị cắt ngang, lá che màn hình
+| # | Việc | Nguyên nhân | Cách làm | Kiểm tra | Kết quả |
+|---|---|---|---|---|---|
+| B1 | Thân cây bị đứt khúc, tán lá vẫn đặc (cả hai bản) | Vòng 18 khoét lỗ tròn trên cây theo vị trí trên màn hình | Mỗi cây, khóm tre, tảng đá, đống rơm, biển gỗ mờ nguyên cả vật; bỏ hẳn kiểu khoét lỗ | `camera.test.js`, `run_tests.gd` (dựng lại đúng chỗ đứng trong ảnh) | Pass |
+| B2 | Còn gì khác che người chơi không | Chỉ thử với hình khối đơn giản | `tests/in_the_way.gd`: chiếu tia vào mô hình thật ở 4.000 góc, chạy trong CI | 0 góc bị che | Pass |
+| B3 | Camera bị kéo sát khi đứng cạnh đá, rơm | Coi là vật cứng | Mờ đi như cây; camera giữ một khoảng cách | Kiểm thử | Pass |
+| B4 | Vệt trắng trên cỏ | Con bướm chỉ có hai cánh trắng phẳng | Vẽ lại cánh, thân; bỏ màu trắng | Ảnh | Pass |
+| B5 | Bóng trên tường còn bậc | Bản đồ bóng 1.024 cho máy dưới 45 fps | Từ 28 fps dùng 2.048, tự quay lại nếu chậm đi | Ảnh phóng to | Pass |
+| B6 | Chữ "Vườn rau" nhỏ, lặp 4 lần; dòng hướng dẫn sát mép | Mỗi luống một nhãn, chữ cao 13 cm | Mỗi cụm một nhãn, chữ to hơn, nhà che được nhãn; dòng hướng dẫn có nền, tự ẩn sau 12 giây | Ảnh máy tính và cỡ điện thoại | Pass |
+| B7 | Tre bản Godot quá mập, che kín | Phóng to đều cả bề ngang | Thân thon như bản web | Ảnh | Pass |
+
 ## 2. Người chơi – góp ý (đối chiếu dữ liệu thị trường)
 | # | Góp ý | Dựa vào | Ưu tiên |
 |---|-------|---------|---------|
