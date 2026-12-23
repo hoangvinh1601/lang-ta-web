@@ -94,3 +94,9 @@ test('nhảy dây: who never jumps is out at the first sweep; good jumping keeps
   run(h, 8, () => { const k = h.s.phase % 1; return k > 0.8 && k < 0.86 ? { me: { move: { tap: true } } } : {}; });
   assert.ok(!h.s.out.me); assert.ok(h.players.find((p) => p.id === 'me').points >= 3);
 });
+
+test('kéo co: one mini game won counts once, however often the player says so', () => {
+  const g = createGame(makeConfig({ game: 'keo-co' }), [{ id: 'me', name: 'A' }], 3), me = g.players.find((p) => p.id === 'me');
+  g.s.next = 0; run(g, 0.2); assert.ok(tugPlayer(g, me).mini, 'a card to play');
+  run(g, 1, () => ({ me: { move: { mini: true } } })); assert.equal(me.points, 3);
+});

@@ -20,15 +20,22 @@ export function localSession(config, name) {
   };
 }
 
-// Server URL: ?server=wss://host in the page address, else the local test server.
-export const defaultServer = () => new URLSearchParams(location.search).get('server') || 'ws://localhost:8787';
+// The server to play on, from the page's address: ?server=wss://host.
+export const serverAsked = () => new URLSearchParams(location.search).get('server') || '';
 
-// The page draws what a server sends, and a link with ?server= lets anyone choose the server. Only names and
-// messages may be free text (the screens escape them); any other text has to look like an id.
-const plain = (k, v) => (typeof v === 'string' && k !== 'name' && k !== 'msg' && !/^[\w-]*$/.test(v) ? '' : v);
+// What a player reads for each thing that can go wrong with a server.
+export const SAY = {
+  'no-server': 'Không kết nối được máy chủ, xem lại địa chỉ máy chủ nhé', 'no-room': 'Không có phòng này, xem lại mã phòng nhé', full: 'Phòng đủ người rồi',
+  started: 'Phòng này đã vào chơi rồi', 'room-error': 'Phòng này gặp lỗi nên phải đóng, tạo phòng khác nhé',
+};
+
+// The page draws what a server sends, and a link with ?server= lets anyone choose the server. Only names
+// may be free text (the screens escape them); any other text has to look like an id.
+const plain = (k, v) => (typeof v === 'string' && k !== 'name' && !/^[\w-]*$/.test(v) ? '' : v);
 
 export function onlineSession(url, hello, onRoom, onError) {
-  const ws = new WebSocket(url);
+  let ws; const fail = (code) => onError(SAY[code] || 'Máy chủ không hiểu, tải lại trang rồi thử lại nhé');
+  try { ws = new WebSocket(url); } catch { fail('no-server'); return null; }
   let last = null, events = [], sentMove = '';
   const s = {
     me: null,
@@ -49,12 +56,12 @@ export function onlineSession(url, hello, onRoom, onError) {
   };
   const send = (m) => ws.readyState === 1 && ws.send(JSON.stringify(m));
   ws.onopen = () => send(hello);
-  ws.onerror = () => onError('Không kết nối được máy chủ. Máy chủ thử đã chạy chưa?');
+  ws.onerror = () => fail('no-server');
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data, plain);
     if (m.t === 'room') { s.me = m.you; s.room = m; onRoom(m); }
     if (m.t === 'state') { last = m.s ?? (last && { ...last, ...m.d }); events.push(...m.ev); } // { d } carries only what changed
-    if (m.t === 'error') onError(m.msg);
+    if (m.t === 'error') fail(m.msg);
   };
   return s;
 }

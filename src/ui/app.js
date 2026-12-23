@@ -1,6 +1,6 @@
 // The menus around the village: make your character, pick a game, pick how to play it, wait in a room. A match is play.js.
 import { STYLES, PK, GAMES, makeConfig } from '../core/modes.js';
-import { localSession, onlineSession, defaultServer } from '../net/session.js';
+import { localSession, onlineSession, serverAsked } from '../net/session.js';
 import { TUTORIAL, openTutorial } from './tutorial.js';
 import { createVillage } from './village-screen.js';
 import { createCreator } from './creator.js';
@@ -9,6 +9,7 @@ import { $, escapeHtml } from './dom.js';
 import { readyPeople } from '../render/people.js';
 import { readyWorld } from '../render/world3d.js';
 import { loadAvatar, saveAvatar, DEFAULT_AVATAR } from '../game/avatar.js';
+import { SET_XU } from '../game/life.js';
 
 // Every screen has villagers in it, so nothing is built before their models are here.
 await Promise.all([readyPeople(), readyWorld()]).catch((e) => {
@@ -37,7 +38,7 @@ function wear(av) { avatar = av; village.setAvatar(av); form.name.value = av.nam
 
 const match = createPlay({
   avatar: () => avatar, onStart: () => { lobby = null; show('play'); }, onStop: () => show('village'),
-  onWin: () => village.reward(5), onPlayed: () => village.goal('game'), // winning earns xu to spend in the village
+  onDone: (won) => village.matchDone(won), // winning earns xu to spend in the village
 });
 
 // ---------- Which game, and how ----------
@@ -50,16 +51,16 @@ for (const [id, g] of Object.entries(GAMES)) {
 
 const SOLO = ['classic', 'Đấu với máy', 'Một chọi một với máy, chọn dễ hay khó'];
 const TEAM = ['team', 'Đấu đội', 'Đội 2, 3 hay 4 người, máy chơi chỗ trống'];
-const PVP = ['classic', 'PK 1-1 với người khác', 'Tạo phòng, gửi mã cho bạn vào đấu', true];
+const PVP = serverAsked() ? [['classic', 'PK 1-1 với người khác', 'Tạo phòng, gửi mã cho bạn vào đấu', true]] : []; // no public server yet: only a link with ?server= offers it
 // Games with the 3D đối kháng yard come in three styles; the others are against the computer, in teams where the game has them, or against a friend.
 function openModes(game) {
-  if (game === 'o-an-quan' && !village.hasOaqSet()) toast(`Chơi bằng bộ sỏi mượn của Bà Năm. Nhặt đủ bộ của riêng mình (${village.oaqNeed()}) để được thưởng 10 xu.`);
+  if (game === 'o-an-quan' && !village.hasOaqSet()) toast(`Chơi bằng bộ sỏi mượn của Bà Năm. Nhặt đủ bộ của riêng mình (${village.oaqNeed()}) để được thưởng ${SET_XU} xu.`);
   pick.game = game;
   const g = GAMES[game], modes = $('#modes');
   $('#home h2').textContent = g.name;
   modes.innerHTML = '';
   const add = (name, hint, onclick, cls = '') => { const b = document.createElement('button'); b.className = cls; b.innerHTML = `${name}<small>${hint}</small>`; b.onclick = onclick; modes.append(b); };
-  for (const [style, name, hint, pvp] of g.arena ? Object.entries(STYLES).map(([id, st]) => [id, st.name, st.hint]) : g.team ? [SOLO, TEAM, PVP] : [SOLO, PVP])
+  for (const [style, name, hint, pvp] of g.arena ? Object.entries(STYLES).map(([id, st]) => [id, st.name, st.hint]) : g.team ? [SOLO, TEAM, ...PVP] : [SOLO, ...PVP])
     add(name, hint, () => { pick.style = style; pick.pk = style === 'team' ? 'team' : 'solo'; openSetup(!!pvp); });
   if (TUTORIAL[game]) add('Cách chơi', 'Xem hướng dẫn từng bước', () => openTutorial(game), 'ghost');
   show('home');
@@ -81,13 +82,13 @@ function openSetup(pvp) {
   const g = GAMES[pick.game], styled = g.arena || pick.style === 'team', levels = pick.game === 'keo-co' ? ['Dễ', 'Vừa', 'Khó'] : ['Dễ', 'Khó'];
   $('#setup-title').textContent = `${g.name} · ${styled ? STYLES[pick.style].name : pvp ? 'PK 1-1' : 'Đấu với máy'}`;
   $('#pk-field').hidden = !styled; $('#size-field').hidden = pick.style !== 'team'; $('#view-field').hidden = styled || !!g.action;
-  $('#level-field').hidden = $('#vs-bot').hidden = pvp; $('#online').open = pvp;
+  $('#level-field').hidden = $('#vs-bot').hidden = pvp; $('#online').open = pvp; $('#online').hidden = !serverAsked();
   pick.level = Math.min(pick.level, levels.length);
   seg('pk', Object.entries(PK));
   seg('teamSize', [[2, '2 vs 2'], [3, '3 vs 3'], [4, '4 vs 4']]);
   seg('view3d', [[false, 'Bàn giấy 2D'], [true, 'Bàn 3D (tay bốc, quân bay)']]);
   seg('level', levels.map((name, i) => [i + 1, name]));
-  form.server.value ||= defaultServer();
+  form.server.value ||= serverAsked();
   show('setup');
 }
 

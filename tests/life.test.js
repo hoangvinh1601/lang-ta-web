@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newLife, buy, sell, plant, harvest, plotState, fish, gift, normalizeLife, CROPS, SPOTS } from '../src/game/life.js';
+import { newLife, buy, sell, plant, harvest, plotState, fish, gift, normalizeLife, CROPS } from '../src/game/life.js';
+import { SPOTS } from '../src/game/village.js';
 import { makeRng } from '../src/core/rng.js';
 
 test('buy seeds, plant, wait, harvest, sell', () => {
@@ -60,8 +61,7 @@ test('Ô ăn quan set: pick pebble piles and big stones until you have 50 + 2', 
 });
 
 test('every spot can be reached on foot (garden, fishing, pebbles, big stones)', async () => {
-  const { stepPlayer } = await import('../src/game/village.js');
-  const { SPOT_RANGE } = await import('../src/game/life.js');
+  const { stepPlayer, SPOT_RANGE } = await import('../src/game/village.js');
   for (const s of SPOTS) {
     const ok = [0, 1, 2, 3, 4, 5, 6, 7].some((a) => {
       let p = { x: s.x + Math.cos(a * 0.785) * 6, z: s.z + Math.sin(a * 0.785) * 6, face: 0 };

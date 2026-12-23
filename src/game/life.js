@@ -1,4 +1,6 @@
-import { normalizeDaily } from './daily.js';
+import { normalizeDaily, progress } from './daily.js';
+import { read, write, known, whole, entries } from './store.js';
+import { SPOTS, HOUSES } from './village.js';
 // Village life: money (xu), a bag of items, garden plots, fishing, selling at the market, gifts.
 // Pure data so it is testable; the screen saves it on this device.
 export const ITEMS = {
@@ -17,48 +19,34 @@ export const DECOR_SLOTS = { giua: 'Giữa nhà', 'goc-trai': 'Góc trái', 'goc
 // To play Ô ăn quan you bring your own set: 50 small stones and 2 big ones.
 export const OAQ_SET = { soi: 50, 'da-quan': 2 };
 export const hasOaqSet = (l) => Object.entries(OAQ_SET).every(([k, n]) => (l.bag[k] || 0) >= n);
+export const SET_XU = 10, WIN_XU = 5; // for a full set of your own, for a match won
 const PILE_REGROW = 30; // seconds before a pebble pile can be picked again
 export const CROPS = { 'hat-rau': { grows: 'rau-muong', seconds: 40 }, 'hat-bi': { grows: 'bi-do', seconds: 90 } };
 export const SHOP = ['hat-rau', 'hat-bi', 'banh-bo', 'ban-ghe', 'chong-tre', 'ban-tho', 'tranh-dong-ho', 'binh-hoa', 'den-dau']; // what Cô Lan sells
 const FISH = [['ca-ro', 0.4], ['ca-tre', 0.25], ['ca-loc', 0.12]]; // the rest is a miss
 
-// Places to do things. kind: plot (garden), fish (riverbank / pond edge).
-export const SPOTS = [
-  ...[[-24, 18], [-21.5, 18], [-24, 20.5], [-21.5, 20.5]].map(([x, z], i) => ({ id: `plot-${i}`, kind: 'plot', x, z })),
-  { id: 'fish-river', kind: 'fish', x: 36.6, z: 24 }, { id: 'fish-pond', kind: 'fish', x: 4, z: -37.8 },
-  // pebble piles (5 sỏi each, grow back) and two big stones (1 đá quan each, once)
-  ...[[29, -5], [35.5, -13], [36.5, 9], [36.5, -24], [18, -20], [13.5, -16]].map(([x, z], i) => ({ id: `pile-${i}`, kind: 'pile', x, z })),
-  ...[[28.5, -18], [36.5, 27.5]].map(([x, z], i) => ({ id: `big-${i}`, kind: 'big', x, z })),
-  // jobs and pastimes (see jobs.js)
-  { id: 'plough', kind: 'plough', x: -36, z: 8 }, { id: 'transplant', kind: 'transplant', x: -48, z: 14 },
-  { id: 'buffalo', kind: 'ride', x: -31, z: 24.5 }, { id: 'paper', kind: 'paper', x: -4, z: 56 },
-  { id: 'dance', kind: 'dance', x: 55, z: 16 }, { id: 'catch', kind: 'catch', x: -2.6, z: -44 },
-  { id: 'rent', kind: 'rent', x: -6.2, z: 22.3 }, { id: 'build', kind: 'build', x: -31, z: -9.6 },
-];
-export const SPOT_NAME = {
-  plot: 'Vườn rau', fish: 'Câu cá', pile: 'Đống sỏi', big: 'Đá quan', plough: 'Cày ruộng', transplant: 'Cấy lúa', ride: 'Cưỡi trâu',
-  paper: 'Nhận báo đi giao', dance: 'Múa trên sân khấu', catch: 'Bắt cá bằng tay', rent: 'Nhà cho thuê', build: 'Đất xây nhà',
-};
-export const SPOT_RANGE = 1.8;
-
 export const newLife = () => ({ xu: 10, bag: { 'hat-rau': 2 }, plots: {}, friends: {}, picked: {}, home: null, route: null });
 
+const HOME = { rent: 'rent', built: 'built', build: 'built' }; // 'build': how the plot itself is called, taken for a house on it
+// Whatever was saved, by this version, an older one or by hand, comes out as a life the rules can go on with.
 export function normalizeLife(l) {
   const out = newLife();
-  if (!l || typeof l !== 'object') return out;
+  if (!l || typeof l !== 'object' || Array.isArray(l)) return out;
   const d = normalizeDaily(l.daily); if (d) out.daily = d;
-  if (Number.isFinite(l.xu) && l.xu >= 0) out.xu = Math.floor(l.xu);
+  if (Number.isFinite(l.xu) && l.xu >= 0) out.xu = whole(Math.floor(l.xu));
   out.bag = {};
-  for (const [k, v] of Object.entries(l.bag || {})) if (ITEMS[k] && Number.isInteger(v) && v > 0) out.bag[k] = v;
-  for (const [k, v] of Object.entries(l.plots || {})) if (SPOTS.some((s) => s.id === k) && CROPS[v?.seed] && Number.isFinite(v.at)) out.plots[k] = { seed: v.seed, at: v.at };
-  for (const [k, v] of Object.entries(l.friends || {})) if (Number.isInteger(v)) out.friends[k] = v;
-  for (const [k, v] of Object.entries(l.picked || {})) if (Number.isFinite(v)) out.picked[k] = v;
+  for (const [k, v] of entries(l.bag)) if (known(ITEMS, k) && whole(v)) out.bag[k] = whole(v);
+  for (const [k, v] of entries(l.plots)) if (SPOTS.some((s) => s.id === k) && known(CROPS, v?.seed) && Number.isFinite(v.at)) out.plots[k] = { seed: v.seed, at: v.at };
+  for (const [k, v] of entries(l.friends)) if (whole(v)) out.friends[k] = whole(v);
+  for (const [k, v] of entries(l.picked)) if (Number.isFinite(v)) out.picked[k] = v;
   const h = l.home;
-  if (h && (h.kind === 'rent' || h.kind === 'built') && Number.isFinite(h.at)) {
-    out.home = { kind: h.kind, at: h.at, decor: {} };
-    for (const [slot, item] of Object.entries(h.decor || {})) if (DECOR_SLOTS[slot] && ITEMS[item]?.decor === slot) out.home.decor[slot] = item;
+  if (known(HOME, h?.kind) && Number.isFinite(h.at)) {
+    out.home = { kind: HOME[h.kind], at: h.at, decor: {} };
+    for (const [slot, item] of entries(h.decor)) if (known(DECOR_SLOTS, slot) && known(ITEMS, item) && ITEMS[item].decor === slot) out.home.decor[slot] = item;
   }
-  if (Array.isArray(l.route?.left)) out.route = { left: l.route.left.filter((x) => typeof x === 'string').slice(0, 5), done: l.route.done | 0 };
+  // a paper round: only houses that still stand, and a paper in the bag for each of them
+  const left = Array.isArray(l.route?.left) ? HOUSES.map((x) => x.id).filter((id) => l.route.left.includes(id)).slice(0, 3) : [];
+  delete out.bag.bao; if (left.length) { out.route = { left, done: whole(l.route.done) }; out.bag.bao = left.length; }
   return out;
 }
 
@@ -83,8 +71,9 @@ export function pickStones(l, spot, now) {
   if (wait === Infinity) return { ok: false, reason: 'Hòn đá này nhặt rồi' };
   if (wait > 0) return { ok: false, reason: `Đống sỏi này hết rồi, ${Math.ceil(wait)} giây nữa quay lại nhé` };
   const item = spot.kind === 'big' ? 'da-quan' : 'soi', n = spot.kind === 'big' ? 1 : 5;
-  give(l, item, n); l.picked[spot.id] = now;
-  return { ok: true, item, n };
+  const had = hasOaqSet(l); give(l, item, n); l.picked[spot.id] = now;
+  const set = !had && hasOaqSet(l); if (set) l.xu += SET_XU; // the stone that completes your own set
+  return { ok: true, item, n, set };
 }
 
 export function sell(l, item) {
@@ -101,6 +90,9 @@ export function plotState(l, id, now) {
   const left = CROPS[p.seed].seconds - (now - p.at);
   return left > 0 ? { stage: 'growing', left, seed: p.seed } : { stage: 'ripe', seed: p.seed };
 }
+
+// The seed in your bag that goes into the ground next.
+export const nextSeed = (l) => Object.keys(CROPS).find((k) => l.bag[k]);
 
 export function plant(l, id, seed, now) {
   if (plotState(l, id, now).stage !== 'empty') return { ok: false, reason: 'Ô đất đang có cây' };
@@ -133,8 +125,8 @@ export function gift(l, npcId, item) {
   return { ok: true, friend: l.friends[npcId], back };
 }
 
-export const reward = (l, xu) => { l.xu += xu; };
+// A match played to its end: a win pays, and it counts for today's goals. Returns what progress() says of the goal.
+export function matchDone(l, won, day) { if (won) l.xu += WIN_XU; return progress(l, 'game', 1, day); }
 
-const KEY = 'langta.life';
-export function loadLife(storage = globalThis.localStorage) { try { return normalizeLife(JSON.parse(storage?.getItem(KEY) || 'null')); } catch { return newLife(); } }
-export function saveLife(l, storage = globalThis.localStorage) { storage?.setItem(KEY, JSON.stringify(l)); }
+export const loadLife = () => normalizeLife(read('life'));
+export const saveLife = (l) => write('life', l);

@@ -5,10 +5,10 @@ import { model, gather, piece, Batch, WIND } from './kit.js';
 import { buildWorld, buildRoom } from './world3d.js';
 import { sound } from '../ui/sound.js';
 import { chibi, animateChibi, buffalo, dog, animateBuffalo, tickHerd } from './people.js';
-import { NPCS, groundY, npcPos, activity, isMoving } from '../game/village.js';
+import { NPCS, groundY, npcPos, activity, isMoving, SPOTS } from '../game/village.js';
 import { follow, openWalls, VIEW } from '../game/camera.js';
 import { newDoor, stepDoor, facing } from '../game/door.js';
-import { SPOTS, CROPS } from '../game/life.js';
+import { CROPS } from '../game/life.js';
 
 const DARK = new THREE.Color(0x2b1d13);
 

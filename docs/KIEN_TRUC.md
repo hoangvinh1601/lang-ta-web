@@ -12,6 +12,8 @@ Mỗi tầng chỉ dùng các tầng đứng trước nó. `tests/layers.test.js
 
 `src/guard.js` nằm ngoài các tầng, chạy trước game: giữ nhịp khung hình, chọn mức đồ họa, dừng khi mất đồ họa. Bản Godot chép nguyên file này.
 
+`src/game/store.js` là chỗ duy nhất đọc và ghi dữ liệu trên máy người chơi; `normalizeLife` làm sạch mọi thứ đọc lên. `ui/input.js` (`onKey`) là chỗ duy nhất nghe phím chữ. Việc hẹn lại sau trong làng dùng `after()` của `village-screen.js`, rời làng là hết. `tests/layers.test.js` canh cả ba điều này và cấm màn hình tự sửa xu, túi, nhà. three.js nằm trong `vendor/three/`.
+
 **Dữ liệu dùng chung hai bản:** làng được viết ở `src/game/village.js`, xuất sang Godot bằng `node tools/export-village.mjs ../lang-ta-godot/assets/data/village.json`. Cảnh làng (hình, màu, chỗ đứng) xuất bằng `node tools/export-world.mjs ../lang-ta-godot`, đường đi mẫu của camera bằng `node tools/camera-trace.mjs ../lang-ta-godot/tests/camera_same_as_web.json`. Sửa ở web rồi chạy cả ba, không sửa tay bên Godot.
 
 **Camera và cửa nhà:** `game/camera.js` chọn góc bằng cách chấm điểm từng góc quanh người chơi, không làm mờ hay cắt vật nào. `game/door.js` giữ luật vào ra: ở ngoài chỉ thấy nhà kín, căn phòng chỉ hiện khi đang ở trong.

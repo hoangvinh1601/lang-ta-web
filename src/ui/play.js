@@ -3,14 +3,14 @@ import { STYLES, TEAMS, ITEMS, GAMES } from '../core/modes.js';
 import { drawBoard } from '../render/board2d.js';
 import { createFlatBoard } from './flat-board.js';
 import { HOW_TO } from './how-to.js';
-import { makeStick, steer, dragToTurn } from './input.js';
+import { makeStick, steer, dragToTurn, onKey } from './input.js';
+import { dot, resultHtml } from './result.js';
 import { $, escapeHtml } from './dom.js';
 
-const dot = (team) => `<span class="dot" style="background:${TEAMS[team]?.color}"></span>`;
 const itemName = (id) => ITEMS.find((i) => i.id === id)?.name || '';
 
-// onStop(): back to the village. onWin(), onPlayed(): what a match is worth there.
-export function createPlay({ avatar, onStart, onStop, onWin, onPlayed }) {
+// onStop(): back to the village. onDone(won): a match was played to its end.
+export function createPlay({ avatar, onStart, onStop, onDone }) {
   const stick = makeStick($('#stick')), actBtn = $('#act-btn'), howto = $('#howto');
   let run = null, canvas = $('#view');
 
@@ -96,8 +96,8 @@ export function createPlay({ avatar, onStart, onStop, onWin, onPlayed }) {
   const shove = () => { if (run?.kind === 'arena') run.session.shove(); }; // team play: knock the piece out of an opponent's hands
   const turnView = () => { const v = run?.kind === 'arena' && run.view?.view; if (v) v.firstPerson = !v.firstPerson; };
   actBtn.onclick = act; $('#drop').onclick = place; $('#shove').onclick = shove; $('#cam').onclick = turnView; $('#quit').onclick = stop;
-  addEventListener('keydown', (e) => {
-    if (!run || e.target.tagName === 'INPUT') return;
+  onKey((e) => {
+    if (!run) return;
     if (e.code === 'Space' && run.kind !== 'flat') { e.preventDefault(); act(); place(); }
     if (e.code === 'KeyF') shove();
     if (e.code === 'KeyV') turnView();
@@ -134,13 +134,9 @@ export function createPlay({ avatar, onStart, onStop, onWin, onPlayed }) {
   }
 
   function result(r, s, me) {
-    const box = $('#result'), won = me && s.winner === me.team;
-    const title = !s.winner ? 'Hòa rồi!' : won ? 'Đội bạn thắng!' : `Đội ${TEAMS[s.winner].name} thắng`;
-    const rows = [...s.players].sort((a, b) => b.points - a.points)
-      .map((p) => `<tr><td>${dot(p.team)}${escapeHtml(p.name)}${p.bot ? ' (máy)' : ''}</td><td>${p.points} điểm</td></tr>`).join('');
-    if (won) onWin();
-    onPlayed();
-    box.innerHTML = `<h3>${title}</h3>${won ? '<p>Bạn được thưởng 5 xu!</p>' : ''}<table>${rows}</table><div class="row"><button class="big" id="again">Chơi lại</button><button id="home-btn">Về làng</button></div>`;
+    const box = $('#result');
+    onDone(!!me && s.winner === me.team);
+    box.innerHTML = `${resultHtml(s, me)}<div class="row"><button class="big" id="again">Chơi lại</button><button id="home-btn">Về làng</button></div>`;
     box.hidden = false;
     $('#again').onclick = r.again || stop;
     $('#home-btn').onclick = stop;

@@ -19,11 +19,12 @@ Bản đang thử: https://hoangvinh1601.github.io/lang-ta-web/thu/ · Kiến tr
 npm install
 npm run serve      # http://localhost:8080
 npm test           # test tự động
-CHROMIUM=<chromium> node tests/perf/play.mjs web . <thư mục có node_modules>   # báo hỏng khi lúc chơi nặng lên (cần puppeteer-core)
+CHROMIUM=<chromium> node tests/perf/play.mjs web .   # báo hỏng khi lúc chơi nặng lên (cần puppeteer-core)
+CHROMIUM=<chromium> node tests/visual/press.mjs   # bấm thật vào từng nút, đếm xu và đồ
 npm run server     # máy chủ thử ws://localhost:8787
 npm run loadtest -- 400 20 10   # 400 người, 20 giây, 10% rớt mạng rồi gửi tin hỏng
 ```
-Chơi qua mạng: một người chạy `npm run server`, các bạn mở trang với `?server=ws://<địa-chỉ-máy>:8787`, chọn "Chơi với bạn qua mạng", tạo phòng rồi gửi mã. Khi có máy chủ thật chỉ cần đổi địa chỉ này.
+Chơi qua mạng: một người chạy `npm run server`, các bạn mở trang với `?server=ws://<địa-chỉ-máy>:8787`, chọn "PK 1-1 với người khác", tạo phòng rồi gửi mã. Trang mở không kèm `?server=` thì không hiện phần chơi mạng.
 
 ## Cấu trúc
 ```

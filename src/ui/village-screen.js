@@ -2,12 +2,12 @@ import { openSettings } from './settings.js';
 import { progress } from '../game/daily.js';
 // First screen: walk around the village, talk to villagers, Tí Lém opens Caro.
 import { createVillageView } from '../render/village3d.js';
-import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, walk, topSpeed, nearestNpc, activity } from '../game/village.js';
+import { NPCS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, walk, topSpeed, nearestNpc, activity, SPOTS, SPOT_RANGE } from '../game/village.js';
 import { drawMinimap } from '../render/minimap.js';
-import { keys, makeStick, steer, dragToTurn } from './input.js';
+import { keys, onKey, makeStick, steer, dragToTurn } from './input.js';
 import { GAMES } from '../core/modes.js';
 import { createJobs } from './village-jobs.js';
-import { ITEMS, SHOP, SPOTS, SPOT_RANGE, OAQ_SET, hasOaqSet, pickStones, stoneWait, loadLife, saveLife, buy, sell, plant, harvest, plotState, fish, gift, reward } from '../game/life.js';
+import { ITEMS, SHOP, OAQ_SET, SET_XU, hasOaqSet, pickStones, stoneWait, loadLife, saveLife, buy, sell, plant, nextSeed, harvest, plotState, fish, gift, matchDone } from '../game/life.js';
 import { sound, nextTrack, trackLabel } from './sound.js';
 
 const GAME_NAME = Object.fromEntries(Object.entries(GAMES).map(([k, v]) => [k, v.name]));
@@ -27,11 +27,13 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   // Village life: money, bag, garden, fishing, market, gifts (saved on this device).
   const life = loadLife(), clock = () => Date.now() / 1000; // wall clock: crops grow while you are away
   const actBtn = root.querySelector('#act'), xuChip = root.querySelector('#xu'), bagBox = root.querySelector('#bag');
-  let spot = null, extra = null, fishing = false, plotTimer = 0;
+  let spot = null, extra = null, plotTimer = 0;
+  // What was begun and has yet to happen, by the village's own time. One thing under each name; leaving the village ends them all.
+  const soon = new Map(), after = (name, secs, run) => soon.set(name, { at: s.t + secs, run });
   let xuWas = life.xu;
   const save = () => { saveLife(life); xuChip.textContent = `${life.xu} xu`; if (life.xu !== xuWas) sound('coin', 0.6); xuWas = life.xu; };
   // daily goals: count the action, say it and pay when one is done
-  const goal = (kind, by = 1) => { const r = progress(life, kind, by); if (r.xu) { setTimeout(() => say('me', r.line, 4), 1500); save(); } };
+  const paid = (r) => { if (r.xu) after('goal', 1.5, () => say('me', r.line, 4)); save(); }, goal = (kind, by = 1) => paid(progress(life, kind, by));
   save();
   const nearSpot = () => SPOTS.find((p) => Math.hypot(p.x - s.player.x, p.z - s.player.z) < SPOT_RANGE) || null;
 
@@ -39,39 +41,40 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   function spotLabel(sp) {
     if (jobs.handles(sp)) return jobs.labelFor(sp);
     if (sp.kind === 'pile' || sp.kind === 'big') { const w = stoneWait(life, sp, clock()); return w === Infinity ? 'Đã nhặt hòn này' : w > 0 ? `Sỏi mọc lại sau ${Math.ceil(w)} giây` : sp.kind === 'big' ? 'Nhặt đá quan' : 'Nhặt sỏi'; }
-    if (sp.kind === 'fish') return fishing ? 'Đang câu…' : 'Câu cá';
+    if (sp.kind === 'fish') return jobs.busy(sp.id) || 'Câu cá';
     const st = plotState(life, sp.id, clock());
     if (st.stage === 'ripe') return 'Thu hoạch';
     if (st.stage === 'growing') return `Cây đang lớn (${Math.ceil(st.left)} giây)`;
-    const seed = ['hat-rau', 'hat-bi'].find((k) => life.bag[k]);
+    const seed = nextSeed(life);
     return seed ? `Gieo ${ITEMS[seed].name.toLowerCase()}` : 'Hết hạt, ra chợ mua nhé';
   }
 
   actBtn.onclick = () => {
     if (!spot && extra) return extra.run();
     if (spot && jobs.handles(spot)) return jobs.run(spot);
-    if (!spot || fishing) return;
+    if (!spot) return;
     if (spot.kind === 'pile' || spot.kind === 'big') {
-      const had = hasOaqSet(life), r = pickStones(life, spot, clock());
+      const r = pickStones(life, spot, clock());
       if (r.ok && r.item === 'soi') goal('stones', r.n);
-      if (r.ok && !had && hasOaqSet(life)) { reward(life, 10); setTimeout(() => say('me', 'Có bộ sỏi riêng rồi, được thưởng 10 xu!', 3), 3600); }
+      if (r.set) after('set', 3.6, () => say('me', `Có bộ sỏi riêng rồi, được thưởng ${SET_XU} xu!`, 3));
       say('me', r.ok ? `Nhặt được ${r.n} ${ITEMS[r.item].name.toLowerCase()}! (${need()})${hasOaqSet(life) ? ' Đủ bộ rồi, tới Bà Năm chơi Ô ăn quan!' : ''}` : r.reason, 3.5);
       save(); return;
     }
     if (spot.kind === 'fish') {
-      fishing = true; say('me', 'Thả câu… chờ cá cắn', 2.5);
-      setTimeout(() => { fishing = false; const r = fish(life); say('me', r.ok ? `Câu được ${ITEMS[r.item].name.toLowerCase()}!` : r.reason, 3); if (r.ok) goal('fish'); save(); }, 2500);
-      return;
+      if (jobs.busy(spot.id)) return;
+      say('me', 'Thả câu… chờ cá cắn', 2.5);
+      return jobs.begin(spot.id, 2.5, 'Đang câu', () => { const r = fish(life); say('me', r.ok ? `Câu được ${ITEMS[r.item].name.toLowerCase()}!` : r.reason, 3); if (r.ok) goal('fish'); });
     }
     const st = plotState(life, spot.id, clock());
     if (st.stage === 'ripe') { const r = harvest(life, spot.id, clock()); if (r.ok) { say('me', `Thu được ${r.n} ${ITEMS[r.item].name.toLowerCase()}!`, 3); goal('harvest'); } }
-    else if (st.stage === 'empty') { const seed = ['hat-rau', 'hat-bi'].find((k) => life.bag[k]); const r = seed ? plant(life, spot.id, seed, clock()) : { ok: false, reason: 'Hết hạt rồi, ra chợ gặp Cô Lan mua nhé' }; say('me', r.ok ? 'Gieo hạt xong, chờ cây lớn nha!' : r.reason, 3); }
+    else if (st.stage === 'empty') { const seed = nextSeed(life), r = seed ? plant(life, spot.id, seed, clock()) : { ok: false, reason: 'Hết hạt rồi, ra chợ gặp Cô Lan mua nhé' }; say('me', r.ok ? 'Gieo hạt xong, chờ cây lớn nha!' : r.reason, 3); }
     save();
   };
 
-  // Bag: sell at the market, give gifts to whoever you are talking to, buy seeds from Cô Lan.
-  function openBag() {
-    const atMarket = near?.shop, friend = near && !near.shop && !activity(near, s.t).busy ? near : null;
+  // Bag: sell at the market, give gifts to whoever you are talking to, buy seeds from Cô Lan. It stays with whoever it was opened beside.
+  let beside = null;
+  function openBag(who) {
+    beside = who; const atMarket = who?.shop, friend = who && !who.shop && !activity(who, s.t).busy ? who : null;
     const items = Object.entries(life.bag);
     bagBox.innerHTML = `<h3>Túi đồ · ${life.xu} xu</h3>`
       + (items.length ? items.map(([k, n]) => `<div class="row item"><span>${ITEMS[k].name} × ${n}</span>`
@@ -88,15 +91,15 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     let r;
     if (b.dataset.buy) r = buy(life, b.dataset.buy);
     if (b.dataset.sell) r = sell(life, b.dataset.sell);
-    if (b.dataset.gift) { r = gift(life, near.id, b.dataset.gift); if (r.ok) goal('gift'); if (r.ok) say(near.id, r.back ? 'Cảm ơn cháu nhiều! Cho cháu 5 xu mua bánh nè.' : 'Ôi quý quá, cảm ơn cháu nha!', 3.5); }
+    if (b.dataset.gift) { r = gift(life, beside.id, b.dataset.gift); if (r.ok) goal('gift'); if (r.ok) say(beside.id, r.back ? 'Cảm ơn cháu nhiều! Cho cháu 5 xu mua bánh nè.' : 'Ôi quý quá, cảm ơn cháu nha!', 3.5); }
     if (r && !r.ok) say('me', r.reason, 2.5);
-    save(); openBag();
+    save(); openBag(beside);
   };
   // one panel at a time: any top button or Escape closes the open ones first
   const closePanels = () => { root.querySelectorAll('#bag, #settings').forEach((el) => { el.hidden = true; }); jobs.close(); };
   root.querySelector('.row').addEventListener('click', closePanels, true);
-  addEventListener('keydown', (e) => { if (e.code === 'Escape') closePanels(); });
-  root.querySelector('#bag-btn').onclick = openBag;
+  onKey((e) => { if (e.code === 'Escape') closePanels(); });
+  root.querySelector('#bag-btn').onclick = () => openBag(near);
   root.querySelector('#set-btn').onclick = () => openSettings(root.querySelector('#settings'));
   const jobs = createJobs({ root, s, life, say, save, goal, view, clock });
   if (at) window.langta = { s, life, jobs, save, view }; // test hook, only with ?at=x,z
@@ -106,7 +109,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   const toggleCam = () => { view.view.firstPerson = !view.view.firstPerson; camBtn.textContent = `Góc nhìn: ${view.view.firstPerson ? 'thứ 1' : 'thứ 3'}`; };
   camBtn.onclick = toggleCam;
   const musicBtn = root.querySelector('#music-btn'); musicBtn.textContent = trackLabel(); musicBtn.onclick = () => { musicBtn.textContent = nextTrack(); };
-  addEventListener('keydown', (e) => { if (running && active && !s.intro && e.code === 'KeyV') toggleCam(); });
+  onKey((e) => { if (running && active && !s.intro && e.code === 'KeyV') toggleCam(); });
   // minimap: tap to open the big map, tap again to close
   const mini = root.querySelector('#minimap');
   mini.onclick = () => mini.classList.toggle('big');
@@ -124,10 +127,10 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     if (a.busy) { say(n.id, `${n.wait} (còn ${Math.ceil(a.left)} giây)`, 3); return; }
     goal('talk');
     if (jobs.talk(n)) return; // singers sing back and forth, Ông Đồ makes poems with you
-    if (n.game === 'o-an-quan' && !hasOaqSet(life)) say(n.id, 'Chưa có sỏi thì chơi tạm bộ của bà. Nhặt đủ bộ riêng ở mấy đống sỏi ven đường với bờ sông, bà thưởng 10 xu!', 5);
+    if (n.game === 'o-an-quan' && !hasOaqSet(life)) say(n.id, `Chưa có sỏi thì chơi tạm bộ của bà. Nhặt đủ bộ riêng ở mấy đống sỏi ven đường với bờ sông, bà thưởng ${SET_XU} xu!`, 5);
     else say(n.id, pickLine(n), 5);
-    if (n.game) setTimeout(() => running && onGame(n.game), 1200);
-    if (n.shop) setTimeout(openBag, 600);
+    if (n.game) after('talk', 1.2, () => onGame(n.game));
+    if (n.shop) after('talk', 0.6, () => openBag(n));
   }
 
   talkBtn.onclick = () => near && interact(near);
@@ -137,7 +140,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   root.querySelector('#avatar-btn').onclick = onAvatar;
   quick.onclick = () => { s.intro = false; root.classList.remove('intro'); onMenu(); };
   root.querySelector('#menu-btn').onclick = onMenu;
-  addEventListener('keydown', (e) => { if (running && active && !s.intro && (e.code === 'Enter' || e.code === 'Space') && near) { e.preventDefault(); interact(near); } });
+  onKey((e) => { if (running && active && !s.intro && (e.code === 'Enter' || e.code === 'Space') && near) { e.preventDefault(); interact(near); } });
   dragToTurn(canvas, () => (s.intro ? null : view.view), (e) => {
     const id = view.pickNpc(e.clientX, e.clientY), n = NPCS.find((x) => x.id === id);
     if (!n) return;
@@ -163,6 +166,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       if (s.player.wade && s.moving && (splashT -= dt) <= 0) { sound('splash', 0.35); splashT = 0.5; }
       if (step.event?.type === 'rope') { say(step.event.npc, 'Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!', 2.5); say('me', 'Bị dây quất văng ra!', 1.5); view.shake(0.35); }
     }
+    for (const [name, x] of soon) if (s.t >= x.at) { soon.delete(name); x.run(); }
     chatter();
     // a menu over the village (character, bag, settings): redraw it about 8 times a second, not every frame, so the
     // blurred view behind and the menu's own 3D preview never ask the GPU for two full scenes at once
@@ -235,10 +239,9 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     resume() { if (running) return; running = true; root.hidden = false; keys.clear(); last = performance.now(); frame = requestAnimationFrame(tick); },
     pause() { running = false; cancelAnimationFrame(frame); root.hidden = true; },
     // false while a menu covers the village: it keeps living but ignores the player's keys
-    setActive(on) { active = on; if (!on) s.moving = false; },
+    setActive(on) { active = on; if (!on) { s.moving = false; soon.clear(); jobs.drop(); } },
     setAvatar: (av) => view.setAvatar(av),
-    reward(xu) { reward(life, xu); save(); },
-    goal,
+    matchDone: (won) => paid(matchDone(life, won)),
     hasOaqSet: () => hasOaqSet(life), oaqNeed: need, say,
   };
 }

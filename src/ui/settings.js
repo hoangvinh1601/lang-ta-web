@@ -1,16 +1,16 @@
 // Settings: music and sound volume, graphics quality, credits, version, and wiping this device's save.
-// Kept in localStorage 'langta.settings'; quality applies the next time a 3D scene is built.
+// Quality applies the next time a 3D scene is built.
 import { setVolumes } from './sound.js';
+import { read, write, wipe } from '../game/store.js';
 
-const KEY = 'langta.settings', VERSION = document.querySelector('meta[name=ban]')?.content || 'đang làm'; // tools/publish.py writes which build this is
+const VERSION = document.querySelector('meta[name=ban]')?.content || 'đang làm'; // tools/publish.py writes which build this is
 // A broken or hand-edited save falls back to the defaults, or the whole page would not start.
 function load() {
-  let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch { /* not JSON */ }
+  const s = read('settings');
   const volume = (v, usual) => (v >= 0 && v <= 1 ? Number(v) : usual);
   return { music: volume(s?.music, 0.35), sfx: volume(s?.sfx, 0.5), quality: s?.quality === 'thap' ? 'thap' : 'cao' };
 }
 export const settings = load();
-const keep = () => localStorage.setItem(KEY, JSON.stringify(settings));
 setVolumes(settings.music, settings.sfx);
 
 // Errors: keep the last few so a player can send them with a bug report.
@@ -41,14 +41,14 @@ export function openSettings(box) {
     <h3>Báo lỗi</h3>
     <textarea data-bug rows="3" placeholder="Bạn gặp lỗi gì? Đang làm gì thì bị?"></textarea>
     <div class="row"><button data-copy>Chép thông tin lỗi</button><button data-send>Gửi lên GitHub</button></div>
-    <p class="hint-small">Thông tin gửi kèm: phiên bản, trình duyệt, ${errors.length} lỗi gần nhất. Không có tên hay dữ liệu chơi của bạn.</p>
+    <p class="hint-small">Báo lỗi trên GitHub thì ai cũng đọc được, đừng ghi tên thật hay số điện thoại. Gửi kèm: phiên bản, trình duyệt, ${errors.length} lỗi gần nhất, không có dữ liệu chơi của bạn.</p>
     <div class="row"><button data-wipe>Xoá dữ liệu trên máy này</button><button class="big" data-close>Đóng</button></div>`;
   box.querySelector('select').value = guard.light ? 'thap' : settings.quality; // after lost graphics: choosing Cao tries again
   box.oninput = (e) => {
     const k = e.target.dataset.k; if (!k) return;
     settings[k] = k === 'quality' ? e.target.value : e.target.value / 100;
     if (k === 'quality' && e.target.value === 'cao') guard.reset?.();
-    setVolumes(settings.music, settings.sfx); keep();
+    setVolumes(settings.music, settings.sfx); write('settings', settings);
   };
   box.onclick = (e) => {
     if (e.target.dataset.close !== undefined) box.hidden = true;
@@ -56,8 +56,7 @@ export function openSettings(box) {
     if (e.target.dataset.copy !== undefined) navigator.clipboard?.writeText(text()).then(() => { e.target.textContent = 'Đã chép'; });
     if (e.target.dataset.send !== undefined) open(`${ISSUE}?title=${encodeURIComponent('Báo lỗi: ' + (box.querySelector('[data-bug]').value.trim().slice(0, 60) || 'trong game'))}&body=${encodeURIComponent(text())}`, '_blank', 'noopener');
     if (e.target.dataset.wipe !== undefined && confirm('Xoá nhân vật, xu và đồ đạc trên máy này?')) {
-      Object.keys(localStorage).filter((k) => k.startsWith('langta.')).forEach((k) => localStorage.removeItem(k));
-      location.reload();
+      wipe(); location.reload();
     }
   };
   box.hidden = false;

@@ -2,7 +2,7 @@
 // trees, catching fish by hand, delivering newspapers, quan họ and hát đối, poetry with Ông Đồ,
 // and having a house (rent or build, then decorate). Pure rules on the life save; the screen draws them.
 import { ITEMS, DECOR_SLOTS, give, take } from './life.js';
-import { PROPS } from './village.js';
+import { PROPS, HOUSES } from './village.js';
 
 const wait = (l, id, now, secs) => Math.max(0, secs - (now - (l.picked[id] ?? -1e9)));
 
@@ -40,7 +40,7 @@ export function grabFish(l, needle) {
 }
 
 // Newspapers: take three, drop one at each marked house, earn 2 xu each and 3 more for the round.
-export const HOUSES = PROPS.filter((p) => p.kind === 'house' && !p.rent).map((p, i) => ({ id: `house-${i}`, x: p.x, z: p.z, rot: p.rot || 0 }));
+export { HOUSES };
 export const DOOR_RANGE = 5;
 export function startRoute(l, rand = Math.random) {
   if (l.route?.left.length) return { ok: false, reason: 'Còn báo chưa giao xong' };
@@ -82,9 +82,11 @@ export function poemQuiz(rand = Math.random) {
   const options = [answer, ...pool.sort(() => rand() - 0.5).slice(0, 2)].sort(() => rand() - 0.5);
   return { first: a, second: words.map((w, j) => (j === k ? '…' : w)).join(' '), options, answer: options.indexOf(answer) };
 }
-export function answerQuiz(l, quiz, pick, xu = 3) {
-  if (pick !== quiz.answer) return { ok: false };
-  l.xu += xu; return { ok: true, xu };
+export const QUIZ_XU = 3;
+export function answerQuiz(l, quiz, pick) { // one answer to a question
+  if (quiz.done) return { ok: false };
+  quiz.done = true; if (pick !== quiz.answer) return { ok: false };
+  l.xu += QUIZ_XU; return { ok: true, xu: QUIZ_XU };
 }
 
 // A house of your own: rent the empty house (20 xu) or build on the plot (60 xu, ready in 60 s).
@@ -102,7 +104,9 @@ export function buildHouse(l, now) {
   return { ok: true };
 }
 export const buildLeft = (l, now) => (l.home?.kind === 'built' ? Math.max(0, BUILD_SECONDS - (now - l.home.at)) : 0);
-export const canEnter = (l, now) => !!l.home && buildLeft(l, now) === 0;
+// Your house, asked at the place where one is let ('rent') or built ('build'): 'free' to take, 'building', 'yours' to walk
+// into, or 'other' when you have the other kind.
+export const houseAt = (l, kind, now) => (!l.home ? 'free' : (l.home.kind === 'rent') !== (kind === 'rent') ? 'other' : buildLeft(l, now) ? 'building' : 'yours');
 // Put a piece of furniture from the bag into its place; whatever stood there goes back to the bag.
 export function decorate(l, item) {
   const slot = ITEMS[item]?.decor;

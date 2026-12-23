@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GAMES } from '../src/core/modes.js';
 import { HOW_TO } from '../src/ui/how-to.js';
+import { resultHtml } from '../src/ui/result.js';
 
 test('every game says how it is played', () => {
   assert.deepEqual(Object.keys(HOW_TO).sort(), Object.keys(GAMES).sort());
@@ -10,4 +11,11 @@ test('every game says how it is played', () => {
     assert.equal(typeof HOW_TO[id].hint, 'string', id);
     assert.equal(!!(HOW_TO[id].button && HOW_TO[id].steps?.length), !!g.action, id);
   }
+});
+
+test('the result card: names cannot carry code, and Ô ăn quan ends with the stones each side has', () => {
+  const me = { id: 'me', name: '<img src=x onerror="alert(1)">&', team: 1, points: 30 }, s = { winner: 1, players: [me, { id: 'b', name: 'Bà Năm', team: 2, points: 41, bot: true }], s: { score: { 1: 38, 2: 32 } } };
+  const html = resultHtml(s, me);
+  assert.ok(!/<img|"alert/.test(html), html); assert.match(html, /&#60;img/); assert.match(html, /Đội bạn thắng!.*5 xu.*Xanh 38 – 32 Đỏ.*ăn 41 điểm.*ăn 30 điểm/);
+  assert.doesNotMatch(resultHtml({ ...s, winner: 2 }, me), /xu/); assert.match(resultHtml({ winner: 0, players: [me], s: {} }, me), /Hòa.*>30 điểm/);
 });

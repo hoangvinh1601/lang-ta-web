@@ -2,8 +2,8 @@
 // daily goals) as JSON for the Godot build, so both builds walk the same map and play by the same numbers:
 // node tools/export-village.mjs ../lang-ta-godot/assets/data/village.json
 import { writeFileSync } from 'node:fs';
-import { PROPS, NATURE, ROADS, RIVER, RADIUS, LAND, NPCS, SPAWN, COLLIDERS, WALLED, WALL_GAP, FLOOR_Y, STEPS } from '../src/game/village.js';
-import { ITEMS, CROPS, SHOP, SPOTS, SPOT_NAME, SPOT_RANGE, OAQ_SET } from '../src/game/life.js';
+import { PROPS, NATURE, ROADS, RIVER, RADIUS, LAND, NPCS, SPAWN, COLLIDERS, WALLED, WALL_GAP, FLOOR_Y, STEPS, SPOTS, SPOT_NAME, SPOT_RANGE } from '../src/game/village.js';
+import { ITEMS, CROPS, SHOP, OAQ_SET } from '../src/game/life.js';
 import { GOALS } from '../src/game/daily.js';
 import { WORK, FRUIT_TREES, CLIMB_RANGE, CATCH_ZONE, HOUSES, DOOR_RANGE, VERSES, RENT, BUILD, BUILD_SECONDS } from '../src/game/jobs.js';
 import { DECOR_SLOTS } from '../src/game/life.js';
