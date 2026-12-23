@@ -1,0 +1,38 @@
+// Walks round every house with the camera on three sides and asks one thing: how much of the window is filled by what
+// stands nearer than you do (a roof, a wall, leaves)? The picture tour looks hard at a few chosen spots; this looks
+// quickly at hundreds, because players do not stay on the chosen ones. Anything see-through counts as open.
+//   node tests/visual/scan.mjs <out dir> [part/of]        exit 1 when one spot is over budget.json "front"
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { serve, launch, open } from './browser.mjs';
+import { HOUSES } from '../../src/game/jobs.js';
+
+const out = process.argv[2], [part, of] = (process.argv[3] || '0/1').split('/').map(Number), MOST = JSON.parse(readFileSync(new URL('budget.json', import.meta.url))).front;
+mkdirSync(out, { recursive: true });
+const spots = HOUSES.flatMap((h, i) => [0, 1, 2, 3, 4, 5].flatMap((a) => [-90, 0, 90].map((turn) => { const t = a * 60 + i * 17, r = t * Math.PI / 180; return [h.x + Math.sin(r) * 4.4, h.z + Math.cos(r) * 4.4, (t + turn) % 360]; }))).filter((_, i) => i % of === part);
+const site = await serve(), browser = await launch();
+const { page, errors } = await open(browser, `${site.url}?at=0,41`, { width: 480, height: 270, saved: { 'langta.guard': '{"level":3}', 'langta.avatar': '{"name":"Bạn"}' } });
+await page.waitForFunction(() => window.__step);
+let up = false; for (let i = 0; i < 600 && !up; i++) { up = await page.evaluate(() => { __step(2, 0); const e = document.querySelector('#enter'); if (e.disabled) return false; e.click(); return true; }); await page.waitForTimeout(50); }
+const go = (at) => page.evaluate(([x, z, yaw]) => { const { s, view } = langta; Object.assign(s.player, { x, z, face: yaw * Math.PI / 180 }); view.view.yaw = s.player.face; s.vel = { x: 0, z: 0 }; __step(60); }, at);
+const seen = [];
+for (const at of spots) {
+  await go(at);
+  seen.push([await page.evaluate(() => {
+    const { renderer, scene, camera } = __drawn, V = camera.position.constructor, W = 96, H = 54, p = langta.s.player;
+    const depth = new V(p.x, 0.9, p.z).sub(camera.position).dot(camera.getWorldDirection(new V())), was = { bg: scene.background, fog: scene.fog, far: camera.far };
+    scene.background = was.bg.clone().set(0xff00ff); scene.fog = null; camera.far = Math.max(1, depth - 0.8); camera.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = false;
+    renderer.render(scene, camera); // only what is nearer than the player, on pink
+    const g = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d'); g.drawImage(renderer.domElement, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H).data, q = new V(); let n = 0;
+    for (let i = 0; i < W * H; i++) if (255 - d[i * 4] + d[i * 4 + 1] + 255 - d[i * 4 + 2] > 230 && q.set((i % W + 0.5) / W * 2 - 1, 1 - (Math.floor(i / W) + 0.5) / H * 2, 1).unproject(camera).y > 0.3) n++; // not the ground at your feet
+    scene.background = was.bg; scene.fog = was.fog; camera.far = was.far; camera.updateProjectionMatrix();
+    return n / (W * H);
+  }), at.map((v) => +v.toFixed(1))]);
+}
+seen.sort((a, b) => b[0] - a[0]); const over = seen.filter(([c]) => c > MOST);
+for (const [i, [, at]] of over.slice(0, 3).entries()) { await go(at); writeFileSync(`${out}/che-${part}-${i}.png`, await page.screenshot()); }
+await browser.close(); site.close();
+const why = [...(over.length ? [`${over.length}/${spots.length} chỗ quanh nhà bị mái, tường hay lá phía trước che quá ${MOST * 100}% màn hình`] : []), ...(up ? [] : ['không mở được làng']), ...errors.slice(0, 3)];
+writeFileSync(`${out}/scan${part}.json`, JSON.stringify({ why, worst: seen.slice(0, 8) }, null, 1));
+for (const [c, at] of over) console.log(`HỎNG  che ${(c * 100).toFixed(0)}% ở x ${at[0]}, z ${at[1]}, hướng ${at[2]}`);
+console.log(`${spots.length} chỗ, ${over.length} chỗ bị che quá mức`); process.exit(why.length ? 1 : 0);

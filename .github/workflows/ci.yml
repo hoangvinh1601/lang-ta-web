@@ -53,6 +53,18 @@ jobs:
         timeout-minutes: 8
       - uses: actions/upload-artifact@v4
         with: { name: smooth, path: smooth, retention-days: 5 }
+  scan: # round every house: does a roof or a wall fill the window? Over the limit: can be tried, not released
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - timeout-minutes: 6
+        run: npm ci && npx playwright install --only-shell chromium
+      - run: for i in 0 1 2; do node tests/visual/scan.mjs scan $i/3 & done; wait; ls scan/scan0.json scan/scan1.json scan/scan2.json
+        timeout-minutes: 10
+      - uses: actions/upload-artifact@v4
+        with: { name: scan, path: scan, retention-days: 5 }
   look:
     needs: pictures
     runs-on: ubuntu-24.04
@@ -75,7 +87,7 @@ jobs:
         with: { name: look, path: "shots/sheet.jpg\nshots/report.json", retention-days: 14 }
   try-out:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: [rules, look, smooth]
+    needs: [rules, look, smooth, scan]
     runs-on: ubuntu-24.04
     concurrency: site
     permissions:
@@ -85,7 +97,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: smooth, path: smooth }
       - uses: actions/download-artifact@v4
+        with: { name: scan, path: scan }
+      - uses: actions/download-artifact@v4
         with: { name: look, path: look }
       - run: tools/dist.sh dist
-      - run: tools/site.sh candidate "$PWD/dist" "${GITHUB_SHA::7}" "$PWD/smooth/smooth.json"
+      - run: tools/site.sh candidate "$PWD/dist" "${GITHUB_SHA::7}" "$PWD"/{smooth/smooth,scan/scan0,scan/scan1,scan/scan2,tests/visual/owed}.json
         env: { SHEET: look/sheet.jpg, GH_TOKEN: "${{ github.token }}" }
