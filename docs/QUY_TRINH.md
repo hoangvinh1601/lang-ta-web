@@ -56,7 +56,7 @@ Làm trên nhánh riêng, lấy `main` mới nhất. Bước sau chỉ bắt đ�
 
 Mức cho phép nằm ở `tests/visual/budget.json`, các chỗ đi chụp ở `tests/visual/tour.json`. Không nới mức để cho qua; mức sai thì sửa ở một commit riêng có ghi lý do. Có lỗi hình mới ở chỗ chưa ai chụp thì thêm chỗ đó vào `tour.json`.
 
-**Cố ý đổi hình:** tải `sheet.jpg` ở mục Artifacts của lần chạy (trái: ảnh đã duyệt, phải: bây giờ). Đúng ý thì đẩy một commit có chữ `[ảnh mới]` lên nhánh: máy chụp lại, lưu ảnh duyệt mới và GitHub hiện trước/sau. Ảnh có lỗi khác thì không được duyệt. Trên `main` không duyệt được.
+**Cố ý đổi hình:** tải `sheet.jpg` ở mục Artifacts của lần chạy (trái: ảnh đã duyệt, phải: bây giờ). Đúng ý thì đẩy một commit có chữ `[ảnh mới]` lên nhánh: máy chụp lại, lưu ảnh duyệt mới và GitHub hiện trước/sau. Ảnh có lỗi khác thì không được duyệt. Trên `main` không duyệt được. Commit ảnh do máy đẩy không tự chạy kiểm: lần đẩy kế tiếp mới so với ảnh mới, xanh ở lần đó mới giao bản cho nhóm khác soát.
 
 **Đẹp hay xấu thì chủ dự án quyết**, ở lần hỏi duy nhất của vòng, trước khi lên link chính. Máy và Claude chỉ thấy lỗi. Điều chủ dự án đã chê nằm ở `tests/visual/owed.json`: đọc trước khi làm hình, kể lại khi gửi ảnh, xoá dòng sau khi bản sửa nó đã được đồng ý và phát hành.
 
