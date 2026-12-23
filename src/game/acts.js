@@ -1,10 +1,10 @@
 // What you do with your body at a place: where it stands and how it turns, second by second, which move it makes and what
-// it holds (render/tools3d.js). Plain numbers; the Godot build reads ACTS from village.json and does the same sums.
+// it holds (render/tools3d.js), and which villagers perform with you (cast). Plain numbers; the Godot build reads ACTS from village.json and does the same sums.
 export const ACTS = {
   fish: { clip: 'fish', hold: 'rod', seconds: 3, out: 0.9 },               // at the end of the pier, facing the water
   plough: { clip: 'push', hold: 'plough', out: 0.4, loop: [4.2, 1.5], speed: 1.1 }, // one furrow, round, and the next; the buffalo goes ahead
   transplant: { clip: 'plant', hold: 'seedlings', out: -1.2, speed: -0.24 },  // backwards, a tuft at every step
-  dance: { clip: 'dance', hold: 'fans' },
+  dance: { clip: 'dance', hold: 'fans', cast: ['lien-anh', 'lien-chi'] }, // on the stage, between the singers
   climb: { clip: 'climb', seconds: 3.4, out: -0.62, up: 1.3 },            // up the trunk, on the side you came from
   plot: { clip: 'plant', seconds: 1 }, harvest: { clip: 'harvest', seconds: 1 }, pile: { clip: 'pickup', seconds: 0.9 },
 };

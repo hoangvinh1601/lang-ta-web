@@ -130,6 +130,12 @@ for (const size of [[390, 844], [320, 568], [844, 390], [667, 375], [568, 320], 
   is([n, cut], [6, []], 'số trò, trò bị cắt chữ'); if (all[0] < 8 || all[2] > size[0] - 8) throw new Error(`thẻ sát mép: ${all}`);
   await g.page.evaluate(() => { document.querySelector('.intro-card').parentNode.classList.add('intro'); document.querySelectorAll('.screen').forEach((s) => { s.hidden = true; }); }); const t = await g.box('.tagline'); if (!t || t[0] < 12 || t[2] > size[0] - 12) throw new Error(`lời chào sát mép: ${t}`); await g.fits('.intro-card :is(.logo, button)');
 });
+for (const size of [[390, 844], [844, 390], [1280, 720]]) check(`múa quạt ${size[0]}x${size[1]}: thấy cả liền anh liền chị, chỉ một nút`, { life: {}, where: at('dance'), size, touch: size[0] < 1000 }, async (g) => {
+  await g.page.evaluate(() => { langta.view.view.yaw = Math.PI; }); await g.run(1.5); await g.press('#act'); await g.run(2); await g.page.evaluate(() => __step(2, 2));
+  const { all } = await bodies(g, NPCS.filter((n) => n.singing).map((n) => [n.move.x, n.move.z])), out = all.filter((b) => b[0] < 0 || b[1] < 0 || b[2] > size[0] || b[3] > size[1]);
+  is([all.length, out], [2, []], 'liền anh liền chị, ai bị cắt'); is(await g.shown('#talk'), false, 'nút nói chuyện lúc đang múa');
+  const tags = await g.page.evaluate(() => [...document.querySelectorAll('.tag')].filter((e) => !e.hidden).map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.top, r.right, r.bottom])); for (const [i, a] of tags.entries()) for (const b of tags.slice(i + 1)) if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) throw new Error('hai thẻ tên chạm nhau');
+});
 // ---------- where the games are played, and what may lie over them ----------
 // Seen on the last picture drawn: everyone in the match (feet to hat), the còn ring, your hand on the board.
 const seen = (g) => g.page.evaluate(() => {
@@ -141,13 +147,13 @@ const seen = (g) => g.page.evaluate(() => {
     top: Math.round(document.querySelector('#play .hud').getBoundingClientRect().bottom), low: row.height && row.left < innerWidth / 2 ? Math.round(row.top) : innerHeight, wide: innerWidth, words: document.querySelector('#play').innerText };
 });
 // The whole body of everyone the game has put on the green, as drawn: every joint and hat, however they lean, and those who turn the rope.
-const bodies = (g) => g.page.evaluate(() => {
+const bodies = (g, who = null) => g.page.evaluate((who) => {
   const { scene, camera } = __drawn, match = camera.parent || scene, V = camera.position.constructor, v = new V(), low = document.querySelector('#play .act-row').getBoundingClientRect(), W = innerWidth, H = innerHeight, right = low.left >= W / 2;
-  return { free: [0, document.querySelector('#play .hud').getBoundingClientRect().bottom, right ? low.left : W, low.height && !right ? low.top : H].map(Math.round), all: match.children.filter((o) => o.visible).flatMap((o) => {
+  return { free: [0, document.querySelector('#play .hud').getBoundingClientRect().bottom, right ? low.left : W, low.height && !right ? low.top : H].map(Math.round), all: match.children.filter((o) => o.visible && (!who || who.some(([x, z]) => Math.hypot(o.position.x - x, o.position.z - z) < 0.2))).flatMap((o) => {
     const b = [1e9, 1e9, -1e9, -1e9]; let skin = false; o.traverse((m) => { skin ||= m.isSkinnedMesh; });
     if (skin) o.traverseVisible((m) => { if (!m.isMesh || /Ring|Circle|Torus/.test(m.geometry.type)) return; for (let i = 0; i < m.geometry.attributes.position.count; i += 5) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).project(camera); const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } });
     return skin ? [b.map(Math.round)] : []; }) };
-});
+}, who);
 for (const [name, size] of [['cầm dọc', [390, 844]], ['cầm ngang', [844, 390]]]) for (const team of [1, 4]) check(`điện thoại ${name}, ${team} chọi ${team}: thấy trọn mọi người suốt ván`, { size, touch: true }, async (g) => {
   await g.press('#menu-btn'); const wrong = [];
   for (const game of ['Nhảy dây', 'Kéo co', 'Ném còn']) {

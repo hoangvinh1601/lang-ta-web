@@ -116,6 +116,16 @@ export function cost(list, p, yaw, tilt, d, base, best = rest(p)) {
   for (const S of list) if (S.thin && c.y < S.y1) { const x = S.x - c.x, z = S.z - c.z, n = Math.hypot(x, z), mid = (x * Math.sin(yaw) + z * Math.cos(yaw)) / n; if (n < 4.5 && mid > 0.6) trunk += Math.min(2, 2.4 / n - 0.53) * (mid > 0.88 ? 1.3 : 0.6); }
   return trunk + full * 0.22 + crossed * 0.4 + Math.abs(yaw - base) * 0.95 + Math.abs(tilt - best) * 0.9 + (1 - d / VIEW.d) * 0.9;
 }
+// How much of the others who perform with you is missing: behind a roof, behind you, or past the side of the picture.
+const TALL = 1.75, HALF = 0.7; // a head, and half a hat with its room
+export function missing(list, cast, p, yaw, tilt, d, wide) {
+  const c = spot(p, yaw, tilt, d), edge = Math.tan(VIEW.fov * Math.PI / 360) * wide; let n = 0;
+  for (const q of cast) {
+    const x = q.x - c.x, z = q.z - c.z, deep = x * Math.sin(yaw) + z * Math.cos(yaw), aside = Math.abs(z * Math.sin(yaw) - x * Math.cos(yaw));
+    if (aside < HALF || list.some((S) => !S.thin && between(S, { x: q.x, y: q.y + TALL, z: q.z }, c, 0.1))) n += 0.6;
+    n += 3 * Math.max(0, (aside + HALF) / Math.max(1, deep) / edge - 1);
+  }
+  return n; }
 const blocked = (list, c, p) => list.some((S) => !S.thin && between(S, { x: p.x, y: p.y + VIEW.eye, z: p.z }, c, 0.2));
 const far = ([o, t, d]) => Math.abs(o) * 0.95 + Math.abs(t - VIEW.tilt) * 0.9 + (1 - d / VIEW.d) * 0.9;
 const TURNS = [0, 0.3, -0.3, 0.62, -0.62, 1, -1, 1.45, -1.45, 2.1, -2.1, 2.7, -2.7], POSES = [[0, 1], [0.12, 1], [0, 0.72], [0.12, 0.76], [0.1, 0.5], [-0.3, 0.82], [-0.24, 0.55], [-0.44, 0.42], [-0.36, 0.96]];
@@ -130,8 +140,8 @@ function spring(s, k, to, time, top, dt) {
 // One step of the camera. c keeps its own state between calls; p: the player's feet {x, y, z}, speed {x, z} and, climbing, y; yaw: the
 // direction you chose; held: seconds since you last turned the view by hand. Afterwards c holds the camera's place (x, y, z),
 // what it looks at (tx, ty, tz) and its real direction (yaw). room: the building whose room you are in, if any; coming in or
-// out it starts afresh, in the dark.
-export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null } = {}) {
+// out it starts afresh, in the dark. cast: those who perform with you, where their feet are; wide: the window's width by its height.
+export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null, cast = null, wide = 1.78 } = {}) {
   const first = c.d === undefined || c.room !== room; c.room = room;
   if (first) Object.assign(c, { x: undefined, last: undefined, offV: 0, tiltV: 0, dV: 0, rush: 0, look: undefined, off: 0, tilt: VIEW.tilt, d: VIEW.d, real: VIEW.d, aim: [0, room ? ROOM.tilt : rest(doorway(p)), VIEW.d], score: 0, since: 0, sweep: 0, best: null, up: p.y, side: 0, sideFor: 9 });
   c.up += (p.y - c.up) * Math.min(1, dt * 8); // a step up onto a floor is not a jump
@@ -143,7 +153,7 @@ export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = n
     const then = (k) => ({ x: at.x + vel.x * k * 0.8, y: at.y, z: at.z + vel.z * k * 0.8 }); // where you are when that much of a swing is done
     const best = rest(at), judge = ([o, t, d], limit = Infinity) => { // limit: the best so far; what cannot beat it is not worked out. Starting afresh there is no way to go and nothing to pass
       const move = first ? 0 : Math.abs(o - c.aim[0]) * 0.22 + (Math.abs(o - c.aim[0]) > 0.7 ? 0.2 : 0) + (o * c.side < 0 ? (c.sideFor < 2.5 ? 1 : 0.3) : 0) + Math.abs(t - c.aim[1]) * 0.15, least = move + Math.abs(o) * 0.95 + Math.abs(t - best) * 0.9 + (1 - d / VIEW.d) * 0.9; if (least >= limit) return least;
-      const now = cost(list, at, yaw + o, t, d, yaw, best); if (now > 9) return now + 3; if (now + move >= limit) return now + move;
+      const now = cost(list, at, yaw + o, t, d, yaw, best) + (cast ? missing(list, cast, at, yaw + o, t, d, wide) : 0); if (now > 9) return now + 3; if (now + move >= limit) return now + move;
       let next = now; for (const q of soon) next = Math.max(next, cost(list, q, yaw + o, t, d, yaw, best)); if (next > 9) return next; // it would be lost in a moment: time to go before that happens
       const way = first || o === c.aim[0] ? 0 : [0.35, 0.7].reduce((n, k) => n + (blocked(list, spot(then(k), yaw + c.off + (o - c.off) * k, c.tilt + (t - c.tilt) * Math.min(1, k * 1.8), Math.max(2.5, c.d + (d - c.d) * k)), then(k)) ? 0.6 : 0), 0); // on the way there, while you walk on, it would run into something
       const to = spot(at, yaw + o, t, d), ex = to.x - c.x, ez = to.z - c.z, e2 = ex * ex + ez * ez; let brush = 0; // and it does not pass through a trunk to get there

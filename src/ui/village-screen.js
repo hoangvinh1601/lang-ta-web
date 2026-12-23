@@ -177,7 +177,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     // blurred view behind and the menu's own 3D preview never ask the GPU for two full scenes at once
     coveredDt += dt;
     if (active || s.intro || coveredDt > 0.12) { view.draw(s, coveredDt, !active && !s.intro); coveredDt = 0; blink.style.opacity = view.door.dark; }
-    near = s.intro || !active ? null : nearestNpc(s.player, s.t);
+    near = s.intro || !active || s.act ? null : nearestNpc(s.player, s.t);
     talkBtn.hidden = !near;
     spot = s.intro || s.player.ride ? null : nearSpot(); // on the buffalo's back there is one thing to do: get off
     extra = s.intro || spot ? null : jobs.free();
@@ -212,16 +212,19 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     root.querySelector('.bubbles').append(el); return [n.id, el];
   }));
   function placeTags() {
+    const placed = [];
     for (const [id, el] of tags) {
       const n = NPCS.find((x) => x.id === id), q = npcPos(n, s.t), a = activity(n, s.t);
       const far = Math.hypot(q.x - s.player.x, q.z - s.player.z) > 16 || bubbles.get(id)?.until > s.t;
       const p = far ? null : view.screenPos(q.x, n.bicycle ? 3.4 : 2.9, q.z);
       el.hidden = !p?.visible; if (el.hidden) continue;
       el.classList.toggle('busy', a.busy);
-      const text = a.busy ? `Đang ${n.activity.name} · ${Math.ceil(a.left)}s` : `${n.name} rảnh, lại nói chuyện`;
+      const text = a.busy ? `Đang ${n.activity.name} · ${Math.ceil(a.left)}s` : `${n.name} rảnh`;
       if (el.textContent !== text) { el.textContent = text; el.half = el.offsetWidth / 2; }
       // a name shows only whole: clear of the window's edges, the top buttons and the map
       if (p.y < 96 || p.x < el.half + 4 || p.x > innerWidth - el.half - 4 || (p.y < mini.offsetTop + mini.offsetHeight + 24 && p.x + el.half > innerWidth - mini.offsetWidth - 16)) { el.hidden = true; continue; }
+      for (const q of placed) if (Math.abs(q.x - p.x) < q.half + el.half + 4 && Math.abs(q.y - p.y) < 26) p.y = q.y - 26; // two side by side: one above the other
+      placed.push({ x: p.x, y: p.y, half: el.half });
       el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
     }
   }

@@ -157,7 +157,7 @@ export function createVillageView(place) {
         camera.position.set(p.x + fx * 0.3, p.y + 1.6, p.z + fz * 0.3); camera.lookAt(p.x + fx * 6, p.y + 1.35, p.z + fz * 6); show(p.x, p.z);
       } else {
         const sh = cam.shake > 0 ? (cam.shake -= dt, Math.sin(t * 60) * cam.shake * 0.6) : 0;
-        follow(eye, { x: p.x, y: Math.max(0, p.y), z: p.z }, cam.yaw, dt, { vel: pace, held: cam.held, room: door.room }); // p.y: on a buffalo, up a tree
+        follow(eye, { x: p.x, y: Math.max(0, p.y), z: p.z }, cam.yaw, dt, { vel: pace, held: cam.held, room: door.room, wide: camera.aspect, cast: s.act && ACTS[s.act.kind].cast?.map((id) => npcs.get(id).position) }); // p.y: on a buffalo, up a tree
         show(p.x, p.z); player.visible = !eye.close;
         camera.position.set(eye.x + sh, eye.y, eye.z); camera.lookAt(eye.tx, eye.ty, eye.tz);
       }
