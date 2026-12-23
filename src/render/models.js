@@ -178,7 +178,7 @@ export function createStage(canvas, { shadowSpan = 24, warm = false } = {}) { //
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; // richer colours, softer highlights
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(warm ? 0xf4e3c4 : 0xbfe9ff, 60, 140);
-  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 170); // nothing past the fog is drawn
+  const camera = new THREE.PerspectiveCamera(55, 1, 4.5, 170); // nothing past the fog is drawn
   const sky = new THREE.Mesh(new THREE.SphereGeometry(160, 24, 12), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
