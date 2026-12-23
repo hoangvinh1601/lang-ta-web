@@ -31,7 +31,7 @@ export function createActionView(yard, game, avatar) {
       yard.aim(from, to, all); // everyone in view
       yard.follow(0, 0, dt); yard.render();
     },
-    resize: yard.resize, dispose: yard.dispose,
+    clear: yard.clear, resize: yard.resize, dispose: yard.dispose,
   };
 }
 

@@ -14,8 +14,8 @@ const at = (id) => { const s = SPOTS.find((x) => x.id === id); return [s.x, s.z]
 const PLOT = PROPS.find((p) => p.kind === 'build-plot');
 
 // how: { life, where: [x, z], query, before }. The player stands in the village, with a character of their own.
-async function play({ life, where = [0, 30], query = '', before, saved = {}, size = [1280, 720] } = {}) {
-  const p = await open(browser, `${site.url}?at=${where}${query}`, { saved: before ? {} : { 'langta.avatar': '{"name":"An"}', 'langta.guard': '{"level":0}', ...(life ? { 'langta.life': JSON.stringify({ xu: 10, bag: {}, ...life }) } : {}), ...saved }, before, width: size[0], height: size[1] });
+async function play({ life, where = [0, 30], query = '', before, saved = {}, size = [1280, 720], touch = false } = {}) {
+  const p = await open(browser, `${site.url}?at=${where}${query}`, { saved: before ? {} : { 'langta.avatar': '{"name":"An"}', 'langta.guard': '{"level":0}', ...(life ? { 'langta.life': JSON.stringify({ xu: 10, bag: {}, ...life }) } : {}), ...saved }, before, width: size[0], height: size[1], touch });
   const { page } = p, outside = []; page.on('request', (r) => { if (!/^(http:\/\/localhost|data:|blob:)/.test(r.url())) outside.push(r.url()); });
   const go = {
     ...p, outside,
@@ -122,6 +122,33 @@ check('hết ván Caro: bảng kết quả không che bàn cờ', {}, async (g) 
 check('gửi báo lỗi thì nói rõ ai cũng đọc được', {}, async (g) => { await g.press('#set-btn'); if (!/ai cũng đọc được/.test(await g.text('#settings'))) throw new Error('chưa nói'); });
 check('xoá dữ liệu thì hỏi lại', { life: { xu: 77 } }, async (g) => {
   await g.press('#set-btn'); let asked = 0; g.page.on('dialog', (d) => { asked++; d.dismiss(); }); await g.page.click('[data-wipe]'); is([asked, (await g.life()).xu], [1, 77], 'hỏi, xu còn');
+});
+// ---------- where the games are played, and what may lie over them ----------
+// Seen on the last picture drawn: everyone in the match (feet to hat), the còn ring, your hand on the board.
+const seen = (g) => g.page.evaluate(() => {
+  __step(2, 2); const { scene, camera } = __drawn, match = camera.parent || scene, V = camera.position.constructor, px = (x, y, z) => { const p = new V(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
+  const at = (o, up = 0) => { const p = o.getWorldPosition(new V()); return px(p.x, p.y + up, p.z); }, skinned = (o) => { let y = false; o.traverse((m) => { y ||= m.isSkinnedMesh; }); return y; }, big = []; let hand = null, ring = null;
+  scene.traverse((o) => { if (o.name === 'big') big.push(o); if (o.fingers && !hand) hand = o; if (o.parent === match && o.geometry?.type === 'TorusGeometry' && o.geometry.parameters.radius < 1) ring = o; });
+  const row = document.querySelector('#play .act-row').getBoundingClientRect(), tip = hand && hand.localToWorld(new V(0, 0, -0.75));
+  return { village: big.length > 0, people: match.children.filter((o) => o.visible && skinned(o)).map((o) => [...at(o, 1.9), ...at(o)].map(Math.round)), ring: ring && at(ring, 0.6).map(Math.round), tip: tip && px(tip.x, tip.y, tip.z).map(Math.round),
+    top: Math.round(document.querySelector('#play .hud').getBoundingClientRect().bottom), low: row.height && row.left < innerWidth / 2 ? Math.round(row.top) : innerHeight, wide: innerWidth, words: document.querySelector('#play').innerText };
+});
+for (const [name, size] of [['cầm dọc', [390, 844]], ['cầm ngang', [844, 390]]]) check(`điện thoại ${name}: chơi ở sân đình thật, thẻ không che người, không nhắc phím`, { size, touch: true }, async (g) => {
+  await g.press('#menu-btn'); const wrong = [];
+  for (const [game, mode] of [['Nhảy dây', 2], ['Kéo co', 2], ['Ném còn', 1], ['Ô ăn quan', 1], ['Cờ gánh', 1], ['Caro', 2]]) {
+    await g.press(`#game-cards button:has-text("${game}")`); await g.press(`#modes button:nth-child(${mode})`); await g.press('#vs-bot'); await g.page.waitForFunction(() => { __step(1, 1); return document.querySelector('#turn').innerText || document.querySelector('#howto button')?.offsetParent; }, null, { polling: 100 });
+    const card = async () => g.page.evaluate(() => document.querySelector('#howto').innerText), how = await g.shown('#howto button') ? await card() : ''; if (how) await g.press('#howto button'); await g.run(1.2);
+    const s = await seen(g), no = (what) => wrong.push(`${game}: ${what}`);
+    if (game !== 'Caro' && !s.village) no('không ở trong làng'); if (/phím|Shift|\(F\)/.test(how + s.words)) no('nhắc tên phím');
+    if (s.ring && s.ring[1] < s.top) no(`vòng còn ở ${s.ring[1]}, thẻ tới ${s.top}`);
+    for (const [x, y, , feet] of s.people) if (x > 0 && x < s.wide && (y < s.top || feet > s.low)) no(`người từ ${y} tới ${feet}, chỗ trống từ ${s.top} tới ${s.low}`);
+    await g.press('#quit'); await g.press('#menu-btn');
+  }
+  if (wrong.length) throw new Error(wrong.join('; '));
+});
+check('bàn 3D: đầu ngón tay ở đúng chỗ đang trỏ', {}, async (g) => {
+  await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Cờ gánh")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.page.waitForFunction(() => { __step(1, 1); return document.querySelector('#turn').innerText; }, null, { polling: 100 });
+  for (const [x, y] of [[640, 400], [470, 330], [820, 560]]) { await g.page.mouse.move(x, y); await g.run(1); const { tip } = await seen(g), off = Math.hypot(tip[0] - x, tip[1] - y); if (off > 25) throw new Error(`trỏ ${x},${y} mà ngón tay ở ${tip}`); }
 });
 check('tắt nhạc thì lần sau vẫn tắt', { saved: { 'langta.music': '-1' } }, async (g) => { is(await g.text('#music-btn'), 'Nhạc: tắt', 'nút'); });
 check('trình duyệt chặn lưu dữ liệu: vẫn chơi được', { before: () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }) }, async (g) => {

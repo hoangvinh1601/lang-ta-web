@@ -5,6 +5,9 @@ export const onKey = (f) => addEventListener('keydown', (e) => { if (e.code === 
 onKey((e) => keys.add(e.code));
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
+// The names of keys in the words on the screen (<kbd>) are there for who has a keyboard: gone at the first touch, back at the next key.
+const byTouch = (on) => document.documentElement.classList.toggle('touch', on);
+byTouch(matchMedia('(hover: none)').matches); addEventListener('keydown', () => byTouch(false), true); addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') byTouch(true); }, true);
 
 export function makeStick(el) {
   const s = { x: 0, y: 0 }, knob = el.firstElementChild;

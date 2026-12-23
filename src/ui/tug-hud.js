@@ -10,7 +10,7 @@ export function createTugHud(host, session) {
   const root = el('div', 'tug', '<b class="tug-pop"></b><div class="panel tug-mini" hidden></div>'); host.append(root);
   // the bars and buttons join the match's own rows, so on a narrow window they wrap instead of lying on each other
   const top = el('div', 'tug-top', `<div class="tug-meter"><i></i><span>Đội bạn</span><span>Đội kia</span></div>
-    <p class="chip tug-how">Bấm Kéo (phím cách) đúng lúc vòng tròn khép lại: "Dô!". Mệt thì giữ Ghì (Shift) để lấy hơi.</p><p class="chip tug-feed" hidden></p>`);
+    <p class="chip tug-how">Bấm Kéo <kbd>(phím cách)</kbd> đúng lúc vòng tròn khép lại: "Dô!". Mệt thì giữ Ghì <kbd>(Shift)</kbd> để lấy hơi.</p><p class="chip tug-feed" hidden></p>`);
   const left = el('div', 'tug-left', '<p class="chip tug-role"></p><span>Hơi sức <span class="tug-breath"><i></i></span></span>');
   const act = host.querySelector('#act-btn'), row = el('div', 'tug-row', '<button class="tug-brace">Ghì</button><div class="tug-ring"><i></i><b>Dô!</b></div>');
   host.querySelector('.hud').append(top); act.before(left, row); row.firstChild.after(act);
@@ -32,7 +32,7 @@ export function createTugHud(host, session) {
     if (mini.kind === 'ghep') body = `<div class="m3">${mini.grid.flatMap((r, y) => r.map((k, x) => `<button data-x="${x}" data-y="${y}" style="background:${ITEMS[k][1]}"${sel && sel[0] === x && sel[1] === y ? ' class="on"' : ''}>${ITEMS[k][0]}</button>`)).join('')}</div>`;
     if (mini.kind === 'xep') body = `<div class="mb">${mini.mat.flatMap((r, y) => r.map((v, x) => `<button data-x="${x}" data-y="${y}" class="${v ? 'full' : ''}"></button>`)).join('')}</div>
       <div class="pieces">${mini.pieces.map((p, i) => { const w = Math.max(...p.map((c) => c[0])) + 1, h = Math.max(...p.map((c) => c[1])) + 1; return `<button data-p="${i}" class="${i === piece ? 'on' : ''}" style="grid-template-columns:repeat(${w},12px)">${Array.from({ length: w * h }, (_, k) => `<i class="${p.some((c) => c[0] === k % w && c[1] === Math.floor(k / w)) ? 'f' : ''}"></i>`).join('')}</button>`; }).join('')}</div>`;
-    if (mini.kind === 'nut') body = `<div class="knot"><i style="left:${mini.zone * 100}%;width:${mini.w * 100}%"></i><b></b></div><button class="big knot-tap">Thắt! (phím cách)</button>`;
+    if (mini.kind === 'nut') body = `<div class="knot"><i style="left:${mini.zone * 100}%;width:${mini.w * 100}%"></i><b></b></div><button class="big knot-tap">Thắt! <kbd>(phím cách)</kbd></button>`;
     const info = mini.kind === 'ghep' ? `Đã ghép ${mini.score}/3` : mini.kind === 'xep' ? (piece < 0 ? 'Chọn mảnh, rồi chọn ô' : 'Chọn ô để đặt mảnh') : `Trúng ${mini.score}/3 · trượt ${mini.miss}/3`;
     box.innerHTML = `<h3>${MINI.NAME[mini.kind]} · thêm sức kéo</h3><p class="how">${MINI.HOW[mini.kind]}</p><div class="time"><i></i></div><p>${mini.done ? (mini.ok ? 'Thành công! Thêm sức kéo' : 'Hết giờ rồi') : info}</p>${body}`;
   }

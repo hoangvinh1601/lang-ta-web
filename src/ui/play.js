@@ -53,6 +53,14 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
   }
 
   const resize = () => run?.view?.resize(innerWidth, innerHeight);
+  // How much of the window's height the words at the top and the buttons at the bottom take, looked at a few times a second.
+  function taken(r, dt) {
+    if ((r.lookT = (r.lookT || 0) - dt) <= 0) {
+      r.lookT = 0.3; const low = r.kind === 'action' && $('.act-row').getBoundingClientRect(), under = low?.height && low.left < innerWidth / 2; // in the corner of a low window they are beside the game, not under it
+      r.want = [$('#play .hud').getBoundingClientRect().bottom / innerHeight, under ? 1 - low.top / innerHeight : 0]; r.now ||= r.want;
+    }
+    r.now = r.now.map((v, i) => v + (r.want[i] - v) * Math.min(1, dt * 6)); r.view.clear?.(...r.now);
+  }
   addEventListener('resize', resize);
 
   // How to play: a card before each real-time game. A local match waits for Bắt đầu; an online room can't be paused.
@@ -71,6 +79,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
     if (!r.intro) r.session.update(dt);
     const s = r.session.state();
     if (s) {
+      taken(r, dt);
       const me = s.players.find((p) => p.id === r.session.me);
       if (r.kind === 'arena') {
         if (!r.faced && me) { r.faced = true; r.view.view.yaw = me.team === 1 ? Math.PI : 0; }

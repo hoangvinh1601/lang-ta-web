@@ -1,6 +1,6 @@
 // The villages as the first screen: Làng Ta with its sân đình, the craft road across the river,
 // Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
-import { THREE, part, createStage, giveBack, aim, bicycle } from './models.js';
+import { THREE, part, createStage, giveBack, aim, clear, bicycle } from './models.js';
 import { model, gather, piece, Batch, WIND } from './kit.js';
 import { buildWorld, buildRoom } from './world3d.js';
 import { sound } from '../ui/sound.js';
@@ -187,7 +187,7 @@ export function createVillageView(place) {
     here.position.set(x, 0, z); here.add(eye); if (inside) put(null); scene.add(here); stage.hang(where); stage.redoShadows();
     const yours = [player, mount, ...targets, ...[...plots.values()].map((p) => p.mark).filter(Boolean)]; for (const o of yours) o.visible = false;
     return {
-      scene: here, camera: eye, level: stage.level, aim: (...a) => aim(eye, ...a),
+      scene: here, camera: eye, level: stage.level, aim: (...a) => aim(eye, ...a), clear: (top, bottom) => clear(eye, ...size, top, bottom),
       follow(_x, _z, dt) { WIND.value = t += dt; folk(t, x, z); eye.getWorldPosition(v); const free = v.distanceTo(here.position) - 1; for (const g of npcs.values()) if (v.distanceTo(g.position) < free) g.visible = false; tickHerd(t); show(x, z); stage.follow(x, z, dt); },
       render: () => stage.render(eye), resize(w, h) { eye.aspect = w / h; eye.updateProjectionMatrix(); resize(w, h); },
       dispose() { giveBack(here); for (const o of yours) o.visible = true; if (inside) put(inside); stage.hang(); stage.redoShadows(); },

@@ -72,7 +72,7 @@ export function createBoard3D(yard, place, game, opts = {}) {
       yard.aim(from.set(sx, TOP + (oaq ? 4.2 : 4.6), side * (oaq ? 5.6 : 6.2)), to.set(0, TOP, side * (oaq ? 0.4 : 0.6)), corners, true);
       yard.follow(0, 0, dt); yard.render();
     },
-    resize: yard.resize, dispose: yard.dispose,
+    clear: yard.clear, resize: yard.resize, dispose: yard.dispose,
   };
 }
 
