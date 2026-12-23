@@ -20,7 +20,7 @@ else await clientsRun();
 
 async function main() {
   const PORT = 18000 + Math.floor(Math.random() * 1000);
-  const server = spawn(process.execPath, ['server/server.js'], { env: { ...process.env, PORT: String(PORT), LOADSTATS: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
+  const server = spawn(process.execPath, ['server/server.js'], { env: { ...process.env, PORT: String(PORT), LOADSTATS: '1', MAX_PER_IP: '1e5' }, stdio: ['ignore', 'pipe', 'inherit'] });
   const serverStats = [];
   server.stdout.on('data', (d) => { for (const line of String(d).split('\n')) if (line.startsWith('{')) serverStats.push(JSON.parse(line)); });
   await new Promise((res) => server.stdout.once('data', res));
