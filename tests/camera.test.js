@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { follow, sees, hit, openWalls, BUILT, SOLIDS, VIEW } from '../src/game/camera.js';
+import { follow, sees, hit, openWalls, crowded, BUILT, SOLIDS, VIEW } from '../src/game/camera.js';
 import { PROPS, RADIUS, WALLED, groundY, insideOf, stepPlayer, behindHedge } from '../src/game/village.js';
 
 const DT = 1 / 60, stand = (x, z) => { const p = stepPlayer({ x, z, face: 0 }, 0, 0, 0.01).p; return { x: p.x, y: groundY(p.x, p.z), z: p.z }; };
@@ -56,6 +56,24 @@ test('in at the door and out again: the house opens for you, and its roof never 
     const r = P.rot || 0, out = r, start = [P.x + Math.sin(r) * 9, P.z + Math.cos(r) * 9]; let was = false;
     walk(...start, out + Math.PI, 2.6, (c, at) => { assert.ok(sees(c, at) || c.room, 'going in'); was ||= !!c.room; }); assert.ok(was, `got in ${P.x},${P.z}`);
     let hidden = 0; walk(P.x, P.z, out, 2.6, (c, at) => { if (!sees(c, at)) hidden++; if (c.room) assert.equal(openWalls(c).length, 4); }); assert.ok(hidden <= 3, `hidden ${hidden} frames coming out of ${P.x},${P.z}`);
+  }
+});
+
+// The player's standing complaint: near a roof the picture must neither fill with the hat nor lose you behind a wall.
+test('going in under the eaves and along them: the camera is round in the yard already, never close behind the hat', () => {
+  let frames = 0, close = 0, hidden = 0;
+  for (const P of PROPS.filter((q) => q.kind === 'house')) for (const dir of [1, -1]) for (const [lx, lz, turn, time] of [[3.7, 2.78, 0.5, 2], [6.5, 7.5, 0.75, 2.4], [7.5, 6, 0.65, 2.6]]) {
+    const r = P.rot || 0, x = -dir * lx, look = (c, at) => { frames++; if (c.real < 3) close++; if (!sees(c, at)) hidden++; };
+    walk(P.x + x * Math.cos(r) + lz * Math.sin(r), P.z - x * Math.sin(r) + lz * Math.cos(r), r + dir * Math.PI * turn, time, look);
+  }
+  assert.ok(close <= frames * 0.002, `closer than 3 m in ${close} of ${frames} frames`); assert.ok(hidden <= frames * 0.005, `hidden in ${hidden} of ${frames} frames`);
+});
+
+test('leaving a house: its roof comes back only when it is clear of the lens', () => {
+  for (const P of PROPS.filter((q) => WALLED[q.kind])) {
+    const own = SOLIDS.filter((S) => PROPS[S.id] === P && !S.thin); let shut = 0, under = 0;
+    walk(P.x, P.z, P.rot || 0, 6, (c, at) => { if (!c.room) { shut++; if (crowded(c, at, own) > 0) under++; } });
+    assert.ok(shut > 30, `${P.kind} ${P.x},${P.z} closes again (${shut})`); assert.equal(under, 0, `${P.kind} ${P.x},${P.z}: the roof hangs in the picture for ${under} frames`);
   }
 });
 

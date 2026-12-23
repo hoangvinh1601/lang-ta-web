@@ -38,13 +38,13 @@ export const model = (n) => models.get(n);
 export function sizeOf(M) { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; M.p.forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); }); return { lo, hi }; }
 
 // ---- the one material: colours in the points, wind in the leaves, and up to five parts of a building put away (which one, how far) ----
-export const GONE = { value: Array.from({ length: 5 }, () => new THREE.Vector2()) }, WIND = { value: 0 };
+export const GONE = { value: Array.from({ length: 5 }, () => new THREE.Vector2()) }, RIDGE = { value: new THREE.Vector3() }, WIND = { value: 0 }; // RIDGE: the point the open house's roof folds into
 const inject = (wind) => (sh) => {
-  Object.assign(sh.uniforms, { GONE, WIND: wind });
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aux; uniform vec2 GONE[5]; uniform float WIND;') // aux: how far the wind moves it, which part of which building
+  Object.assign(sh.uniforms, { GONE, RIDGE, WIND: wind });
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aux; uniform vec2 GONE[5]; uniform vec3 RIDGE; uniform float WIND;') // aux: how far the wind moves it, which part of which building
     .replace('#include <begin_vertex>', `#include <begin_vertex>
 float blow = aux.x; transformed.xz += blow * .17 * vec2(sin(WIND * 1.5 + position.x * .31 + position.z * .17), cos(WIND * 1.2 + position.z * .29));
-float bit = floor(aux.y * 255. + .5); if (bit > .5) for (int i = 0; i < 5; i++) if (abs(GONE[i].x - bit) < .5) transformed.y = GONE[i].y < 1. ? mix(transformed.y, .3, GONE[i].y) : -60.; // a wall sinks into the floor`);
+float bit = floor(aux.y * 255. + .5); if (bit > .5) for (int i = 0; i < 5; i++) if (abs(GONE[i].x - bit) < .5) { if (GONE[i].y >= 1.) transformed.y = -60.; else if (i == 0) transformed = mix(transformed, RIDGE, GONE[i].y); else transformed.y = mix(transformed.y, .3, GONE[i].y); } // a wall sinks into the floor, the roof folds up into its ridge`);
 };
 const mat = clay({ vertexColors: true }, inject(WIND));
 const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); depth.onBeforeCompile = (sh) => { // shadows stand still, and are a hair slimmer than the thing, so a light stand-in never spots the full plant

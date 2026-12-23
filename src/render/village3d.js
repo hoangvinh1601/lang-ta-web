@@ -1,7 +1,7 @@
 // The villages as the first screen: Làng Ta with its sân đình, the craft road across the river,
 // Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
 import { THREE, part, createStage, buffalo, dog, bicycle, chibi, animateChibi } from './models.js';
-import { model, gather, piece, Batch, GONE, WIND } from './kit.js';
+import { model, gather, piece, Batch, GONE, RIDGE, WIND } from './kit.js';
 import { buildWorld, partCode } from './world3d.js';
 import { sound } from '../ui/sound.js';
 import { animateBuffalo, tickHerd, readyPeople } from './people.js';
@@ -56,7 +56,7 @@ export function createVillageView(canvas) {
     }
   }
 
-  let feet = 0, indoors = null, open3d;
+  let feet = 0, indoors = null, folds = false, folded = null;
   // the swing, the bell and the garden gate move; a seated player rides the swing
   function use(s, dt) {
     const was = indoors; indoors = insideOf(s.player.x, s.player.z);
@@ -132,8 +132,9 @@ export function createVillageView(canvas) {
     const full = [0, 10, 18, 28][stage.level()], mid = [8, 12, 26, 40][stage.level()], gap = (m) => { const b = m.geometry.boundingSphere; return Math.hypot(b.center.x - x, b.center.z - z) - b.radius; };
     for (const { m, cells } of live.tall) { m.visible = gap(m) > mid - (m.visible ? 2 : 0); for (const [f, light] of cells) { light.visible = !m.visible; f.visible = light.visible && gap(f) < full - (f.visible ? 0 : 2); } }
     const far = [22, 30, 40, 52][stage.level()]; for (const m of live.small) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < far; }
-    const w = c ? openWalls(c) : [], room = c?.room; if (room !== open3d) { open3d = room; stage.redoShadows(); }
-    GONE.value.forEach((g, i) => { if (!c) return g.set(0, 0); g.x = partCode(c.room, ['roof', 'right', 'left', 'front', 'back'][i]); g.y = i ? Math.max(0, Math.min(1, g.y + (w[i - 1] ? dt : -dt) * 5)) : 1; });
+    const w = c ? openWalls(c) : [], room = c?.room || null; let folding = false;
+    if (room && room !== folded) { folded = room; GONE.value.forEach((g, i) => g.set(partCode(room, ['roof', 'right', 'left', 'front', 'back'][i]), 0)); RIDGE.value.set(room.x, { house: 5, dinh: 6.6, school: 5.4 }[room.kind], room.z); }
+    GONE.value.forEach((g, i) => { const away = room && (i ? w[i - 1] : true), was = g.y; g.y = Math.max(0, Math.min(1, was + (away ? dt : -dt) * (i ? 5 : 4))); folding ||= g.y !== was; }); if (folds && !folding) stage.redoShadows(); folds = folding; // away in a quarter of a second, and back the same way
   }
 
   function screenPos(x, y, z) {
