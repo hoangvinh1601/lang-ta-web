@@ -10,7 +10,7 @@ export function createPreview(canvas) {
   camera.position.set(0, 1.6, 5.2); camera.lookAt(0, 1.05, 0);
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb8e0a0, 1.6));
   const sun = new THREE.DirectionalLight(0xfff1d6, 2); sun.position.set(2, 4, 3); scene.add(sun);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 32), new THREE.MeshBasicMaterial({ color: 0x86d86a }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 32), new THREE.MeshBasicMaterial({ color: 0x9dcf5e }));
   floor.rotation.x = -Math.PI / 2; scene.add(floor);
   let model = null, yaw = 0.3, frame = 0, t = 0, last = 0, drag = null;
   canvas.onpointerdown = (e) => { drag = e.clientX; };

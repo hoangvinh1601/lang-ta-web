@@ -36,7 +36,7 @@ const village = createVillage({ onGame: openModes, onMenu: () => show('games'), 
 function wear(av) { avatar = av; village.setAvatar(av); form.name.value = av.name; }
 
 const match = createPlay({
-  avatar: () => avatar, toast, onStart: () => { lobby = null; show('play'); }, onStop: () => show('village'),
+  avatar: () => avatar, onStart: () => { lobby = null; show('play'); }, onStop: () => show('village'),
   onWin: () => village.reward(5), onPlayed: () => village.goal('game'), // winning earns xu to spend in the village
 });
 

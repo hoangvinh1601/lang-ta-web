@@ -12,7 +12,7 @@ const SKIN = 0xffdcc0, ease = (k) => k * k * (3 - 2 * k);
 // opts.onMove(move): your hand finished a move. opts.myTurn(): true when it is your turn to play.
 export function createBoard3D(canvas, game, opts = {}) {
   const stage = createStage(canvas, { shadowSpan: 10 }), { scene, camera } = stage;
-  const ground = part(new THREE.CircleGeometry(40, 40), 0x86d86a, 0, 0, 0); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const ground = part(new THREE.CircleGeometry(40, 40), 0x9dcf5e, 0, 0, 0); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const oaq = game === 'o-an-quan';
   const bed = tpart(new THREE.BoxGeometry(oaq ? 12 : 7.4, 0.5, oaq ? 5.4 : 7.4), 'planks', '#a8743f', 0, 0.75, 0);
   scene.add(bed); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) scene.add(part(new THREE.BoxGeometry(0.4, 0.5, 0.4), 0x7a4b1f, x * (oaq ? 5.5 : 3.3), 0.25, z * (oaq ? 2.3 : 3.3)));

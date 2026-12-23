@@ -8,7 +8,7 @@ const SHIRT = { 1: 0x2f80ed, 2: 0xeb4b3d };
 
 export function createActionView(canvas, game, avatar) {
   const stage = createStage(canvas, { shadowSpan: 14 }), { scene } = stage;
-  const ground = part(new THREE.CircleGeometry(45, 40), 0x86d86a, 0, 0, 0); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const ground = part(new THREE.CircleGeometry(45, 40), 0x9dcf5e, 0, 0, 0); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   for (const [x, z, f] of [[-14, -10, palm], [13, -12, palm], [16, 4, bush], [-15, 6, haystack], [-9, -16, palm], [9, 10, bush]]) { const o = f(); o.position.set(x, 0, z); scene.add(o); }
   const view = { yaw: 0 };
   const people = new Map();
@@ -81,7 +81,7 @@ function toss(scene) {
   for (let i = 0; i < 5; i++) { const tail = part(new THREE.BoxGeometry(0.05, 0.5, 0.02), [0xffd54a, 0x3fae4f, 0x2f80ed, 0xff8fb1, 0xffffff][i], Math.cos(i) * 0.08, -0.35, Math.sin(i) * 0.08); ball.add(tail); }
   scene.add(ball); ball.visible = false;
   return {
-    dist: 9, height: 4.5, look: 3, z: 3, top: [0, R.H + 0.8, -R.D],
+    dist: 9, height: 4.5, look: 2, z: 3, top: [0, R.H + 0.8, -R.D],
     update(s, me, t, person) {
       let k1 = 0, k2 = 0;
       for (const p of s.players) {

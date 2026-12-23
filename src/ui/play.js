@@ -10,7 +10,7 @@ const dot = (team) => `<span class="dot" style="background:${TEAMS[team]?.color}
 const itemName = (id) => ITEMS.find((i) => i.id === id)?.name || '';
 
 // onStop(): back to the village. onWin(), onPlayed(): what a match is worth there.
-export function createPlay({ avatar, toast, onStart, onStop, onWin, onPlayed }) {
+export function createPlay({ avatar, onStart, onStop, onWin, onPlayed }) {
   const stick = makeStick($('#stick')), actBtn = $('#act-btn'), howto = $('#howto');
   let run = null, canvas = $('#view');
 
@@ -19,7 +19,7 @@ export function createPlay({ avatar, toast, onStart, onStop, onWin, onPlayed }) 
     stop();
     const { game, style, boardSize } = session.config, action = !!GAMES[game].action;
     const kind = action ? 'action' : GAMES[game].arena && STYLES[style].arena ? 'arena' : game !== 'caro' && view3d ? 'board' : 'flat';
-    const mine = run = { session, kind, again, view: null, tug: null, intro: action && !session.room, last: 0, frame: 0, shown: false, thrower: null, power: 0, powerT: 0 };
+    const mine = run = { session, kind, again, view: null, tug: null, intro: action && !session.room, last: 0, frame: 0, shown: false, power: 0, powerT: 0 };
     onStart();
     const fresh = canvas.cloneNode(); canvas.replaceWith(fresh); canvas = fresh; // a canvas keeps its first context for life, so every match gets a new one
     $('#result').hidden = true;
@@ -115,7 +115,6 @@ export function createPlay({ avatar, toast, onStart, onStop, onWin, onPlayed }) 
     if (s.game === 'nem-con') {
       r.powerT += dt; r.power = 0.5 + 0.5 * Math.sin(r.powerT * 1.7); $('#power b').style.left = `${r.power * 100}%`; // slow enough to aim
       const who = s.players.find((p) => p.id === s.current), mine = who && who.id === me?.id, hits = (team) => s.s.throws.filter((x) => x.team === team && x.hit).length;
-      if (who && who.id !== r.thrower) { r.thrower = who.id; if (mine) toast('Tới lượt bạn ném!'); }
       $('#power').classList.toggle('idle', !mine); actBtn.disabled = !mine && !s.over;
       info = `${mine ? '<b>Lượt của BẠN</b>: bấm Ném khi kim vào vùng xanh' : who ? `Lượt ném: ${dot(who.team)}${escapeHtml(who.name)}` : ''} · lần ${Math.floor(s.s.turn / s.players.length) + 1}/3 · trúng: Xanh ${hits(1)}, Đỏ ${hits(2)}`;
     }

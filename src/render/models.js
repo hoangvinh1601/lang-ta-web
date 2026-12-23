@@ -218,7 +218,7 @@ export function createStage(canvas, { shadowSpan = 24, warm = false, still = fal
 export function island(r, cx = 0, cz = 0) {
   const g = new THREE.Group();
   const sand = part(cyl(r + 2, r + 3.5, 1, 48), 0xf7e0a3, 0, -0.75, 0);
-  const grass = part(cyl(r, r + 1, 0.9, 48), 0x86d86a, 0, -0.45, 0);
+  const grass = part(cyl(r, r + 1, 0.9, 48), 0x9dcf5e, 0, -0.45, 0);
   sand.castShadow = grass.castShadow = false;
   g.add(sand, grass);
   g.position.set(cx, 0, cz);
