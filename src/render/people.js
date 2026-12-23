@@ -44,7 +44,7 @@ export function chibi(l = {}) {
   g.add(m, blob());
   if (l.ring != null) {
     const r = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.78, 28), new THREE.MeshBasicMaterial({ color: l.ring, side: THREE.DoubleSide }));
-    r.rotation.x = -Math.PI / 2; r.position.y = 0.04; g.add(r);
+    r.rotation.x = -Math.PI / 2; r.position.y = 0.075; g.add(r);
   }
   const mixer = new THREE.AnimationMixer(m), actions = {};
   for (const c of rig.clips) actions[c.name] = mixer.clipAction(c);

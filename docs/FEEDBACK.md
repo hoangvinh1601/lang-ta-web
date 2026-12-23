@@ -74,8 +74,8 @@ Trạng thái: **Xong** (đã kiểm) · **Một phần** · **Chưa**
 | E5 | Bản đồ nhỏ | Xong | Ảnh |
 | E6 | Sông chảy, đất tự nhiên | Xong | Ảnh |
 | E7 | Di chuyển mượt, xoay mượt, sát tường camera không nhảy lên đỉnh đầu | Xong | Test camera + tăng tốc, quay mượt; camera trượt vào chứ không nhảy lên |
-| E8 | Đồ họa ít nhất cỡ Play Together; dùng three.js cho tốt (instancing, nhân vật có hoạt ảnh, ánh sáng) | Một phần | Nhân vật Kenney có hoạt ảnh xương, trâu biết đi, cây cỏ Quaternius vẽ gộp, nắng chiều vàng; còn thiếu đồ Việt riêng (Meshy) |
-| E9 | Dùng mô hình có sẵn (Kenney, Quaternius, Polygon World) và Meshy/Tripo cho đồ Việt | Một phần | Kenney, Quaternius, Polygon World đã vào game (`docs/ASSETS.md`); Meshy/Tripo chưa |
+| E8 | Đồ họa ít nhất cỡ Play Together; dùng three.js cho tốt (instancing, nhân vật có hoạt ảnh, ánh sáng) | Một phần | Nhân vật Kenney có hoạt ảnh xương, trâu biết đi, bộ cây tự làm vẽ gộp theo ô, nắng chiều vàng |
+| E9 | Dùng mô hình có sẵn (Kenney, Quaternius, Polygon World) và Meshy/Tripo cho đồ Việt | Một phần | nguồn từng mô hình ở `docs/ASSETS.md`; nhà, cây, chùa, ruộng bậc thang nay tự làm, bỏ Polygon World vì giấy phép |
 
 ## F. Góp ý chiều 21/12
 | # | Góp ý | Trạng thái | Kiểm tra |
@@ -84,12 +84,12 @@ Trạng thái: **Xong** (đã kiểm) · **Một phần** · **Chưa**
 | F2 | Người già có râu, nếp nhăn | Xong | Ảnh Ông Tư, Ông Đồ, Bác Chài |
 | F3 | Bóng, họa tiết chỉnh chu, rõ ràng | Một phần | Bóng hết sọc, họa tiết vẽ gấp đôi độ nét; cần mô hình thật để đẹp hơn nữa |
 | F4 | Bản 3D của Cờ gánh, Ô ăn quan phải chơi bằng tay 3D như ngoài đời, không phải bấm chọn | Xong | Xem B7, B8 |
-| F5 | Chùa Một Cột, ruộng, rừng từ Polygon World | Xong | Chùa trong hồ tròn ở đầu đường đá, ruộng bậc thang đồi phía tây; test `assets.test.js` |
+| F5 | Chùa Một Cột, ruộng bậc thang, rừng | Xong | Chùa trong hồ tròn ở đầu đường đá, ruộng bậc thang đồi phía tây; test `assets.test.js` |
 
 ## G. Góp ý tối 21/12
 | # | Góp ý | Trạng thái | Kiểm tra |
 |---|---|---|---|
-| G1 | Dùng các bộ đã tải: Kenney Mini Characters, KayKit, Quaternius Farm Animals và MegaKit, Kenney RPG Audio, nhạc Pixabay | Một phần | Nhân vật, trâu, cây cỏ, sỏi, tiếng động, 6 bài nhạc đã vào; KayKit để dành (khác khung xương) |
+| G1 | Dùng các bộ đã tải: Kenney Mini Characters, KayKit, Quaternius Farm Animals và MegaKit, Kenney RPG Audio, nhạc Pixabay | Một phần | Trâu, tiếng động, 6 bài nhạc đã vào; cây cỏ và nhân vật nay tự làm; KayKit để dành (khác khung xương) |
 | G2 | Mặt nhân vật đáng sợ (mắt xếch, sọc đỏ, da xám, miệng đen) | Xong, chờ anh xem | Mặt tròn dễ thương dùng chung (`faceParts`), bỏ quai nón đỏ trước mặt, da ấm, nón không đổ bóng lên mặt; camera không lại gần quá 2,2 m. Ảnh: screenshots/r9-mat-ba-nam.jpg |
 | G3 | Hồ vuông dán trên cỏ, cầu thang chùa không khớp mặt đất | Xong, chờ anh xem | Bỏ tấm nước vuông, chùa đứng trên cột giữa hồ tròn có bờ đá; test mô hình đứng trên mặt đất. Ảnh trước và sau: r9-ao-chua-truoc.png, r9-ao-chua-sau.jpg |
 | G4 | Bố cục chưa cân đối, làm theo tranh làng quê | Xong, chờ anh xem | Lũy tre quanh làng, sân gạch/sân đất, vườn rau, chuối, chum trước mỗi nhà, đường đất nối nhà ra đường, ruộng chia bờ có kênh và cầu ván, cây đa đầu làng, vịt trong ao, đồi xa thay biển, nắng chiều. Ảnh: r9-ban-do-bo-cuc.png, r9-cong-lang-cay-da.jpg, r9-san-nha.jpg, r9-ruong-kenh.jpg |
@@ -97,3 +97,6 @@ Trạng thái: **Xong** (đã kiểm) · **Một phần** · **Chưa**
 | G6 | Bản Godot có link chơi thử | Một phần | https://hoangvinh1601.github.io/lang-ta-godot/ đã chạy (bản một luồng, không cần header đặc biệt); có Dạo làng: cùng bản đồ, nhà, cây, ruộng, dân làng đi lại như bản web (ảnh r9-godot-dao-lang.jpg). Còn thiếu mặt và nón, việc làng, trò chơi trong làng, bản đồ nhỏ, nhạc, cài đặt, lưu |
 | G7 | Rà chức năng cơ bản của game thương mại, làm vào hai bản | Một phần | docs/COMMERCIAL.md (15 mục, có nguồn). Web: thêm Cài đặt (âm lượng, đồ họa thấp, ghi công, phiên bản, xoá dữ liệu). Godot còn thiếu cài đặt, lưu, ghi công trong game |
 | G8 | Vào vai tester và người chơi, góp ý dựa trên dữ liệu thị trường | Xong | docs/PLAYTEST.md: 8 lỗi tester, 9 góp ý người chơi có nguồn |
+| H1 | Camera làm mờ hay cắt cây, nhà phía trước (23/12) | Xong, chờ duyệt ảnh | Không còn vật nào trong suốt. Camera tự tìm góc khác: tests/camera.test.js, soi 390 chỗ quanh nhà (tests/visual/scan.mjs) |
+| H2 | Đứng ngoài mà thấy bên trong nhà (23/12) | Xong, chờ duyệt ảnh | Căn phòng là chỗ riêng, đổi ngay trên bậc cửa (game/door.js); bài kiểm đi quanh, vào, ra cả 16 nhà ở hai bản |
+| H3 | Cây cối xấu (23/12) | Góc mẫu đã duyệt, cả làng chờ duyệt ảnh | Bộ cây tự làm, ba mức chi tiết, dùng chung hai bản |
