@@ -13,7 +13,7 @@ import { SPOTS, CROPS } from '../game/life.js';
 const DARK = new THREE.Color(0x2b1d13);
 
 export function createVillageView(canvas) {
-  const stage = createStage(canvas, { shadowSpan: 34, warm: true, still: true });
+  const stage = createStage(canvas, { shadowSpan: 30, warm: true, still: true });
   const { scene, camera } = stage; camera.fov = VIEW.fov; camera.near = 0.2;
   Object.defineProperty(perf, 'scene', { value: scene, configurable: true }); // for the debug console, not saved
   const npcs = new Map();
@@ -129,7 +129,7 @@ export function createVillageView(canvas) {
       } else {
         const sh = cam.shake > 0 ? (cam.shake -= dt, Math.sin(t * 60) * cam.shake * 0.6) : 0;
         follow(eye, { x: p.x, y: Math.max(0, p.y), z: p.z }, cam.yaw, dt, { vel: pace, held: cam.held, room: door.room }); // p.y: on a buffalo, up a tree
-        show(p.x, p.z);
+        show(p.x, p.z); player.visible = !eye.close;
         camera.position.set(eye.x + sh, eye.y, eye.z); camera.lookAt(eye.tx, eye.ty, eye.tz);
       }
       stage.follow(p.x + fx * 8, p.z + fz * 8, dt); // shadows where you look, not behind the camera
@@ -146,7 +146,7 @@ export function createVillageView(canvas) {
   // Plants far off are drawn light, small ones not at all. In a room, the walls between you and the camera are left out, whole.
   function show(x, z) {
     if (room) { const w = view.firstPerson ? [] : openWalls(eye); room.userData.walls.forEach((o, i) => { o.visible = !w[i]; }); return; }
-    const full = [0, 3, 18, 28][stage.level()], mid = [8, 12, 26, 40][stage.level()], gap = (m) => { const b = m.geometry.boundingSphere; return Math.hypot(b.center.x - x, b.center.z - z) - b.radius; };
+    const full = [0, 3, 16, 24][stage.level()], mid = [8, 12, 26, 40][stage.level()], gap = (m) => { const b = m.geometry.boundingSphere; return Math.hypot(b.center.x - x, b.center.z - z) - b.radius; };
     for (const { m, cells } of live.tall) { m.visible = gap(m) > mid - (m.visible ? 2 : 0); for (const [f, light] of cells) { light.visible = !m.visible; f.visible = light.visible && gap(f) < full - (f.visible ? 0 : 2); } }
     const far = [18, 24, 40, 52][stage.level()]; for (const m of live.small) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < far; }
   }
