@@ -1,13 +1,16 @@
 // The villages as the first screen: Làng Ta with its sân đình, the craft road across the river,
 // Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
 import { THREE, part, createStage, buffalo, dog, bicycle, chibi, animateChibi } from './models.js';
-import { model, gather, piece, Batch, GONE, RIDGE, WIND } from './kit.js';
-import { buildWorld, partCode } from './world3d.js';
+import { model, gather, piece, Batch, WIND } from './kit.js';
+import { buildWorld, buildRoom } from './world3d.js';
 import { sound } from '../ui/sound.js';
 import { animateBuffalo, tickHerd, readyPeople } from './people.js';
-import { NPCS, insideOf, groundY, npcPos, activity, isMoving } from '../game/village.js';
+import { NPCS, groundY, npcPos, activity, isMoving } from '../game/village.js';
 import { follow, openWalls, VIEW } from '../game/camera.js';
+import { newDoor, stepDoor, facing } from '../game/door.js';
 import { SPOTS, CROPS } from '../game/life.js';
+
+const DARK = new THREE.Color(0x2b1d13);
 
 export function createVillageView(canvas) {
   const stage = createStage(canvas, { shadowSpan: 34, warm: true, still: true });
@@ -56,11 +59,22 @@ export function createVillageView(canvas) {
     }
   }
 
-  let feet = 0, indoors = null, folds = false, folded = null;
+  let feet = 0;
+  // A house is always a closed house; its room is a place of its own (game/door.js). In the dark blink on the threshold the
+  // whole village is put away and the room stands there alone, or the other way round.
+  const door = newDoor(), rooms = new Map(); let room = null, outside = [], sky = null;
+  function goThrough(P, left) {
+    sound('door', 0.25); view.yaw = cam.yaw = facing(P || left);
+    if (room) { room.visible = false; for (const o of outside) o.visible = true; scene.background = sky; room = null; }
+    if (P) {
+      if (!rooms.has(P)) { rooms.set(P, buildRoom(P)); scene.add(rooms.get(P)); }
+      outside = scene.children.filter((o) => o.visible && !o.isLight && o !== player && o !== rooms.get(P)); for (const o of outside) o.visible = false;
+      sky = scene.background; scene.background = DARK; room = rooms.get(P); room.visible = true;
+    }
+    stage.indoors(!!P);
+  }
   // the swing, the bell and the garden gate move; a seated player rides the swing
   function use(s, dt) {
-    const was = indoors; indoors = insideOf(s.player.x, s.player.z);
-    if (indoors !== was && indoors) sound('door', 0.25);
     for (const w of live.swings) {
       const on = s.seat?.P === w.P && s.seat.kind === 'swing';
       if (on && !w.pushed) { w.v = 1.4; w.pushed = true; } if (!on) w.pushed = false;
@@ -74,8 +88,10 @@ export function createVillageView(canvas) {
     for (const g of live.gates) { const near = Math.hypot(s.player.x - g.x, s.player.z - g.z) < 2.4; g.a += ((near ? 1.6 : 0) - g.a) * Math.min(1, dt * 4); g.hinge.rotation.y = g.a; }
   }
   function draw(s, dt, covered = false) { // covered: a menu is over the village, drawn a few times a second only
-    const t = s.t;
+    const t = s.t, left = door.room, pace = s.moving && !s.seat ? { x: s.vel.x * (s.speed || 0), z: s.vel.z * (s.speed || 0) } : undefined;
+    if (!s.intro && open && stepDoor(door, s.player, pace || { x: 0, z: 0 }, dt)) goThrough(door.room, left);
     for (const n of NPCS) {
+      if (room) break;
       const g = npcs.get(n.id), q = npcPos(n, t), moving = isMoving(n, t), busy = activity(n, t).busy;
       // only draw villagers near the player: the map is large
       g.visible = Math.hypot(q.x - s.player.x, q.z - s.player.z) < [26, 32, 40, 46][stage.level()];
@@ -95,25 +111,25 @@ export function createVillageView(canvas) {
     if (s.seat?.face != null) cam.face = s.seat.face;
     player.position.set(s.player.x, y, s.player.z); player.rotation.y = cam.face;
     animateChibi(player, t, s.moving && !s.seat, s.working ? 'interact-right' : s.player.ride || s.seat ? 'sit' : null, s.speed || 0);
-    mount.visible = !!s.player.ride; mount.position.set(s.player.x, 0, s.player.z); mount.rotation.y = cam.face;
+    mount.visible = !!s.player.ride && !room; mount.position.set(s.player.x, 0, s.player.z); mount.rotation.y = cam.face;
     animateBuffalo(mount, s.moving); tickHerd(t);
     for (const b of targets) { b.rotation.y = t * 2; b.position.y = 7 + Math.sin(t * 3) * 0.3; }
     if (s.intro) {
       const a = t * 0.1;
       camera.position.set(Math.cos(a) * 46, 26, 10 + Math.sin(a) * 46);
       camera.lookAt(0, 0, 4);
-      stage.follow(0, 4, dt); show(null, 0, 4);
+      stage.follow(0, 4, dt); show(0, 4);
     } else {
       const was = cam.yaw; cam.yaw += angleDiff(view.yaw, cam.yaw) * Math.min(1, dt * 12); // drag turns ease in
       cam.held = Math.abs(angleDiff(cam.yaw, was)) > 2e-3 ? 0 : (cam.held ?? 9) + dt; if (!cam.held && Math.abs(eye.off) > 0.01) settle();
       const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), p = player.position;
       player.visible = !view.firstPerson;
       if (view.firstPerson) {
-        camera.position.set(p.x + fx * 0.3, p.y + 1.6, p.z + fz * 0.3); camera.lookAt(p.x + fx * 6, p.y + 1.35, p.z + fz * 6); show(null, p.x, p.z);
+        camera.position.set(p.x + fx * 0.3, p.y + 1.6, p.z + fz * 0.3); camera.lookAt(p.x + fx * 6, p.y + 1.35, p.z + fz * 6); show(p.x, p.z);
       } else {
         const sh = cam.shake > 0 ? (cam.shake -= dt, Math.sin(t * 60) * cam.shake * 0.6) : 0;
-        follow(eye, { x: p.x, y: Math.max(0, p.y), z: p.z }, cam.yaw, dt, { vel: s.moving && !s.seat ? { x: s.vel.x * (s.speed || 0), z: s.vel.z * (s.speed || 0) } : undefined, held: cam.held }); // p.y: on a buffalo, up a tree
-        show(eye.room ? eye : null, p.x, p.z, dt);
+        follow(eye, { x: p.x, y: Math.max(0, p.y), z: p.z }, cam.yaw, dt, { vel: pace, held: cam.held, room: door.room }); // p.y: on a buffalo, up a tree
+        show(p.x, p.z);
         camera.position.set(eye.x + sh, eye.y, eye.z); camera.lookAt(eye.tx, eye.ty, eye.tz);
       }
       stage.follow(p.x + fx * 8, p.z + fz * 8, dt); // shadows where you look, not behind the camera
@@ -127,17 +143,16 @@ export function createVillageView(canvas) {
     Object.assign(perf, { calls: inf.render.calls, tris: inf.render.triangles, geos: inf.memory.geometries, pr: stage.renderer.getPixelRatio(), objects: scene.children.length });
   }
 
-  // Indoors the roof and the walls on the camera's side are put away, whole; plants far off are drawn light, small ones not at all.
-  function show(c, x, z, dt = 1) {
+  // Plants far off are drawn light, small ones not at all. In a room, the walls between you and the camera are left out, whole.
+  function show(x, z) {
+    if (room) { const w = view.firstPerson ? [] : openWalls(eye); room.userData.walls.forEach((o, i) => { o.visible = !w[i]; }); return; }
     const full = [0, 10, 18, 28][stage.level()], mid = [8, 12, 26, 40][stage.level()], gap = (m) => { const b = m.geometry.boundingSphere; return Math.hypot(b.center.x - x, b.center.z - z) - b.radius; };
     for (const { m, cells } of live.tall) { m.visible = gap(m) > mid - (m.visible ? 2 : 0); for (const [f, light] of cells) { light.visible = !m.visible; f.visible = light.visible && gap(f) < full - (f.visible ? 0 : 2); } }
     const far = [22, 30, 40, 52][stage.level()]; for (const m of live.small) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < far; }
-    const w = c ? openWalls(c) : [], room = c?.room || null; let folding = false;
-    if (room && room !== folded) { folded = room; GONE.value.forEach((g, i) => g.set(partCode(room, ['roof', 'right', 'left', 'front', 'back'][i]), 0)); RIDGE.value.set(room.x, { house: 5, dinh: 6.6, school: 5.4 }[room.kind], room.z); }
-    GONE.value.forEach((g, i) => { const away = room && (i ? w[i - 1] : true), was = g.y; g.y = Math.max(0, Math.min(1, was + (away ? dt : -dt) * (i ? 5 : 4))); folding ||= g.y !== was; }); if (folds && !folding) stage.redoShadows(); folds = folding; // away in a quarter of a second, and back the same way
   }
 
   function screenPos(x, y, z) {
+    if (room && Math.hypot(x - player.position.x, z - player.position.z) > 0.5) return { x: 0, y: 0, visible: false }; // the village is not there
     v.set(x, y, z).project(camera);
     const r = canvas.getBoundingClientRect();
     return { x: (v.x + 1) / 2 * r.width, y: (1 - v.y) / 2 * r.height, visible: v.z < 1 && Math.abs(v.x) < 1.1 };
@@ -154,11 +169,11 @@ export function createVillageView(canvas) {
   // The angle the camera found by itself becomes yours: when you set off, or take the view in hand, nothing jumps.
   function settle() { const o = eye.off || 0; view.yaw += o; cam.yaw += o; if (eye.last !== undefined) { eye.last += o; eye.off = eye.offV = 0; eye.aim = [0, eye.aim[1], eye.aim[2]]; } }
 
-  return { opened, settle, draw, resize: stage.resize, dispose: stage.dispose, view, screenPos, pickNpc, setAvatar, updatePlots, setTargets, setHome, shake: (k) => { cam.shake = k; } };
+  return { opened, settle, draw, resize: stage.resize, dispose: stage.dispose, view, door, screenPos, pickNpc, setAvatar, updatePlots, setTargets, setHome, shake: (k) => { cam.shake = k; } };
 }
 
 // Props that belong to a villager's activity. The returned function animates them; busy = working now.
-function extras(n, g, c) {
+export function extras(n, g, c) {
   const { arms } = c.userData;
   if (n.buffalo) {
     const b = buffalo(); b.position.z = 1.9; g.add(b);

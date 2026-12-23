@@ -145,14 +145,16 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     if (Math.hypot(q.x - s.player.x, q.z - s.player.z) < 6) interact(n); else say(n.id, 'Lại đây chơi nè!', 2.5);
   });
 
-  let splashT = 0, coveredDt = 0;
+  let splashT = 0, coveredDt = 0; const blink = root.querySelector('.blink');
   function tick(now) {
     if (!running) return;
     const dt = Math.min(0.1, (now - last) / 1000 || 0);
     last = now; s.t += dt;
     if (!s.intro && active) {
-      let [mx, mz] = steer(view.view, stick, dt);
-      const going = Math.hypot(mx, mz) > 0.05; if (going && !s.going) { view.settle(); [mx, mz] = steer(view.view, stick, 0); } s.going = going; // set off the way the picture shows; from then on your direction holds, whatever the camera does
+      const raw = steer({ yaw: 0 }, stick, 0); if (view.door.room !== s.room) { s.room = view.door.room; if (Math.hypot(...raw) > 0.05) s.keep = { yaw: s.yaw, raw }; } // through a door the picture turns, your steps do not: until you press another way
+      if (s.keep && Math.hypot(raw[0] - s.keep.raw[0], raw[1] - s.keep.raw[1]) > 0.3) s.keep = null;
+      let [mx, mz] = steer(view.view, stick, dt); s.yaw = s.keep ? s.keep.yaw : view.view.yaw; if (s.keep) [mx, mz] = steer({ yaw: s.keep.yaw }, stick, 0);
+      const going = Math.hypot(mx, mz) > 0.05; if (going && !s.going && !s.keep) { view.settle(); [mx, mz] = steer(view.view, stick, 0); } s.going = going; // set off the way the picture shows; from then on your direction holds, whatever the camera does
       // ease into and out of a walk instead of starting and stopping dead
       const k = Math.min(1, dt * (Math.hypot(mx, mz) > 0.05 ? 10 : 14));
       s.vel.x += (mx - s.vel.x) * k; s.vel.z += (mz - s.vel.z) * k;
@@ -169,7 +171,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     // a menu over the village (character, bag, settings): redraw it about 8 times a second, not every frame, so the
     // blurred view behind and the menu's own 3D preview never ask the GPU for two full scenes at once
     coveredDt += dt;
-    if (active || s.intro || coveredDt > 0.12) { view.draw(s, coveredDt, !active && !s.intro); coveredDt = 0; }
+    if (active || s.intro || coveredDt > 0.12) { view.draw(s, coveredDt, !active && !s.intro); coveredDt = 0; blink.style.opacity = view.door.dark; }
     near = s.intro || !active ? null : nearestNpc(s.player, s.t);
     talkBtn.hidden = !near;
     spot = s.intro ? null : nearSpot();

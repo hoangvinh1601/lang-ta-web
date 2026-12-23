@@ -3,11 +3,11 @@
 // How it stays calm: it looks half a second ahead of your steps, moves on soft springs, stays with an angle that works,
 // and gives way at once when you turn the view by hand. Your walking direction is not its business (ui/input.js).
 // Pure numbers, tested without a screen; the Godot build reads SOLIDS from village.json and does the same sums.
-import { PROPS, NATURE, WALLED, insideOf, bedSide } from './village.js';
+import { PROPS, NATURE, WALLED, bedSide } from './village.js';
 import { SPOTS } from './life.js';
 
 export const VIEW = { d: 8.4, tilt: 0.6, eye: 1.3, fov: 50, near: 0.45 }; // metres back, looking down 34°, height of the look-at point, lens, how close to a solid
-export const ROOM = { d: 7, tilt: 0.92 };                                 // in a house: from above, its roof and the walls on your side put away
+export const ROOM = { d: 7, tilt: 0.92 };                                 // in a room (game/door.js): from above, over the walls on your side
 
 // ---- what the camera must mind: convex shapes given by planes [nx, ny, nz, c] (inside: n·p <= c) and upright cylinders
 const local = (P, ox, oz) => { const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0); return [P.x + ox * c + oz * s, P.z - ox * s + oz * c, c, s]; };
@@ -84,7 +84,9 @@ const between = (S, a, b, m) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - 
 const inside = (S, c, m) => (S.h ? S.h.every(([x, y, z, k]) => x * c.x + y * c.y + z * c.z - k < m) : Math.hypot(c.x - S.x, c.z - S.z) < S.r + m && c.y > S.y0 - m && c.y < S.y1 + m);
 const BODY = [[1.75, 0], [0.95, 0.38], [0.95, -0.38], [0.2, 0]]; // what must be seen of you: [height, to the side] of hat, both arms, feet
 const spot = (p, yaw, tilt, d) => ({ x: p.x - Math.sin(yaw) * Math.cos(tilt) * d, y: p.y + VIEW.eye + Math.sin(tilt) * d, z: p.z - Math.cos(yaw) * Math.cos(tilt) * d });
-const nearBy = (p, own) => SOLIDS.filter((S) => (S.x - p.x) ** 2 + (S.z - p.z) ** 2 < (VIEW.d + S.r + 2) ** 2 && (!own || PROPS[S.id] !== own));
+const nearBy = (p, room) => (room ? [] : SOLIDS.filter((S) => (S.x - p.x) ** 2 + (S.z - p.z) ** 2 < (VIEW.d + S.r + 2) ** 2)); // in a room there is nothing but the room
+// In a doorway you are seen through it, though the camera's simple house has none: it takes you as standing just in front.
+const doorway = (p) => { for (const P of PROPS) { const W = WALLED[P.kind]; if (!W || Math.abs(p.x - P.x) > 7 || Math.abs(p.z - P.z) > 7) continue; const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0), dx = p.x - P.x, dz = p.z - P.z, z = dx * s + dz * c, over = W.d / 2 + 0.32 - z; if (over > 0 && over < W.d && Math.abs(dx * c - dz * s) < W.door / 2 + 0.3) return { x: p.x + s * over, y: p.y, z: p.z + c * over }; } return p; };
 
 // How bad the view from this angle is. 0: the usual place with nothing near; 10 or more: you are hidden or the camera is in something.
 const RAYS = []; // across the picture, for "something large hangs in front": [to the side, up] at the edges and corners
@@ -92,8 +94,8 @@ for (const x of [-0.45, 0, 0.45]) for (const y of [-0.49, -0.3, 0, 0.38]) if (x 
 const through = (yaw, tilt, a, b) => { // the direction in which the camera sees the point (a, b) of the picture, -0.5 to 0.5 from its middle
   const k = 0.932, sy = Math.sin(yaw), cy = Math.cos(yaw), st = Math.sin(tilt), ct = Math.cos(tilt), x = sy * ct - cy * a * k * 1.78 + sy * st * b * k, y = -st + ct * b * k, z = cy * ct + sy * a * k * 1.78 + cy * st * b * k, n = Math.hypot(x, y, z); return { x: x / n, y: y / n, z: z / n }; };
 // How much of the picture is taken by solid things right in front of the lens, 0 to 1
-export function crowded(c, p, list = nearBy(p, c.room), far = 4) {
-  let n = 0; for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { const r = through(c.yaw, c.look, i / 6 - 0.5, j / 6 - 0.5); if (list.some((S) => hit(S, c, r, 0) < Math.min(far, c.real * 0.7))) n++; } return n / 49; }
+export function crowded(c, p, list = nearBy(p, c.room), far = 4, part = 0.7) {
+  let n = 0; for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { const r = through(c.yaw, c.look, i / 6 - 0.5, j / 6 - 0.5); if (list.some((S) => hit(S, c, r, 0) < Math.min(far, c.real * part))) n++; } return n / 49; }
 export function cost(list, p, yaw, tilt, d, base) {
   const c = spot(p, yaw, tilt, d), side = { x: Math.cos(yaw), z: -Math.sin(yaw) };
   let hidden = 0, crossed = 0;
@@ -119,18 +121,17 @@ function spring(s, k, to, time, top, dt) {
 
 // One step of the camera. c keeps its own state between calls; p: the player's feet {x, y, z}, speed {x, z}; yaw: the
 // direction you chose; held: seconds since you last turned the view by hand. Afterwards c holds the camera's place (x, y, z),
-// what it looks at (tx, ty, tz), its real direction (yaw), and c.room: the building opened up because you are in it.
-export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9 } = {}) {
-  const first = c.d === undefined, was = c.room;
-  const step = { x: p.x + vel.x * 0.3, z: p.z + vel.z * 0.3 }; // a house opens as you go for its door, not in the doorway
-  c.room = insideOf(p.x, p.z) || inDoor(p) || inDoor(step, vel) || (was && stillIn(was, p, c) ? was : null);
-  if (first) Object.assign(c, { off: 0, tilt: VIEW.tilt, d: VIEW.d, real: VIEW.d, aim: [0, VIEW.tilt, VIEW.d], score: 0, since: 0, sweep: 0, best: null, up: p.y, side: 0, sideFor: 9 });
+// what it looks at (tx, ty, tz) and its real direction (yaw). room: the building whose room you are in, if any; coming in or
+// out it starts afresh, in the dark.
+export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null } = {}) {
+  const first = c.d === undefined || c.room !== room; c.room = room;
+  if (first) Object.assign(c, { x: undefined, last: undefined, offV: 0, tiltV: 0, dV: 0, rush: 0, look: undefined, off: 0, tilt: VIEW.tilt, d: VIEW.d, real: VIEW.d, aim: [0, VIEW.tilt, VIEW.d], score: 0, since: 0, sweep: 0, best: null, up: p.y, side: 0, sideFor: 9 });
   c.up += (p.y - c.up) * Math.min(1, dt * 8); // a step up onto a floor is not a jump
-  const at = c.at = { x: p.x, y: c.up, z: p.z }, list = nearBy(at, c.room); c.look ??= VIEW.tilt;
+  const at = c.at = doorway({ x: p.x, y: c.up, z: p.z }), list = nearBy(at, c.room); c.look ??= VIEW.tilt;
   if (c.room) { c.aim = [0, ROOM.tilt, ROOM.d]; c.best = null; c.sweep = 0; c.score = 0; } else {
     // where you will be in 0.6 and 1.2 seconds; standing still, where you would get to by setting off. Not through a wall.
     const go = Math.hypot(vel.x, vel.z) > 0.5 ? vel : { x: Math.sin(yaw) * 1.6, z: Math.cos(yaw) * 1.6 }, chest = { x: at.x, y: at.y + 1, z: at.z };
-    const soon = [0.6, 1.2].map((t) => ({ x: at.x + go.x * t, y: at.y, z: at.z + go.z * t })).filter((q) => !list.some((S) => !S.thin && between(S, chest, { x: q.x, y: at.y + 1, z: q.z }, 0.3))); c.since += dt; c.sideFor += dt;
+    const soon = [0.6, 1.2].map((t) => doorway({ x: at.x + go.x * t, y: at.y, z: at.z + go.z * t })).filter((q) => !list.some((S) => !S.thin && between(S, chest, { x: q.x, y: at.y + 1, z: q.z }, 0.25))); c.since += dt; c.sideFor += dt;
     const judge = ([o, t, d], limit = Infinity) => { // limit: the best so far; what cannot beat it is not worked out
       const move = Math.abs(o - c.aim[0]) * 0.22 + (Math.abs(o - c.aim[0]) > 0.7 ? 0.2 : 0) + (o * c.side < 0 ? (c.sideFor < 2.5 ? 1 : 0.3) : 0) + Math.abs(t - c.aim[1]) * 0.15, least = move + Math.abs(o) * 0.95 + Math.abs(t - VIEW.tilt) * 0.9 + (1 - d / VIEW.d) * 0.9; if (least >= limit) return least;
       const now = cost(list, at, yaw + o, t, d, yaw); if (now > 9) return now + 3; if (now + move >= limit) return now + move;
@@ -166,13 +167,7 @@ export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9 } = {}) {
   c.tx = lx; c.ty = ly; c.tz = lz;
   return c;
 }
-const inDoor = (p, v) => PROPS.find((P) => { const W = WALLED[P.kind]; if (!W || Math.hypot(p.x - P.x, p.z - P.z) > W.w) return false; const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0), dx = p.x - P.x, dz = p.z - P.z, z = dx * s + dz * c; if (v && v.x * s + v.z * c > -1) return false; return Math.abs(dx * c - dz * s) < W.door / 2 + 0.2 && z > 0 && z < W.d / 2 + 0.5; });
-// Coming out, a house stays open until you are clear of its eaves and, closed, no part of it would hang in front of the lens.
-function stillIn(P, p, at) {
-  const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0), dx = p.x - P.x, dz = p.z - P.z, x = dx * c - dz * s, z = dx * s + dz * c, W = WALLED[P.kind]; if (Math.abs(x) < W.w / 2 + 0.6 && z > 0 && z < W.d / 2 + 2) return true;
-  if (Math.hypot(dx, dz) > W.w / 2 + W.d / 2 + 8) return false; const own = SOLIDS.filter((S) => PROPS[S.id] === P && !S.thin);
-  return own.some((S) => inside(S, at, 0.6) || between(S, { x: p.x, y: p.y + 1, z: p.z }, at, 0.3)) || crowded({ ...at, look: at.look }, p, own, 5) > 0; }
-// Which walls of the open house stand between you and the camera: [right, left, front with the porch, back]
-export function openWalls(c) { const r = c.room.rot || 0, dx = -Math.sin(c.yaw), dz = -Math.cos(c.yaw), x = dx * Math.cos(r) - dz * Math.sin(r), z = dx * Math.sin(r) + dz * Math.cos(r); const out = (c.at.x - c.room.x) * Math.sin(r) + (c.at.z - c.room.z) * Math.cos(r) > WALLED[c.room.kind].d / 2 - 0.4; return [x > 0.3, x < -0.3, out ? z < 0.3 : z > 0.3, z < -0.3]; }
+// Which walls of the room stand between you and the camera, and are left out: [right, left, front with the porch, back]
+export function openWalls(c) { const r = c.room.rot || 0, dx = -Math.sin(c.yaw), dz = -Math.cos(c.yaw), x = dx * Math.cos(r) - dz * Math.sin(r), z = dx * Math.sin(r) + dz * Math.cos(r); return [x > 0.3, x < -0.3, z > 0.3, z < -0.3]; }
 // Are you in plain view: straight lines from hat, body and feet to the camera, free of everything
-export const sees = (c, p) => { const list = nearBy(p, c.room); return BODY.every(([y]) => list.every((S) => S.thin || !between(S, { x: p.x, y: p.y + y, z: p.z }, c, 0))); };
+export const sees = (c, q) => { const p = doorway(q), list = nearBy(p, c.room); return BODY.every(([y]) => list.every((S) => S.thin || !between(S, { x: p.x, y: p.y + y, z: p.z }, c, 0))); };

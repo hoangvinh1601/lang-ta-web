@@ -1,7 +1,7 @@
 // Everything in the village that stands still: ground, roads, houses with their yards, plants, fields, stalls. Built from
 // the lists in game/village.js, so what you see is what you bump into, and joined into a few big meshes per square.
 import { THREE, part, tpart, waterMat, ripples } from './models.js';
-import { ready, model, sizeOf, gather, piece, Batch } from './kit.js';
+import { ready, model, sizeOf, gather, piece, portion, Batch } from './kit.js';
 import { PROPS, ROADS, RIVER, RADIUS, LAND, PLOT, NATURE, WALLED, FLOOR_Y, isFree, distSeg, bedSide } from '../game/village.js';
 import { YARD } from '../game/camera.js';
 import { SPOTS } from '../game/life.js';
@@ -14,10 +14,19 @@ const up = new THREE.Vector3(0, 1, 0), one = (k) => new THREE.Vector3(k, k, k);
 const place = (x, y, z, rot = 0, k = 1, kx = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, rot), one(k).setX(k * kx));
 export const at = (P, x, z) => { const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0); return [P.x + x * c + z * s, P.z - x * s + z * c]; }; // a place in a prop's own frame
 
-// parts of a building you walk into that are put away while you are inside; the numbers live in the points (kit.js)
-const PARTS = ['roof', 'right', 'left', 'front', 'back'];
-export const partCode = (P, name) => PROPS.filter((q) => WALLED[q.kind]).indexOf(P) * 5 + PARTS.indexOf(name) + 1;
-const splitter = (P) => { const W = WALLED[P.kind], w = W.w / 2 - 0.3, d = W.d / 2 - 0.3, low = FLOOR_Y[P.kind] + 0.06; return (x, y, z, roof) => (roof ? partCode(P, 'roof') : y < low ? 0 : z > d || (y < 2.6 && z > d - W.door && Math.abs(x) < W.door / 2 + 0.25) ? partCode(P, 'front') : z < -d ? partCode(P, 'back') : x > w ? partCode(P, 'right') : x < -w ? partCode(P, 'left') : 0); };
+// The room of a building, as a place of its own (game/door.js): everything but the roof, each outer wall by itself, so
+// the ones between you and the camera can be left out. Stands where the building stands; shown alone, in the dark.
+const WALLS = ['right', 'left', 'front', 'back'];
+export function buildRoom(P) {
+  const M = model(P.kind === 'house' ? (P.roof === 'thatch' ? 'vn/nha-tranh' : 'vn/nha-ngoi') : KIT[P.kind]), W = WALLED[P.kind], w = W.w / 2 - 0.3, d = W.d / 2 - 0.3, low = FLOOR_Y[P.kind] + 0.06, g = new THREE.Group();
+  const which = (x, y, z, roof) => (roof ? 'roof' : y < low ? 'floor' : z > d || (y < 2.6 && z > d - W.door && Math.abs(x) < W.door / 2 + 0.25) ? 'front' : z < -d ? 'back' : x > w ? 'right' : x < -w ? 'left' : 'floor');
+  for (const name of ['floor', ...WALLS]) { const o = piece(portion(M, (...a) => which(...a) === name), false); o.name = name; o.receiveShadow = false; g.add(o); }
+  g.applyMatrix4(place(P.x, 0, P.z, P.rot)); g.userData.walls = WALLS.map((n) => g.getObjectByName(n)); return g;
+}
+
+// Seen from outside, behind an open door or a window it is simply dark: the room is shown only to who is in it.
+const DIM = { house: 2.9, dinh: 3.85, school: 3.4 };
+const dim = (P, M, into) => { const W = WALLED[P.kind], h = DIM[P.kind], y = FLOOR_Y[P.kind]; into.add(gather(part(new THREE.BoxGeometry(W.w - 0.75, h - y, W.d - 0.75), 0x4a3021, 0, (h + y) / 2, 0)), M); };
 
 // Flat shapes on the ground, as a model for the batch: list of [corner points going round, colour]
 function flat(list, y) {
@@ -53,7 +62,7 @@ const words = (() => { let cv, c, x = 8, y = 8, mat; const quads = [];
     },
     mesh(list = quads) {
       if (!mat) { mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) }); mat.map.colorSpace = THREE.SRGBColorSpace; mat.map.anisotropy = 4; } const g = new THREE.BufferGeometry(), all = list.flatMap(([a, b, d, e]) => [a, b, d, a, d, e]);
-      g.setAttribute('position', new THREE.Float32BufferAttribute(all.flatMap((v) => v.slice(0, 3)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(all.flatMap((v) => v.slice(3)), 2)); return new THREE.Mesh(g, mat);
+      g.setAttribute('position', new THREE.Float32BufferAttribute(all.flatMap((v) => v.slice(0, 3)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(all.flatMap((v) => v.slice(3)), 2)); const m = new THREE.Mesh(g, mat); m.userData.loose = true; return m;
     },
   }; })();
 // A painted wooden board facing +z of the group it hangs in; its words go on the shared picture once it is placed.
@@ -129,7 +138,7 @@ export async function buildWorld(scene) {
   const big = new Batch(), small = new Batch(24), live = { swings: [], bells: [], gates: [], home: null, small: [], tall: [] };
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), pick = (list) => list[Math.floor(rnd() * list.length)];
   // whatever is tall or bushy is planted three times, square by square: full where you are, light further off, rough far away (kit: name, name~, name~~)
-  const near = new Batch(16), far = new Batch(16), rough = new Batch(48), plant = (n, m) => { near.add(model(n), m); const light = model(n + '~'); far.add(light || model(n), m, null, light ? 1 : 0); rough.add(model(n + '~~') || model(n), m); }; // the light one also makes the shadow of both
+  const near = new Batch(16), far = new Batch(16), rough = new Batch(48), plant = (n, m) => { near.add(model(n), m); const light = model(n + '~'); far.add(light || model(n), m, light ? 1 : 0); rough.add(model(n + '~~') || model(n), m); }; // the light one also makes the shadow of both
   const put = (n, x, z, rot = 0, k = 1) => plant(n, place(x, 0, z, rot, k));
   const add = (o, m, into = big) => { o.updateMatrixWorld(true); o.traverse((b) => { if (b.userData.words) words.add(...b.userData.words, m.clone().multiply(b.matrixWorld)); }); into.add(gather(o), m); }; // something drawn by code
 
@@ -137,8 +146,8 @@ export async function buildWorld(scene) {
   const R = LAND, ring = 30, seg = 72, gp = [0, 0, 0], gc = [], gi = [], a = new THREE.Color(), tint = (x, z) => { const k = Math.sin(x * 0.055 + 1) * Math.cos(z * 0.048) + 0.6 * Math.sin((x + z) * 0.021); a.set(GRASS[0]).lerp(new THREE.Color(k > 0 ? GRASS[2] : GRASS[1]), Math.min(1, Math.abs(k) * 0.75)); gc.push(a.r, a.g, a.b); }; tint(0, 0);
   for (let i = 1; i <= ring; i++) for (let k = 0; k < seg; k++) { const r = R * i / ring, t = k / seg * 6.2832, x = Math.cos(t) * r, z = Math.sin(t) * r; gp.push(x, 0, z); tint(x, z); const q = 1 + (i - 1) * seg + k, q1 = 1 + (i - 1) * seg + (k + 1) % seg; if (i === 1) gi.push(0, q1, q); else gi.push(q - seg, q1 - seg, q, q1 - seg, q1, q); }
   const land = new THREE.BufferGeometry(); land.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); land.setAttribute('color', new THREE.Float32BufferAttribute(gc, 3)); land.setIndex(gi); land.computeVertexNormals();
-  const ground = new THREE.Mesh(land, new THREE.MeshLambertMaterial({ vertexColors: true })); ground.receiveShadow = true;
-  scene.add(ground, part(new THREE.CylinderGeometry(R + 3, R + 7, 1, 72), 0xf3dfa8, 0, -0.55, 0, { shadow: false }));
+  const ground = new THREE.Mesh(land, new THREE.MeshLambertMaterial({ vertexColors: true })); ground.receiveShadow = true; ground.name = 'land';
+  const beach = part(new THREE.CylinderGeometry(R + 3, R + 7, 1, 72), 0xf3dfa8, 0, -0.55, 0, { shadow: false }); beach.name = 'land'; scene.add(ground, beach);
 
   // roads, and a footpath from every yard to the nearest one
   const ways = [], houses = PROPS.filter((p) => p.kind === 'house');
@@ -154,8 +163,8 @@ export async function buildWorld(scene) {
   // each house on its plot: brick yard, vegetable bed, hedge of hibiscus round the back, bananas and areca palms behind
   const S = sizeOf(model('rao-dam-but')), hedgeLen = S.hi[0] - S.lo[0] - 0.42;
   houses.forEach((P, i) => {
-    big.add(model(P.roof === 'thatch' ? 'vn/nha-tranh' : 'vn/nha-ngoi'), place(P.x, 0, P.z, P.rot), splitter(P));
-    const M = place(P.x, 0, P.z, P.rot), tiles = [[[[-3.3, 3.5], [3.3, 3.5], [3.3, 7], [-3.3, 7]], 0xb9754f]];
+    big.add(model(P.roof === 'thatch' ? 'vn/nha-tranh' : 'vn/nha-ngoi'), place(P.x, 0, P.z, P.rot));
+    const M = place(P.x, 0, P.z, P.rot); dim(P, M, big); const tiles = [[[[-3.3, 3.5], [3.3, 3.5], [3.3, 7], [-3.3, 7]], 0xb9754f]];
     for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) { const x = -3.2 + c * 0.64, z = 3.6 + r * 0.67; tiles.push([[[x + 0.03, z], [x + 0.61, z], [x + 0.61, z + 0.62], [x + 0.03, z + 0.62]], [0xd68f66, 0xdd9a70, 0xcf875f][(r * 7 + c * 3 + i) % 3], 0.012]); }
     big.add(flat(tiles, 0.035), M);
     const hedge = i % 3 === 1 ? 'rao-xanh' : 'rao-dam-but', line = (x1, z1, x2, z2) => { const n = Math.max(1, Math.round(Math.hypot(x2 - x1, z2 - z1) / 2.8)), rot = Math.atan2(-(z2 - z1), x2 - x1); for (let k = 0; k < n; k++) { const [x, z] = at(P, x1 + (x2 - x1) * (k + 0.5) / n, z1 + (z2 - z1) * (k + 0.5) / n); plant(hedge, place(x, 0, z, (P.rot || 0) + rot + (k % 2) * Math.PI, 1, Math.hypot(x2 - x1, z2 - z1) / n / hedgeLen)); } };
@@ -173,7 +182,7 @@ export async function buildWorld(scene) {
     if (P.kind === 'house' || P.kind === 'river') continue;
     if (P.kind === 'stall') big.add(model(`vn/sap-cho-${stalls++ % 4}`), M);
     else if (KIT[P.kind]) {
-      const K = model(KIT[P.kind]); big.add(K, M, WALLED[P.kind] ? splitter(P) : null);
+      const K = model(KIT[P.kind]); big.add(K, M); if (WALLED[P.kind]) dim(P, M, big);
       for (const k of ['seat', 'bell']) if (K.apart[k]) { const o = piece(model(`${KIT[P.kind]}:${k}`)), hold = new THREE.Group(); hold.applyMatrix4(M.clone().multiply(K.apart[k])); hold.add(o); scene.add(hold); live[k === 'seat' ? 'swings' : 'bells'].push({ P, [k]: o, a: 0, v: 0 }); }
       const T = { school: ['TRƯỜNG LÀNG', 3, 0, 3.4, 2.75], gate: ['LÀNG TA', 2.4, 0, 4.6, 0.72], stage: ['QUAN HỌ', 2.4, 0, 4.25, -2.2] }[P.kind]; if (T) add(signBoard(...T), M);
     } else if (P.kind === 'banyan') put('da', P.x, P.z, P.x);
@@ -226,12 +235,12 @@ export async function buildWorld(scene) {
   bunting.add(post(-4.7, 3.9, 0), post(4.7, 3.9, 0)); add(bunting, place(0, 0, 3.4));
   // soft hills far away, so the view ends in country
   const hills = new THREE.Group(); for (let i = 0; i < 26; i++) { const t = (i / 26) * 6.2832 + (i % 3) * 0.05, r = 132 + (i % 4) * 6, h = part(new THREE.SphereGeometry(1, 14, 8), i % 2 ? 0x9fcb78 : 0x8bbd6c, Math.cos(t) * r, -2, Math.sin(t) * r); h.scale.set(16 + (i % 5) * 5, 8 + (i % 3) * 4, 12); h.rotation.y = -t; hills.add(h); }
-  scene.add(...new Batch(1e9).add(gather(hills), new THREE.Matrix4()).build(false));
+  for (const m of new Batch(1e9).add(gather(hills), new THREE.Matrix4()).build(false)) { m.name = 'hills'; scene.add(m); }
   big.add(flat(ways, 0.02), new THREE.Matrix4().makeTranslation(1e-3, 0, 0));
   for (const m of big.build()) { m.name = 'big'; scene.add(m); }
   live.tall = rough.build(false).map((m) => { m.name = 'rough'; scene.add(m); return { m, cells: [] }; });
   const light = far.build(), home = ([a, b]) => live.tall.find(({ m }) => m.userData.cell[0] === Math.floor(a / 3) && m.userData.cell[1] === Math.floor(b / 3)); near.build(false).forEach((m, i) => { m.name = 'plants'; light[i].name = 'light'; scene.add(m, light[i]); light[i].onBeforeShadow = () => light[i].geometry.setDrawRange(0, Infinity); light[i].onBeforeRender = () => light[i].geometry.setDrawRange(0, m.visible ? 0 : Infinity); home(m.userData.cell).cells.push([m, light[i]]); });
   live.small = small.build(false); for (const m of live.small) { m.name = 'small'; m.receiveShadow = true; scene.add(m); }
-  scene.add(words.mesh());
+  const signs = words.mesh(); signs.name = 'signs'; scene.add(signs);
   return live;
 }

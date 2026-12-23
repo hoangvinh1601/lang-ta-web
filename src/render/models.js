@@ -195,7 +195,7 @@ export function createStage(canvas, { shadowSpan = 24, warm = false, still = fal
   const sea = new THREE.Mesh(new THREE.CircleGeometry(220, 48), waterMat(60, [0.02, 0.012], '#2fa8dc'));
   sea.rotation.x = -Math.PI / 2; sea.position.y = -0.7;
   scene.add(sea);
-  let t = 0, drawnAt = -1, w = 1, h = 1, stale = true, mid = null; const from = tickers.length;
+  let t = 0, drawnAt = -1, w = 1, h = 1, stale = true, mid = null, inRoom = false; const from = tickers.length;
   return {
     renderer, scene, camera, sun, level, // level(): how much to draw now, 0 to 3
     // keep the shadow box around what the camera looks at, clouds drifting
@@ -214,7 +214,7 @@ export function createStage(canvas, { shadowSpan = 24, warm = false, still = fal
     // Draws one frame at the guard's level. A new size is set right before drawing, in the same turn, so the canvas is never
     // shown empty; shadows fade in or out by a number the shaders read, so nothing is compiled again while you play.
     render(freshShadows = true) {
-      const now = level(), sh = sun.shadow, want = still ? (now > 0 ? 1 : 0) : now > 1 ? 1 : 0;
+      const now = level(), sh = sun.shadow, want = inRoom ? 0 : still ? (now > 0 ? 1 : 0) : now > 1 ? 1 : 0;
       if (drawnAt !== now) { drawnAt = now; renderer.setPixelRatio(pixelRatio(w, h)); renderer.setSize(w, h, false); }
       sh.intensity += Math.sign(want - sh.intensity) * Math.min(0.04, Math.abs(want - sh.intensity));
       blobMat.opacity = 0.4 * (1 - (renderer.shadowMap.enabled && !still ? sh.intensity : 0)); blobMat.visible = blobMat.opacity > 0;
@@ -222,6 +222,7 @@ export function createStage(canvas, { shadowSpan = 24, warm = false, still = fal
       if (still && stale) { scene.traverse((m) => { if (m.isMesh && !m.userData.still) m.castShadow = false; }); }
       renderer.render(scene, camera); if (still) stale = renderer.shadowMap.needsUpdate; // the renderer clears it once the shadows are drawn
     },
+    indoors(on) { inRoom = on; sun.shadow.intensity = on ? 0 : level() > 0 ? 1 : 0; }, // in a room the roofs outside throw no shade
     redoShadows() { stale = true; }, // something of the place itself changed
     // Draws the whole place into the shadow map once while it opens, so the shaders for shadows are ready before the level
     // rises to one that shows them: built then, they stop the game in the middle of a walk.
