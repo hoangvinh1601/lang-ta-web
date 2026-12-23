@@ -100,3 +100,5 @@ Trạng thái: **Xong** (đã kiểm) · **Một phần** · **Chưa**
 | H1 | Camera làm mờ hay cắt cây, nhà phía trước (23/12) | Xong, chờ duyệt ảnh | Không còn vật nào trong suốt. Camera tự tìm góc khác: tests/camera.test.js, soi 390 chỗ quanh nhà (tests/visual/scan.mjs) |
 | H2 | Đứng ngoài mà thấy bên trong nhà (23/12) | Xong, chờ duyệt ảnh | Căn phòng là chỗ riêng, đổi ngay trên bậc cửa (game/door.js); bài kiểm đi quanh, vào, ra cả 16 nhà ở hai bản |
 | H3 | Cây cối xấu (23/12) | Góc mẫu đã duyệt, cả làng chờ duyệt ảnh | Bộ cây tự làm, ba mức chi tiết, dùng chung hai bản |
+| H4 | Bản Godot giật và không đi được (23/12) | Xong, chưa đo trên máy thật | Màn hình phóng 125% dựng lại khung vẽ hai lần mỗi khung; bộ gõ Telex biến W thành ư; khung chậm làm mất quãng đường. Có bài kiểm cho từng lỗi |
+| H5 | Vá chồng lên vá, game nặng dần (23/12) | Xong, chờ các nhóm soát | Rà từng file, sửa từ gốc, bỏ lớp cũ trong cùng lần sửa; mã game web 6.277 còn khoảng 5.550 dòng |
