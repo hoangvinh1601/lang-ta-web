@@ -42,38 +42,20 @@ const spots = tour.filter((_, i) => i % of === part);
     const go = (x, z, yaw) => page.evaluate(([x, z, yaw]) => { const { s, view } = langta; Object.assign(s.player, { x, z, face: yaw }); view.view.yaw = yaw; s.vel = { x: 0, z: 0 }; __step(120); }, [x, z, yaw]);
     await go(s.x, s.z, s.yaw * Math.PI / 180); await page.waitForTimeout(50); await page.evaluate(() => __step(2));
     await snap(s.id);
-    const row = { ...(await page.evaluate(() => { const i = __drawn.renderer.info.render; return { draws: i.calls, tris: i.triangles }; })), ui: await offScreen(page), things: [] };
-    row.things = await page.evaluate(([x, z]) => {
-      const { scene, camera } = __drawn, T = camera.position.constructor, skinned = (c) => { let y = false; c.traverse((o) => { y ||= o.isSkinnedMesh; }); return y; };
-      const me = scene.children.find((c) => c.visible && Math.hypot(c.position.x - langta.s.player.x, c.position.z - langta.s.player.z) < 0.01 && skinned(c));
-      me.traverse((o) => { if (/Ring|Torus/.test(o.geometry?.type)) o.visible = false; }); // the ring under your feet is not you
-      window.__me = me; window.__parts = scene.children.filter((c) => c.visible && !c.isLight && !c.isCamera);
-      window.__cam = { p: camera.position.clone(), q: camera.quaternion.clone() }; window.__sky = scene.background;
-      const eye = camera.position, mid = new T(me.position.x, me.position.y + 0.9, me.position.z).lerp(eye, 0.06), near = [];
-      const Box = __box(), hit = (b) => { // does the line from camera to player touch the box (1 m wider)?
-        let t0 = 0, t1 = 1; for (const k of ['x', 'y', 'z']) { const d = mid[k] - eye[k], lo = b.min[k] - 1, hi = b.max[k] + 1; if (Math.abs(d) < 1e-6) { if (eye[k] < lo || eye[k] > hi) return false; continue; } const a = (lo - eye[k]) / d, c = (hi - eye[k]) / d; t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c)); } return t0 <= t1;
-      };
-      for (const c of window.__parts) {
-        if (c === me) continue; let building = false, skin = false, part = '';
-        c.traverse((o) => { if (o.isSkinnedMesh) skin = true; for (const m of [o.material].flat()) if (m?.userData?.veil) { part = m.userData.veil; if (part !== 'LEAF') building = true; } });
-        const b = Box(c); if (skin || building || !b || b.max.y - b.min.y < 0.8 || b.max.x - b.min.x > 110 || !hit(b)) continue;
-        near.push({ c, name: c.name || c.userData.kind || (part ? 'cây' : 'vật') });
-      }
-      window.__near = near; return near.map((n, k) => ({ k, name: n.name }));
-    }, [s.x, s.z]).catch((e) => { throw e; });
+    const row = { ...(await page.evaluate(() => { const i = __drawn.renderer.info.render; return { draws: i.calls, tris: i.triangles }; })), ui: await offScreen(page) };
+    await page.evaluate(() => {
+      const { scene } = __drawn, p = langta.s.player, skinned = (c) => { let y = false; c.traverse((o) => { y ||= o.isSkinnedMesh; }); return y; };
+      window.__me = scene.children.find((c) => c.visible && Math.hypot(c.position.x - p.x, c.position.z - p.z) < 0.01 && skinned(c));
+      __me.traverse((o) => { if (/Ring|Torus/.test(o.geometry?.type)) o.visible = false; }); // the ring under your feet is not you
+      window.__parts = scene.children.filter((c) => c.visible && !c.isLight && !c.isCamera);
+    });
     const show = (f) => page.evaluate(f);
     await only(`${s.id}.all`);
     await show(() => { __me.visible = false; }); await only(`${s.id}.noplayer`);
     await show(() => { for (const c of __parts) c.visible = c === __me; }); await only(`${s.id}.player`);
     await show(() => { __me.visible = false; }); await only(`${s.id}.empty`);
-    const each = async (tag) => { for (const t of row.things) { await page.evaluate((k) => { __near[k].c.visible = true; }, t.k); await only(`${s.id}.${tag}${t.k}`); await page.evaluate((k) => { __near[k].c.visible = false; }, t.k); } };
-    await each('on');
-    await show(() => { for (const c of __parts) c.visible = true; });
-    await go(Math.hypot(s.x, s.z) > 30 ? -s.x : 0, Math.hypot(s.x, s.z) > 30 ? -s.z : -70, 0); // nobody to see through for
-    await show(() => { const { camera } = __drawn; camera.position.copy(__cam.p); camera.quaternion.copy(__cam.q); camera.updateMatrixWorld(true); for (const c of __parts) c.visible = false; });
-    await each('off');
     await show(() => { for (const c of __parts) c.visible = true; document.body.classList.remove('shot'); });
-    info.spots[s.id] = row; console.log(s.id, 'draws', row.draws, 'tris', row.tris, 'in the way', row.things.map((t) => t.name).join(' '), row.ui);
+    info.spots[s.id] = row; console.log(s.id, 'draws', row.draws, 'tris', row.tris, row.ui);
   }
   info.errors.push(...errors); await close();
 }

@@ -88,6 +88,9 @@ const nearBy = (p, room) => (room ? [] : SOLIDS.filter((S) => (S.x - p.x) ** 2 +
 // In a doorway you are seen through it, though the camera's simple house has none: it takes you as standing just in front.
 const doorway = (p) => { for (const P of PROPS) { const W = WALLED[P.kind]; if (!W || Math.abs(p.x - P.x) > 7 || Math.abs(p.z - P.z) > 7) continue; const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0), dx = p.x - P.x, dz = p.z - P.z, z = dx * s + dz * c, over = W.d / 2 + 0.32 - z; if (over > 0 && over < W.d && Math.abs(dx * c - dz * s) < W.door / 2 + 0.3) return { x: p.x + s * over, y: p.y, z: p.z + c * over }; } return p; };
 
+// The tilt it likes best here: in front of a house a lower one, or half the picture is roof; from lower down you see its front.
+const rest = (p) => { for (const P of PROPS) { const W = WALLED[P.kind]; if (!W || Math.abs(p.x - P.x) > 11 || Math.abs(p.z - P.z) > 11) continue; const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0), dx = p.x - P.x, dz = p.z - P.z, z = dx * s + dz * c - W.d / 2; if (z > 0 && z < 6 && Math.abs(dx * c - dz * s) < W.w / 2 - 1) return VIEW.tilt - 0.36 * Math.min(1, (6 - z) / 4); } return VIEW.tilt; };
+
 // How bad the view from this angle is. 0: the usual place with nothing near; 10 or more: you are hidden or the camera is in something.
 const RAYS = []; // across the picture, for "something large hangs in front": [to the side, up] at the edges and corners
 for (const x of [-0.45, 0, 0.45]) for (const y of [-0.49, -0.3, 0, 0.38]) if (x || y) RAYS.push([x, y]);
@@ -96,7 +99,7 @@ const through = (yaw, tilt, a, b) => { // the direction in which the camera sees
 // How much of the picture is taken by solid things right in front of the lens, 0 to 1
 export function crowded(c, p, list = nearBy(p, c.room), far = 4, part = 0.7) {
   let n = 0; for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { const r = through(c.yaw, c.look, i / 6 - 0.5, j / 6 - 0.5); if (list.some((S) => hit(S, c, r, 0) < Math.min(far, c.real * part))) n++; } return n / 49; }
-export function cost(list, p, yaw, tilt, d, base) {
+export function cost(list, p, yaw, tilt, d, base, best = rest(p)) {
   const c = spot(p, yaw, tilt, d), side = { x: Math.cos(yaw), z: -Math.sin(yaw) };
   let hidden = 0, crossed = 0;
   for (const [y, w] of BODY) { const o = { x: p.x + side.x * w, y: p.y + y, z: p.z + side.z * w }; let solid = false; for (const S of list) if (!(S.thin ? crossed > 2 : solid) && between(S, o, c, S.thin ? 0.05 : 0.12)) { if (S.thin) crossed++; else solid = true; } if (solid) hidden++; }
@@ -106,11 +109,11 @@ export function cost(list, p, yaw, tilt, d, base) {
   for (const [a, b] of RAYS) { const r = through(yaw, tilt, a, b); let t = Infinity; for (const S of list) t = Math.min(t, hit(S, c, r, 0)); if (t < d * 0.8) full += (b < 0 ? 0.6 : 1) * (t < 4 ? 4 : 1); } // right under the lens is worst
   let trunk = 0; // a trunk right by the lens looks like a wall, worst in the middle of the picture
   for (const S of list) if (S.thin && c.y < S.y1) { const x = S.x - c.x, z = S.z - c.z, n = Math.hypot(x, z), mid = (x * Math.sin(yaw) + z * Math.cos(yaw)) / n; if (n < 4.5 && mid > 0.6) trunk += (1.1 - n / 4.5) * (mid > 0.88 ? 1.3 : 0.6); }
-  return trunk + full * 0.17 + crossed * 0.4 + Math.abs(yaw - base) * 0.95 + Math.abs(tilt - VIEW.tilt) * 0.9 + (1 - d / VIEW.d) * 0.9;
+  return trunk + full * 0.17 + crossed * 0.4 + Math.abs(yaw - base) * 0.95 + Math.abs(tilt - best) * 0.9 + (1 - d / VIEW.d) * 0.9;
 }
 const blocked = (list, c, p) => list.some((S) => !S.thin && between(S, { x: p.x, y: p.y + VIEW.eye, z: p.z }, c, 0.2));
 const far = ([o, t, d]) => Math.abs(o) * 0.95 + Math.abs(t - VIEW.tilt) * 0.9 + (1 - d / VIEW.d) * 0.9;
-const TURNS = [0, 0.3, -0.3, 0.62, -0.62, 1, -1, 1.45, -1.45, 2.1, -2.1, 2.7, -2.7], POSES = [[0, 1], [0.2, 1], [0, 0.72], [0.28, 0.76], [0.1, 0.5], [-0.3, 0.82], [-0.24, 0.55], [-0.44, 0.42]];
+const TURNS = [0, 0.3, -0.3, 0.62, -0.62, 1, -1, 1.45, -1.45, 2.1, -2.1, 2.7, -2.7], POSES = [[0, 1], [0.2, 1], [0, 0.72], [0.28, 0.76], [0.1, 0.5], [-0.3, 0.82], [-0.24, 0.55], [-0.44, 0.42], [-0.36, 0.96]];
 export const ANGLES = TURNS.flatMap((t) => POSES.map(([a, k]) => [t, VIEW.tilt + a, VIEW.d * k])).sort((a, b) => far(a) - far(b)); // every angle it may choose from, the usual ones first
 
 // a spring without overshoot: v is its speed, kept in s[k + 'V']
@@ -125,18 +128,18 @@ function spring(s, k, to, time, top, dt) {
 // out it starts afresh, in the dark.
 export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null } = {}) {
   const first = c.d === undefined || c.room !== room; c.room = room;
-  if (first) Object.assign(c, { x: undefined, last: undefined, offV: 0, tiltV: 0, dV: 0, rush: 0, look: undefined, off: 0, tilt: VIEW.tilt, d: VIEW.d, real: VIEW.d, aim: [0, VIEW.tilt, VIEW.d], score: 0, since: 0, sweep: 0, best: null, up: p.y, side: 0, sideFor: 9 });
+  if (first) Object.assign(c, { x: undefined, last: undefined, offV: 0, tiltV: 0, dV: 0, rush: 0, look: undefined, off: 0, tilt: VIEW.tilt, d: VIEW.d, real: VIEW.d, aim: [0, room ? ROOM.tilt : rest(doorway(p)), VIEW.d], score: 0, since: 0, sweep: 0, best: null, up: p.y, side: 0, sideFor: 9 });
   c.up += (p.y - c.up) * Math.min(1, dt * 8); // a step up onto a floor is not a jump
-  const at = c.at = doorway({ x: p.x, y: c.up, z: p.z }), list = nearBy(at, c.room); c.look ??= VIEW.tilt;
+  const here = { x: p.x, y: c.up, z: p.z }, at = c.at = c.room ? here : doorway(here), list = nearBy(at, c.room); c.look ??= VIEW.tilt;
   if (c.room) { c.aim = [0, ROOM.tilt, ROOM.d]; c.best = null; c.sweep = 0; c.score = 0; } else {
     // where you will be in 0.6 and 1.2 seconds; standing still, where you would get to by setting off. Not through a wall.
     const go = Math.hypot(vel.x, vel.z) > 0.5 ? vel : { x: Math.sin(yaw) * 1.6, z: Math.cos(yaw) * 1.6 }, chest = { x: at.x, y: at.y + 1, z: at.z };
     const soon = [0.6, 1.2].map((t) => doorway({ x: at.x + go.x * t, y: at.y, z: at.z + go.z * t })).filter((q) => !list.some((S) => !S.thin && between(S, chest, { x: q.x, y: at.y + 1, z: q.z }, 0.25))); c.since += dt; c.sideFor += dt;
-    const judge = ([o, t, d], limit = Infinity) => { // limit: the best so far; what cannot beat it is not worked out
-      const move = Math.abs(o - c.aim[0]) * 0.22 + (Math.abs(o - c.aim[0]) > 0.7 ? 0.2 : 0) + (o * c.side < 0 ? (c.sideFor < 2.5 ? 1 : 0.3) : 0) + Math.abs(t - c.aim[1]) * 0.15, least = move + Math.abs(o) * 0.95 + Math.abs(t - VIEW.tilt) * 0.9 + (1 - d / VIEW.d) * 0.9; if (least >= limit) return least;
-      const now = cost(list, at, yaw + o, t, d, yaw); if (now > 9) return now + 3; if (now + move >= limit) return now + move;
-      let next = now; for (const q of soon) next = Math.max(next, cost(list, q, yaw + o, t, d, yaw)); if (next > 9) return next; // it would be lost in a moment: time to go before that happens
-      const way = o === c.aim[0] ? 0 : [0.35, 0.7].reduce((n, k) => n + (blocked(list, spot(at, yaw + c.off + (o - c.off) * k, c.tilt + (t - c.tilt) * Math.min(1, k * 1.8), Math.max(2.5, c.d + (d - c.d) * k)), at) ? 0.45 : 0), 0); // on the way there it would run into something
+    const best = rest(at), judge = ([o, t, d], limit = Infinity) => { // limit: the best so far; what cannot beat it is not worked out
+      const move = Math.abs(o - c.aim[0]) * 0.22 + (Math.abs(o - c.aim[0]) > 0.7 ? 0.2 : 0) + (o * c.side < 0 ? (c.sideFor < 2.5 ? 1 : 0.3) : 0) + Math.abs(t - c.aim[1]) * 0.15, least = move + Math.abs(o) * 0.95 + Math.abs(t - best) * 0.9 + (1 - d / VIEW.d) * 0.9; if (least >= limit) return least;
+      const now = cost(list, at, yaw + o, t, d, yaw, best); if (now > 9) return now + 3; if (now + move >= limit) return now + move;
+      let next = now; for (const q of soon) next = Math.max(next, cost(list, q, yaw + o, t, d, yaw, best)); if (next > 9) return next; // it would be lost in a moment: time to go before that happens
+      const way = o === c.aim[0] ? 0 : [0.35, 0.7].reduce((n, k) => n + (blocked(list, spot(at, yaw + c.off + (o - c.off) * k, c.tilt + (t - c.tilt) * Math.min(1, k * 1.8), Math.max(2.5, c.d + (d - c.d) * k)), at) ? 0.6 : 0), 0); // on the way there it would run into something
       const to = spot(at, yaw + o, t, d), ex = to.x - c.x, ez = to.z - c.z, e2 = ex * ex + ez * ez; let brush = 0; // and it does not pass through a trunk to get there
       if (e2 > 0.3) for (const S of list) if (S.thin) { const k = Math.max(0, Math.min(1, ((S.x - c.x) * ex + (S.z - c.z) * ez) / e2)); if (Math.hypot(c.x + ex * k - S.x, c.z + ez * k - S.z) < 0.6) brush = 0.8; }
       return next + way + brush + move; };
@@ -149,7 +152,7 @@ export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = n
       const k = judge(A, c.best?.[0]); if (!c.best || k < c.best[0]) c.best = [k, A];
     }
     if (c.sweep >= ANGLES.length) { // round done: change only for something clearly better, and not twice in a moment unless you are hidden
-      if (c.best && (c.score >= 10 ? c.best[0] < 9 || (c.best[0] < c.score - 1.5 && c.since > 0.7) : c.best[0] < c.score - 0.16 && c.since > 0.8)) { c.aim = c.best[1]; c.since = 0; const side = Math.sign(c.aim[0]); if (side && side !== c.side) { c.side = side; c.sideFor = 0; } }
+      if (c.best && (first ? c.best[0] < c.score : c.score >= 10 ? c.best[0] < 9 || (c.best[0] < c.score - 1.5 && c.since > 0.7) : c.best[0] < c.score - 0.16 && c.since > 0.8)) { c.aim = c.best[1]; c.since = 0; const side = Math.sign(c.aim[0]); if (side && side !== c.side) { c.side = side; c.sideFor = 0; } }
       c.sweep = 0;
     }
   }
@@ -170,4 +173,4 @@ export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = n
 // Which walls of the room stand between you and the camera, and are left out: [right, left, front with the porch, back]
 export function openWalls(c) { const r = c.room.rot || 0, dx = -Math.sin(c.yaw), dz = -Math.cos(c.yaw), x = dx * Math.cos(r) - dz * Math.sin(r), z = dx * Math.sin(r) + dz * Math.cos(r); return [x > 0.3, x < -0.3, z > 0.3, z < -0.3]; }
 // Are you in plain view: straight lines from hat, body and feet to the camera, free of everything
-export const sees = (c, q) => { const p = doorway(q), list = nearBy(p, c.room); return BODY.every(([y]) => list.every((S) => S.thin || !between(S, { x: p.x, y: p.y + y, z: p.z }, c, 0))); };
+export const sees = (c, q) => { const p = c.room ? q : doorway(q), list = nearBy(p, c.room); return BODY.every(([y]) => list.every((S) => S.thin || !between(S, { x: p.x, y: p.y + y, z: p.z }, c, 0))); };

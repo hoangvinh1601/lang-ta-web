@@ -19,7 +19,7 @@ Làng quê Bắc Bộ 1975–2000, hoạt hình 3D sáng và ấm. Bản đồ l
 ## Tương tác với môi trường
 | Tương tác | Cách làm | Godot | Web |
 |---|---|---|---|
-| Vào nhà | đi qua cửa (rộng 1,6 m); khi vào trong, mái và bức tường phía camera mờ đi; bước lên nền nhà | có | có |
+| Vào nhà | đi qua cửa (rộng 1,6 m): màn hình tối trong chớp mắt rồi hiện căn phòng, một chỗ riêng. Đứng ngoài thì nhà luôn nguyên vẹn (`src/game/door.js`) | có | có |
 | Ngồi chõng, ghế | đứng gần, bấm E (nút hành động); bấm lại để đứng dậy | có | có |
 | Đánh đu | xích đu cạnh sân đình; ghế đu đưa, người chơi ngồi trên ghế | có | có |
 | Đánh chuông | gác chuông cạnh chùa; chuông lắc, tiếng boong | có | có |
@@ -30,8 +30,9 @@ Làng quê Bắc Bộ 1975–2000, hoạt hình 3D sáng và ấm. Bản đồ l
 | Hái quả | cùng lúc với leo cây | có | có |
 
 ## Quy tắc dựng
-- Mọi khối giả cũ (sạp đỏ phẳng, hộp nâu) thay bằng mô hình thật trong bộ `vn` (lang-ta-godot/tools/village_kit.py, Blender, ảnh Poly Haven CC0). Ảnh bề mặt theo mét: tường 2,5 m một lần lặp, mái 2 m, gạch 1,2 m, nên không còn nhòe hay loang.
+- Nhà cửa là bộ `vn` (lang-ta-godot/tools/village_kit.py), cây cối là bộ `cay` (tools/plants_build.py). Màu phẳng nằm ngay trên khối, không ảnh dán.
+- Mỗi nhà một lô rộng 12,4 m: sân gạch trước, hàng rào dâm bụt vòng sau, chuối và cau sau nhà. Người chơi tới nhà từ phía trước, ngoài hàng rào luôn đủ chỗ cho camera. Camera vướng thì sửa bố cục hoặc luật chung, không thêm ngoại lệ cho một căn.
 - Nhà: tường 6 × 4,4 m cao 2,6 m, nền cao 0,35 m kèm hiên 1,2 m, cửa 1,6 × 2,2 m, 2 cửa sổ song gỗ. Trong nhà: phản gỗ, bàn thờ, hoành phi đỏ, rương; chum nước ở hiên.
 - Tường va chạm bằng hàng cọc mỏng cách 0,4 m, chừa khe cửa, để cửa luôn đi qua được; kiểm thử tự động đi vào từ cửa và không lọt qua tường bên ở mọi nhà, đình và trường.
 - Ánh sáng: nắng chiều ấm, bóng không quá đậm; nền trời ấm.
-- Ngân sách khung hình (Godot web, máy đồ họa tích hợp): dưới 250.000 tam giác mỗi khung hình kể cả bóng; khối gộp theo ô 24 m để chỉ vẽ phần gần.
+- Trần vẽ ghi ở `tests/visual/budget.json`. Vật đứng yên gộp theo ô; cây có ba mức chi tiết theo khoảng cách.

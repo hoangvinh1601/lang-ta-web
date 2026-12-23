@@ -64,7 +64,7 @@ export function createVillageView(canvas) {
   // whole village is put away and the room stands there alone, or the other way round.
   const door = newDoor(), rooms = new Map(); let room = null, outside = [], sky = null;
   function goThrough(P, left) {
-    sound('door', 0.25); view.yaw = cam.yaw = facing(P || left);
+    sound('door', 0.25); if (!view.firstPerson) view.yaw = cam.yaw = facing(P || left);
     if (room) { room.visible = false; for (const o of outside) o.visible = true; scene.background = sky; room = null; }
     if (P) {
       if (!rooms.has(P)) { rooms.set(P, buildRoom(P)); scene.add(rooms.get(P)); }

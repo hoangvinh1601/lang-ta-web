@@ -4,7 +4,6 @@
 |---|---|---|---|
 | Cây cối, hoa cỏ, đá, hàng rào | `assets/models/cay/cay.glb` | Tự làm, dựng bằng mã | `tools/plants_build.py` ở lang-ta-godot, ba mức chi tiết: tên, tên~, tên~~ |
 
-
 ## Nhà cửa, chùa, ruộng bậc thang
 
 - `assets/models/vn/`: tự làm, dựng bằng `tools/village_kit.py` ở lang-ta-godot.
@@ -24,6 +23,5 @@
 
 ## Còn lại
 - `assets/models/animals/cho.glb`: Shiba Inu của Quaternius (CC0), xem `cho-LICENSE.txt`.
-- `assets/models/vn/`: tự dựng (`tools/village_kit.py` ở lang-ta-godot), ảnh bề mặt trong `tex/` từ Poly Haven (CC0).
 - three.js 0.170.0 (MIT), tải từ jsDelivr khi chơi. Máy chủ dùng `ws` (MIT).
 - Mô hình Tripo (nón lá, ấm trà, gáo dừa, đôi guốc) chỉ có ở bản Godot: CC BY 4.0, bắt buộc ghi công trong game.

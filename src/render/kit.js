@@ -1,6 +1,6 @@
 // The village's models, all in one form: plain arrays of points, normals and colours, no pictures and no outlines.
-// assets/models/vn: our buildings (lang-ta-godot/tools/village_kit.py), assets/models/cay: our plants (plants_build.py),. One clay material draws all of it, so still things merge into a few
-// big meshes (Batch), and parts of a building can be put away for the moment you are inside it.
+// assets/models/vn: our buildings (lang-ta-godot/tools/village_kit.py), assets/models/cay: our plants (plants_build.py).
+// One clay material draws all of it, so still things merge into a few big meshes (Batch).
 import { THREE, clay } from './models.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 

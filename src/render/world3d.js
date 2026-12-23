@@ -189,7 +189,7 @@ export async function buildWorld(scene) {
     else if (P.kind === 'fruit-tree') put('xoai', P.x, P.z, P.x);
     else if (P.kind === 'chua') { big.add(model('vn/chua'), M); pond(P, 4.6, 0.9); }
     else if (P.kind === 'pond') { pond(P, 5.5); for (const [x, z, r] of [[-2.2, 1.4, 0.5], [-1.4, 2.4, 1.3], [2.6, -1.8, 2.8]]) add(duck(x, z, r), M); for (const [x, z] of [[1.6, 2.6], [-3.2, -1.8], [3.3, 0.6], [0.2, -3.4]]) big.add(model('sen'), place(P.x + x, 0.05, P.z + z, x, 1.25)); }
-    else if (P.kind === 'yard') { const t = [[disc(P.x, P.z, P.size, 48), 0xcfae7d], [disc(P.x, P.z, P.size - 0.35, 48), 0xe9d2a4, 0.01], [disc(P.x, P.z, 3.4, 36), 0xd9b988, 0.02], [disc(P.x, P.z, 3.1, 36), 0xf0dcb2, 0.03]]; big.add(flat(t, 0.055), new THREE.Matrix4()); }
+    else if (P.kind === 'yard') { const t = [[disc(P.x, P.z, P.size, 48), 0xcfae7d], [disc(P.x, P.z, P.size - 0.35, 48), 0xe9d2a4, 0.006], [disc(P.x, P.z, 3.4, 36), 0xd9b988, 0.012], [disc(P.x, P.z, 3.1, 36), 0xf0dcb2, 0.018]]; big.add(flat(t, 0.036), new THREE.Matrix4()); }
     else if (P.kind === 'field') field(P);
     else if (P.kind === 'fence') { // bamboo fence round the garden, its gate opens as you come near
       const hw = P.w / 2, hd = P.d / 2;

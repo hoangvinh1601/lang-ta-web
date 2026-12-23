@@ -151,7 +151,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     const dt = Math.min(0.1, (now - last) / 1000 || 0);
     last = now; s.t += dt;
     if (!s.intro && active) {
-      const raw = steer({ yaw: 0 }, stick, 0); if (view.door.room !== s.room) { s.room = view.door.room; if (Math.hypot(...raw) > 0.05) s.keep = { yaw: s.yaw, raw }; } // through a door the picture turns, your steps do not: until you press another way
+      const raw = steer({ yaw: 0 }, stick, 0); if (view.door.room !== s.room) { s.room = view.door.room; if (!view.view.firstPerson && Math.hypot(...raw) > 0.05) s.keep = { yaw: s.yaw, raw }; } // through a door the picture turns, your steps do not: until you press another way
       if (s.keep && Math.hypot(raw[0] - s.keep.raw[0], raw[1] - s.keep.raw[1]) > 0.3) s.keep = null;
       let [mx, mz] = steer(view.view, stick, dt); s.yaw = s.keep ? s.keep.yaw : view.view.yaw; if (s.keep) [mx, mz] = steer({ yaw: s.keep.yaw }, stick, 0);
       const going = Math.hypot(mx, mz) > 0.05; if (going && !s.going && !s.keep) { view.settle(); [mx, mz] = steer(view.view, stick, 0); } s.going = going; // set off the way the picture shows; from then on your direction holds, whatever the camera does
