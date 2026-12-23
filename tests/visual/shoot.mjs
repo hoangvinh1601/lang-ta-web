@@ -82,6 +82,7 @@ const SIZES = [['', 1280, 720, false], ['dt-doc', 390, 844, true], ['dt-ngang', 
 for (const [size, width, height, touch] of SIZES) {
   const { page, errors, close } = await open(browser, site.url, { saved, width, height, touch });
   await page.waitForFunction(() => window.__step && document.querySelector('#game-cards button'));
+  await page.addStyleTag({ content: '.bubbles { visibility: hidden }' }); // what neighbours happen to say is no part of the picture
   const run = (n) => page.evaluate((n) => __step(n), n), note = async (id) => {
     const tag = size ? `${id}@${size}` : id; info.screens[tag] = { ui: await offScreen(page) };
     writeFileSync(`${out}/man-${tag}.png`, await page.screenshot({ animations: 'disabled' }));

@@ -1,6 +1,6 @@
 # Thử tải máy chủ: 1.000 người chơi đối kháng
 
-Chạy lại: `npm run loadtest -- 1000 40` (số người, số giây). Kết quả máy ghi vào `docs/loadtest-<số người>.json`.
+Chạy lại: `npm run loadtest -- 1000 40` (số người, số giây; số thứ ba là phần trăm người rớt mạng, vào lại và gửi tin hỏng, ví dụ `-- 1000 40 10`). Kết quả máy ghi vào `docs/loadtest-<số người>.json`.
 Máy chủ chạy ở tiến trình riêng; 1.000 người chơi ảo chia ra 3 luồng máy khách để máy khách không làm chậm phép đo.
 Mỗi người ảo chơi như người thật: đi và đặt quân trong Caro, kéo đúng nhịp "Dô ta" và Ghì khi mệt trong Kéo co,
 làm mini game khi được giao, nhảy dây, ném còn, rải quân Ô ăn quan, đi quân Cờ gánh.

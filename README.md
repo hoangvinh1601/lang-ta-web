@@ -21,7 +21,7 @@ npm run serve      # http://localhost:8080
 npm test           # test tự động
 CHROMIUM=<chromium> node tests/perf/play.mjs web . <thư mục có node_modules>   # báo hỏng khi lúc chơi nặng lên (cần puppeteer-core)
 npm run server     # máy chủ thử ws://localhost:8787
-npm run loadtest -- 400 4 20   # 400 người, đội 4, 20 giây
+npm run loadtest -- 400 20 10   # 400 người, 20 giây, 10% rớt mạng rồi gửi tin hỏng
 ```
 Chơi qua mạng: một người chạy `npm run server`, các bạn mở trang với `?server=ws://<địa-chỉ-máy>:8787`, chọn "Chơi với bạn qua mạng", tạo phòng rồi gửi mã. Khi có máy chủ thật chỉ cần đổi địa chỉ này.
 
