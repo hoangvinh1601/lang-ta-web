@@ -2,11 +2,11 @@
 // daily goals) as JSON for the Godot build, so both builds walk the same map and play by the same numbers:
 // node tools/export-village.mjs ../lang-ta-godot/assets/data/village.json
 import { writeFileSync } from 'node:fs';
-import { PROPS, NATURE, ROADS, RIVER, RADIUS, LAND, NPCS, SPAWN, COLLIDERS, WALLED, WALL_GAP, FLOORS, settle } from '../src/game/village.js';
-import { ITEMS, CROPS, SHOP, SPOTS, SPOT_NAME, SPOT_RANGE, OAQ_SET } from '../src/game/life.js';
-import { GOALS } from '../src/game/daily.js';
-import { WORK, FRUIT_TREES, CLIMB_RANGE, CATCH_ZONE, HOUSES, DOOR_RANGE, VERSES, RENT, BUILD, BUILD_SECONDS } from '../src/game/jobs.js';
-import { DECOR_SLOTS, SLOT_AT } from '../src/game/life.js';
+import { PROPS, NATURE, ROADS, RIVER, RADIUS, LAND, NPCS, SPAWN, COLLIDERS, WALLED, WALL_GAP, FLOORS, settle, TALK_RANGE, SPOTS, SPOT_NAME, SPOT_RANGE } from '../src/game/village.js';
+import { ITEMS, CROPS, SHOP, OAQ_SET, DECOR_SLOTS, SLOT_AT, SET_XU, WIN_XU } from '../src/game/life.js';
+import { GOALS, GOAL_XU } from '../src/game/daily.js';
+import { WORK, FRUIT_TREES, CLIMB_RANGE, CATCH_ZONE, HOUSES, DOOR_RANGE, VERSES, RENT, BUILD, BUILD_SECONDS, QUIZ_XU } from '../src/game/jobs.js';
+import { SAY } from '../src/net/session.js';
 import { ACTS, TUFT } from '../src/game/acts.js';
 import { SOLIDS, YARD, VIEW, ROOM, ANGLES, raise } from '../src/game/camera.js';
 const out = process.argv[2] || 'village.json';
@@ -14,11 +14,12 @@ const neat = (S) => JSON.parse(JSON.stringify(S, (k, v) => (typeof v === 'number
 const all = {
   RADIUS, LAND, SPAWN, RIVER, ROADS, PROPS, WALLED, WALL_GAP,
   COLLIDERS: COLLIDERS.map(solid), NATURE: NATURE.map(({ kind, x, z, rot, scale, r }) => ({ kind, x, z, rot, scale, r })),
-  FLOORS, ACTS, TUFT, SLOT_AT,
+  FLOORS, ACTS, TUFT, SLOT_AT, TALK_RANGE,
   CAMERA: { SOLIDS: SOLIDS.map(neat), YARD, VIEW, ROOM, ANGLES }, // what the camera minds, what grows on each plot, the views it chooses from
   NPCS, // every field (dogChase, fishing, kite, bicycle...): the Godot build picks each villager's moves from them
-  ITEMS, CROPS, SHOP, SPOTS, SPOT_NAME, SPOT_RANGE, OAQ_SET, GOALS, DECOR_SLOTS,
+  ITEMS, CROPS, SHOP, SPOTS, SPOT_NAME, SPOT_RANGE, OAQ_SET, GOALS, DECOR_SLOTS, SET_XU, WIN_XU, GOAL_XU, QUIZ_XU,
   WORK, FRUIT_TREES, CLIMB_RANGE, CATCH_ZONE, HOUSES, DOOR_RANGE, VERSES, RENT, BUILD, BUILD_SECONDS,
+  SAY, // what a player reads when a server says no
 }, text = JSON.stringify(all);
 // what your own house adds once it stands: walls to bump into, solids for the camera
 const P = PROPS.find((p) => p.kind === 'build-plot'), [c, k] = [COLLIDERS, SOLIDS].map((l) => new Set(l)); settle(P); raise(P);

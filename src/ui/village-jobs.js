@@ -1,8 +1,8 @@
-import { dailyGoals } from '../game/daily.js';
+import { dailyGoals, GOAL_XU } from '../game/daily.js';
 // Village jobs and pastimes on the village screen: what the action button does near a job spot,
 // a fruit tree or a house on your paper round; quizzes for singing and poetry; the hand-fishing
 // swing; your house (rent, build, go in, decorate); and the "Việc làng" list of everything to do.
-import { ITEMS, SPOTS, SPOT_NAME, DECOR_SLOTS } from '../game/life.js';
+import { ITEMS, DECOR_SLOTS, SET_XU } from '../game/life.js';
 import * as J from '../game/jobs.js';
 import { ACTS } from '../game/acts.js';
 import { sound } from './sound.js';
@@ -28,11 +28,13 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
       case 'plough': case 'transplant': case 'dance': {
         const w = J.workWait(life, spot, now); return w ? `Nghỉ tay · ${Math.ceil(w)}s` : `${J.WORK[spot.kind].name} (+${J.WORK[spot.kind].xu} xu)`;
       }
-      case 'ride': return s.player.ride ? 'Xuống trâu' : 'Cưỡi trâu';
+      case 'ride': return 'Cưỡi trâu';
       case 'paper': return life.route ? `Còn ${life.route.left.length} tờ báo phải giao` : 'Nhận 3 tờ báo đi giao';
       case 'catch': return 'Bắt cá bằng tay';
-      case 'rent': return life.home ? (life.home.kind === 'rent' ? 'Nhà của bạn' : 'Bạn đã có nhà') : `Thuê nhà (${J.RENT} xu)`;
-      case 'build': { if (!life.home) return `Xây nhà (${J.BUILD} xu)`; if (life.home.kind !== 'built') return 'Bạn đã thuê nhà rồi'; const l = J.buildLeft(life, now); return l ? `Thợ đang xây · ${Math.ceil(l)}s` : 'Nhà của bạn'; }
+      case 'rent': case 'build': return {
+        free: spot.kind === 'rent' ? `Thuê nhà (${J.RENT} xu)` : `Xây nhà (${J.BUILD} xu)`, yours: 'Nhà của bạn', building: `Thợ đang xây · ${Math.ceil(J.buildLeft(life, now))}s`,
+        other: life.home?.kind === 'rent' ? 'Bạn đã thuê nhà rồi' : 'Bạn đã có nhà',
+      }[J.houseAt(life, spot.kind, now)];
     }
     return '';
   }
@@ -40,18 +42,18 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
     const now = clock();
     if (['plough', 'transplant', 'dance'].includes(spot.kind)) {
       const w = J.workWait(life, spot, now); if (w) return say('me', `Nghỉ tay chút, ${Math.ceil(w)} giây nữa làm tiếp`, 2.5);
-      act(spot.kind, spot, J.WORK[spot.kind].doing, () => { const r = J.finishWork(life, spot, clock()); save(); say('me', r.ok ? `Xong việc, được ${r.xu} xu!` : r.reason, 3); }, J.WORK[spot.kind].seconds);
+      act(spot.kind, spot, J.WORK[spot.kind].doing, () => { const r = J.finishWork(life, spot, clock()); say('me', r.ok ? `Xong việc, được ${r.xu} xu!` : r.reason, 3); }, J.WORK[spot.kind].seconds);
       return;
     }
-    if (spot.kind === 'ride') { s.player = { ...s.player, ride: !s.player.ride }; say('me', s.player.ride ? 'Lên lưng trâu! Trâu đi nhanh, nhưng không lội sông đâu.' : 'Xuống trâu rồi.', 3); return; }
+    if (spot.kind === 'ride') { s.player = { ...s.player, ride: true }; return say('me', 'Lên lưng trâu! Trâu đi nhanh, nhưng không lội sông đâu.', 3); }
     if (spot.kind === 'paper') {
       const r = J.startRoute(life); save(); targets();
       return say('me', r.ok ? 'Nhận 3 tờ báo! Giao tới các nhà có dấu vàng trên mái.' : r.reason, 3.5);
     }
     if (spot.kind === 'catch') return catchGame();
     if (spot.kind === 'rent' || spot.kind === 'build') {
-      if (life.home && J.canEnter(life, now) && (life.home.kind === 'rent') === (spot.kind === 'rent')) return say('me', 'Nhà mình đây rồi, đi qua cửa vào trong thôi!', 3);
-      if (life.home) return say('me', labelFor(spot), 2.5);
+      const at = J.houseAt(life, spot.kind, now); if (at === 'yours') return say('me', 'Nhà mình đây rồi, đi qua cửa vào trong thôi!', 3);
+      if (at !== 'free') return say('me', labelFor(spot), 2.5);
       const r = spot.kind === 'rent' ? J.rentHouse(life, now) : J.buildHouse(life, now); save(); homeView();
       return say('me', r.ok ? (spot.kind === 'rent' ? 'Thuê được nhà rồi! Vào trong trang trí nha.' : `Thợ bắt đầu xây, ${J.BUILD_SECONDS} giây nữa xong.`) : r.reason, 3.5);
     }
@@ -61,6 +63,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
     const p = s.player;
     if (homePlace() && view.door.room === homePlace()) return { label: 'Trang trí nhà', run: decorate };
     if (s.seat) return { label: 'Đứng dậy', run: () => { s.seat = null; } };
+    if (p.ride) return { label: 'Xuống trâu', run: () => { s.player = { ...s.player, ride: false }; say('me', 'Xuống trâu rồi.', 3); } };
     for (const P of PROPS) {
       const d = Math.hypot(P.x - p.x, P.z - p.z);
       if (P.kind === 'bell' && d < 2.6) return { label: 'Đánh chuông', run: () => { const b = live.bells.find((x) => x.P === P); if (b) b.ring = true; sound('bell', 0.6); say('me', 'Boong… boong…', 2); } };
@@ -72,7 +75,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
     }
     for (const t of J.FRUIT_TREES) if (Math.hypot(t.x - p.x, t.z - p.z) < J.CLIMB_RANGE) {
       const w = J.climbWait(life, t, clock());
-      return { label: w ? `Hết xoài chín · ${Math.ceil(w)}s` : 'Leo cây hái xoài', run: () => { if (!w) act('climb', { x: t.x, z: t.z, rot: Math.atan2(t.x - p.x, t.z - p.z) }, 'Đang leo', () => { const r = J.pickFruit(life, t, clock()); save(); say('me', r.ok ? 'Hái được 2 trái xoài chín!' : r.reason, 3); }); } };
+      return { label: w ? `Hết xoài chín · ${Math.ceil(w)}s` : 'Leo cây hái xoài', run: () => { if (!w) act('climb', { x: t.x, z: t.z, rot: Math.atan2(t.x - p.x, t.z - p.z) }, 'Đang leo', () => { const r = J.pickFruit(life, t, clock()); say('me', r.ok ? 'Hái được 2 trái xoài chín!' : r.reason, 3); }); } };
     }
     return null;
   }
@@ -80,11 +83,11 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
   // ---- every frame ----
   function update(dt) {
     const a = s.act; if (!a) return;
-    if ((a.t += dt) >= a.seconds) { s.act = null; s.lift = 0; a.done?.(); }
+    if ((a.t += dt) >= a.seconds) { s.act = null; s.lift = 0; if (a.done) { a.done(); save(); } }
   }
   const targets = () => view.setTargets((life.route?.left || []).map((id) => J.HOUSES.find((h) => h.id === id)));
-  const homePlace = () => (J.canEnter(life, clock()) ? PROPS.find((P) => (life.home.kind === 'rent' ? P.rent : P.kind === 'home')) : null);
-  const homeView = () => view.setHome(life.home?.kind !== 'built' ? 'none' : J.buildLeft(life, clock()) ? 'building' : 'built');
+  const homePlace = () => { const rent = life.home?.kind === 'rent'; return life.home && J.houseAt(life, rent ? 'rent' : 'build', clock()) === 'yours' ? PROPS.find((P) => (rent ? P.rent : P.kind === 'home')) : null; };
+  const homeView = () => view.setHome({ building: 'building', yours: 'built' }[J.houseAt(life, 'build', clock())] || 'none');
 
   // ---- talking: quan họ / hát đối with the singers, poetry with Ông Đồ ----
   function talk(n) {
@@ -143,7 +146,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
     const rows = [
       ['Nói chuyện với dân làng', 'Lại gần ai đó. Người đang bận (nhảy dây, đọc báo, nấu cơm…) phải đợi xong việc.'],
       ['Chơi Caro, Ô ăn quan, Cờ gánh', 'Tí Lém ở sân đình, Bà Năm dưới gốc đa, Ông Tư ở sân đình. Chưa có sỏi thì chơi bằng bộ mượn của Bà Năm.'],
-      ['Nhặt sỏi, đá quan', 'Các đống sỏi có dấu vàng gần Bà Năm và bờ sông. Đủ bộ riêng được thưởng 10 xu.'],
+      ['Nhặt sỏi, đá quan', `Các đống sỏi có dấu vàng gần Bà Năm và bờ sông. Đủ bộ riêng được thưởng ${SET_XU} xu.`],
       ['Trồng rau, thu hoạch', 'Vườn rau cạnh nhà Bà Ba. Hạt giống mua ở chợ Cô Lan.'],
       ['Câu cá, bắt cá bằng tay', 'Bến câu bên sông và bờ ao chùa; bắt cá ở bờ ao phía tây.'],
       ['Bơi', 'Đi thẳng xuống sông là bơi. Qua cầu thì khỏi ướt.'],
@@ -157,8 +160,8 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
       ['Thuê nhà, xây nhà, trang trí', `Nhà cho thuê (${J.RENT} xu) gần giữa làng; đất xây nhà (${J.BUILD} xu) cạnh cánh đồng. Đồ đạc mua ở chợ.`],
       ['Bán, mua, tặng quà', 'Túi đồ: bán và mua ở chợ Cô Lan, tặng quà cho người đang nói chuyện.'],
     ];
-    const goals = dailyGoals(life).map((g) => `<div class="job"><b>${g.have >= g.need ? '✓ ' : ''}${g.text}</b><span>${g.have}/${g.need} · 5 xu</span></div>`).join('');
-    open(`<h3>Việc hôm nay</h3>${goals}<p class="hint-small">Xong cả ba được thêm 5 xu. Mai có việc mới.</p><h3>Việc làng</h3>${rows.map(([a, b]) => `<div class="job"><b>${a}</b><span>${b}</span></div>`).join('')}`);
+    const goals = dailyGoals(life).map((g) => `<div class="job"><b>${g.have >= g.need ? '✓ ' : ''}${g.text}</b><span>${g.have}/${g.need} · ${GOAL_XU} xu</span></div>`).join('');
+    open(`<h3>Việc hôm nay</h3>${goals}<p class="hint-small">Xong cả ba được thêm ${GOAL_XU} xu. Mai có việc mới.</p><h3>Việc làng</h3>${rows.map(([a, b]) => `<div class="job"><b>${a}</b><span>${b}</span></div>`).join('')}`);
   }
 
   homeView(); targets(); let at = null; // your room gets your furniture, as soon as you have one

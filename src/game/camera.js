@@ -3,8 +3,7 @@
 // How it stays calm: it looks half a second ahead of your steps, moves on soft springs, stays with an angle that works,
 // and gives way at once when you turn the view by hand. Your walking direction is not its business (ui/input.js).
 // Pure numbers, tested without a screen; the Godot build reads SOLIDS from village.json and does the same sums.
-import { PROPS, NATURE, WALLED, bedSide } from './village.js';
-import { SPOTS } from './life.js';
+import { PROPS, NATURE, WALLED, bedSide, SPOTS } from './village.js';
 
 export const VIEW = { d: 8.4, tilt: 0.6, eye: 1.3, fov: 50, near: 0.45 }; // metres back, looking down 34°, height of the look-at point, lens, how close to a solid
 export const ROOM = { d: 7, tilt: 0.68 };                                 // in a room (game/door.js): from above, over the walls on your side

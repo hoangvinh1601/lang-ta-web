@@ -1,4 +1,3 @@
-import { SPOTS } from './life.js';
 // Village map (1975–2000 countryside): layout, villagers, their daily activities, collisions.
 // Pure data + maths so it runs in tests and in every client. World units are metres; x east, z south.
 export const RADIUS = 86;            // how far you can walk
@@ -71,6 +70,26 @@ export const PROPS = [
   ...[[-10, 56, 0.2], [20.5, -12, -0.5], [5.2, 29.6, 0]].map(([x, z, rot]) => ({ kind: 'chong', x, z, rot, r: 0 })),
   { kind: 'fence', x: -22.75, z: 19.25, w: 6.5, d: 6.5, gap: 'n', r: 0 },
 ];
+export const HOUSES = PROPS.filter((p) => p.kind === 'house' && !p.rent).map((p, i) => ({ id: `house-${i}`, x: p.x, z: p.z, rot: p.rot || 0 })); // the village's own, on a paper round
+
+// Places to do things. kind: plot (garden), fish (riverbank / pond edge).
+export const SPOTS = [
+  ...[[-24, 18], [-21.5, 18], [-24, 20.5], [-21.5, 20.5]].map(([x, z], i) => ({ id: `plot-${i}`, kind: 'plot', x, z })),
+  { id: 'fish-river', kind: 'fish', x: 36.6, z: 24, rot: Math.PI / 2 }, { id: 'fish-pond', kind: 'fish', x: 4, z: -37.8, rot: Math.PI },
+  // pebble piles (5 sỏi each, grow back) and two big stones (1 đá quan each, once)
+  ...[[29, -5], [35.5, -13], [36.5, 9], [36.5, -24], [18, -20], [13.5, -16]].map(([x, z], i) => ({ id: `pile-${i}`, kind: 'pile', x, z })),
+  ...[[28.5, -18], [36.5, 27.5]].map(([x, z], i) => ({ id: `big-${i}`, kind: 'big', x, z })),
+  // jobs and pastimes (see jobs.js)
+  { id: 'plough', kind: 'plough', x: -36, z: 8.6, rot: -Math.PI / 2, post: [1.6, -1.6] }, { id: 'transplant', kind: 'transplant', x: -48, z: 15, rot: -Math.PI / 2, post: [-2.5, -1.4] },
+  { id: 'buffalo', kind: 'ride', x: -31, z: 24.5 }, { id: 'paper', kind: 'paper', x: -4, z: 56 },
+  { id: 'dance', kind: 'dance', x: 55, z: 10.9, rot: 0, post: [1.4, 5.1] }, { id: 'catch', kind: 'catch', x: -2.6, z: -44 },
+  { id: 'rent', kind: 'rent', x: -6.2, z: 22.3 }, { id: 'build', kind: 'build', x: -31, z: -9.6 },
+];
+export const SPOT_NAME = {
+  plot: 'Vườn rau', fish: 'Câu cá', pile: 'Đống sỏi', big: 'Đá quan', plough: 'Cày ruộng', transplant: 'Cấy lúa', ride: 'Cưỡi trâu',
+  paper: 'Nhận báo đi giao', dance: 'Múa trên sân khấu', catch: 'Bắt cá bằng tay', rent: 'Nhà cho thuê', build: 'Đất xây nhà',
+};
+export const SPOT_RANGE = 1.8;
 
 // Buildings you can walk into: wall size (outside), door width in the front wall (+z before turning).
 // Their walls collide as a row of thin posts, so the door stays open; the roof hides while you are inside.

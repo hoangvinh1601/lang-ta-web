@@ -1,6 +1,5 @@
 // Small map in the corner of the village screen; tap it to open the big map.
-import { PROPS, ROADS, RIVER, RADIUS, NPCS, npcPos } from '../game/village.js';
-import { SPOTS } from '../game/life.js';
+import { PROPS, ROADS, RIVER, RADIUS, NPCS, npcPos, SPOTS } from '../game/village.js';
 import { GAMES } from '../core/modes.js';
 
 const COL = { house: '#b5651d', dinh: '#c0392b', school: '#e0a030', chua: '#d35400', mieu: '#d35400', field: '#5aa848', terrace: '#c9b800', pond: '#3fb8e6', stage: '#9b59b6', kiln: '#8e5a3a' };

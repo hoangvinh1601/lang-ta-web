@@ -19,3 +19,14 @@ test('each layer only uses the layers before it', () => {
   assert.deepEqual(found.filter((x) => !DEBTS.includes(x)), [], 'a layer reaches forward');
   assert.deepEqual(DEBTS.filter((x) => !found.includes(x)), [], 'debt paid: take it off the list');
 });
+
+const screens = ['render', 'ui'].flatMap((d) => readdirSync(`src/${d}`).filter((n) => n.endsWith('.js')).map((f) => [`${d}/${f}`, readFileSync(`src/${d}/${f}`, 'utf8')]));
+const where = (pattern, except = []) => screens.filter(([f, code]) => !except.includes(f) && pattern.test(code)).map(([f]) => f);
+test('what you own changes in the rules, never on a screen', () => {
+  assert.deepEqual(where(/\blife\.(xu|bag|plots|friends|picked|home|route|daily)[\w.[\]'"]*\s*([-+*/|&?]*=(?!=)|\+\+|--)|delete life\.|[-+]\s*=\s*\d+\s*;?\s*\/\/ xu/), []);
+});
+test('one place reads and writes what is saved, one place listens to keys, the village keeps one clock', () => {
+  assert.deepEqual(where(/localStorage/), []);
+  assert.deepEqual(where(/addEventListener\('keydown'/, ['ui/input.js', 'ui/sound.js', 'ui/tug-hud.js']), []); // sound: any key at all; the rope: Shift, which types nothing
+  assert.deepEqual(where(/setTimeout/).filter((f) => f.startsWith('ui/village')), []);
+});

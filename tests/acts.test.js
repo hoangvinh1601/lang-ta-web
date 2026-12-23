@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { ACTS, pose, pace } from '../src/game/acts.js';
 import { follow, sees } from '../src/game/camera.js';
 import { WORK, FRUIT_TREES } from '../src/game/jobs.js';
-import { SPOTS } from '../src/game/life.js';
-import { PROPS, FLOORS, COLLIDERS, groundY, npcPos, NPCS, stepPlayer, insideOf, settle, walk } from '../src/game/village.js';
+import { PROPS, FLOORS, COLLIDERS, groundY, npcPos, NPCS, stepPlayer, insideOf, settle, walk, SPOTS } from '../src/game/village.js';
 
 test('what you stand on holds you: along the whole bridge, on the stage, the piers and the garden beds', () => {
   for (let x = 36.6; x <= 45.4; x += 0.4) for (const z of [-1.5, 0, 1.5]) assert.equal(groundY(x, z), 0.475);

@@ -41,7 +41,9 @@ summary { font-weight: 800; cursor: pointer; }
 .stick div { position: absolute; left: 40px; top: 40px; width: 44px; height: 44px; border-radius: 50%; background: var(--sun); border: 3px solid var(--ink); }
 .actions { position: absolute; right: 20px; bottom: max(24px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: end; }
 .actions .big { width: 110px; height: 110px; border-radius: 50%; }
-.result { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(380px, 92vw); text-align: center; }
+.result { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); width: clamp(200px, 24vw, 340px); max-height: 96%; overflow: auto; text-align: center; } /* beside the board: the winning row stays in view */
+.result .row { flex-wrap: wrap; justify-content: center; }
+@media (orientation: portrait) { .result { top: auto; bottom: 10px; right: 4vw; transform: none; width: 92vw; padding: 10px; gap: 6px; } }
 .result h3 { margin: 0; font-size: 1.6em; }
 .result table { width: 100%; border-collapse: collapse; }
 .result td { padding: 2px 4px; text-align: left; }
@@ -57,7 +59,8 @@ summary { font-weight: 800; cursor: pointer; }
 .intro .intro-card { display: flex; }
 .intro .vhud, .intro .vstick, .intro .talk, .intro .bubbles, .intro .minimap { display: none; }
 .intro-card .big { font-size: 1.5em; padding: .6em 2em; }
-.vhud { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.vhud { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.vhud .row { flex-wrap: wrap; align-items: center; } .vhud .row button { white-space: nowrap; }
 .hint { margin: 0; background: #ffffffd9; border: 3px solid var(--ink); border-radius: 99px; padding: .2em .8em; font-weight: 700; }
 .vstick { position: absolute; left: 24px; bottom: max(24px, env(safe-area-inset-bottom)); }
 .talk { position: absolute; right: 20px; bottom: max(28px, env(safe-area-inset-bottom)); }
@@ -70,12 +73,13 @@ summary { font-weight: 800; cursor: pointer; }
 .swatches button { width: 34px; height: 34px; padding: 0; border-radius: 50%; box-shadow: 0 2px 0 var(--ink); }
 .swatches button[aria-pressed="true"] { outline: 4px solid var(--sun); }
 @media (max-width: 640px) { .creator { grid-template-columns: 1fr; } .creator .preview { max-height: 38vh; aspect-ratio: auto; height: 38vh; } }
+@media (hover: hover) and (min-width: 701px) { .act:not(:empty)::after { content: ' (F)'; } }
 .act { position: absolute; right: 20px; bottom: calc(max(28px, env(safe-area-inset-bottom)) + 70px); background: #bfe8a8; }
 .bag { position: absolute; right: 12px; top: 70px; width: min(360px, 92vw); max-height: 70vh; overflow: auto; z-index: 3; }
 .bag h3 { margin: 4px 0; }
 .bag .item { justify-content: space-between; align-items: center; margin: 0; }
 .hint-small { margin: 0; font-size: .9em; }
-.minimap { position: absolute; right: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 52px); width: 120px; height: 120px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 4px 12px #0004; cursor: pointer; z-index: 5; }
+.minimap { position: absolute; right: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 52px); width: 120px; height: 120px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 4px 12px #0004; cursor: pointer; }
 .minimap.big { width: min(86vw, 86vh); height: min(86vw, 86vh); left: 50%; top: 50%; right: auto; transform: translate(-50%, -50%); z-index: 20; }
 .tutorial { position: fixed; inset: 0; z-index: 40; background: #fdf6e3; display: flex; flex-direction: column; }
 .tutorial canvas { flex: 1; width: 100%; min-height: 0; }
@@ -111,7 +115,7 @@ summary { font-weight: 800; cursor: pointer; }
 .tug-meter i { position: absolute; top: -5px; bottom: -5px; width: 10px; margin-left: -5px; background: #fff; border: 2px solid var(--ink); border-radius: 4px; transition: left .1s; }
 .tug-how, .tug-feed { margin: 0; font-size: 13px; }
 .tug-left { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; font-weight: 800; }
-.tug-row { display: flex; align-items: center; gap: 10px; } .tug-row #act-btn { padding: .5em 1.4em; white-space: nowrap; }
+.tug-row { display: flex; align-items: center; gap: 10px; } .tug-row { max-width: 100%; } .tug-row #act-btn { padding: .5em min(1.4em, 5vw); font-size: min(1.6em, 6vw); }
 .tug-role { font-size: 13px; margin: 0; }
 .tug-breath { display: inline-block; vertical-align: middle; box-sizing: border-box; width: 200px; height: 16px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; overflow: hidden; }
 .tug-breath i { display: block; height: 100%; background: #3fae4f; }
@@ -136,6 +140,10 @@ summary { font-weight: 800; cursor: pointer; }
 .tug-mini .knot { position: relative; height: 34px; background: #e8d6b0; border: 2px solid var(--ink); border-radius: 8px; margin: 8px 0; overflow: hidden; }
 .tug-mini .knot i { position: absolute; top: 0; bottom: 0; background: #3fae4f; } .tug-mini .knot b { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: #fff; }
 @media (max-width: 700px) { .tug { place-items: center; } }
+@media (max-height: 480px) { /* a phone held sideways: words on the left, the pieces beside them, nothing to scroll while the clock runs */
+  .tug-mini:not([hidden]) { width: 540px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; column-gap: 12px; }
+  .tug-mini > .m3, .tug-mini > .mb, .tug-mini > .knot { grid-column: 2; grid-row: 1 / span 8; }
+}
 .howto { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, 92vw); z-index: 30; }
 .howto ol { padding-left: 1.2em; line-height: 1.5; } .howto li { margin: .3em 0; }
 .swing.idle { opacity: .35; }

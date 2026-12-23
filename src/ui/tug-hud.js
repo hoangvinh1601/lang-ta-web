@@ -22,8 +22,8 @@ export function createTugHud(host, session) {
   const bb = $('.tug-brace');
   bb.onpointerdown = (e) => { e.preventDefault(); brace(true); };
   bb.onpointerup = bb.onpointerleave = () => brace(false);
-  const keys = (e) => { if (e.key === 'Shift' && !e.repeat) brace(e.type === 'keydown'); };
-  addEventListener('keydown', keys); addEventListener('keyup', keys);
+  const shift = (e) => { if (e.key === 'Shift' && !e.repeat) brace(e.type === 'keydown'); };
+  addEventListener('keydown', shift); addEventListener('keyup', shift);
 
   function drawMini() {
     const box = $('.tug-mini'); if (!mini) { box.hidden = true; return; }
@@ -95,6 +95,6 @@ export function createTugHud(host, session) {
       if (s.over) { mini = null; drawMini(); }
     },
     busy: () => !!st.mini,
-    dispose() { removeEventListener('keydown', keys); removeEventListener('keyup', keys); row.before(act); for (const e of [root, top, left, row]) e.remove(); },
+    dispose() { removeEventListener('keydown', shift); removeEventListener('keyup', shift); row.before(act); for (const e of [root, top, left, row]) e.remove(); },
   };
 }

@@ -23,5 +23,5 @@
 
 ## Còn lại
 - `assets/models/animals/cho.glb`: Shiba Inu của Quaternius (CC0), xem `cho-LICENSE.txt`.
-- three.js 0.170.0 (MIT), tải từ jsDelivr khi chơi. Máy chủ dùng `ws` (MIT).
+- three.js 0.170.0 (MIT), nằm trong `vendor/three/`, chép nguyên từ gói npm (tests/security.test.js so từng byte). Máy chủ dùng `ws` (MIT).
 - Mô hình Tripo (nón lá, ấm trà, gáo dừa, đôi guốc) chỉ có ở bản Godot: CC BY 4.0, bắt buộc ghi công trong game.

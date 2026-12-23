@@ -67,6 +67,16 @@ on('when a player leaves on their turn the computer plays on', {}, async (srv) =
   await until(() => b.state().moveNo > 0);
 });
 
+on('only the host starts the match, and a move against the rules changes nothing', {}, async (srv) => {
+  const a = await player(srv), b = await player(srv);
+  a.send({ t: 'create', name: 'An', config: { game: 'co-ganh' } }); await until(() => a.last('room'));
+  b.send({ t: 'join', name: 'Bình', room: a.last('room').room }); await until(() => b.last('room'));
+  b.send({ t: 'start' }); await wait(150); assert.equal(a.last('room').started, false);
+  a.send({ t: 'start' }); await until(() => a.last('state'));
+  for (const move of [{ from: 0, to: 24 }, { from: 0, to: 0 }, {}, { from: 'x' }]) a.send({ t: 'move', move });
+  await wait(150); assert.equal(a.state().moveNo, 0);
+});
+
 on('names are plain, short and different from each other', {}, async (srv) => {
   const [a] = await room(srv, { style: 'team', teamSize: 3 }, ['An', 'an', 'Bà\u202e(chủ phòng) <b>', '\u200b', 'Nguyễn Thị Ánh Tuyết Mai']);
   assert.deepEqual(a.last('room').players.map((p) => p.name), ['An', 'an 2', 'Bàchủ phòng b', 'Khách', 'Nguyễn Thị Ánh T']);
@@ -131,11 +141,16 @@ test('a broken save does not stop the page from starting', async () => {
   assert.deepEqual((await import('../src/ui/settings.js?good')).settings, { music: 0, sfx: 1, quality: 'thap' });
 });
 
-// The page may only run its own files and this exact three.js. Changed the importmap? Put the new hash printed here into index.html.
+// The page may only run its own files. Changed the importmap? Put the new hash printed here into index.html.
 test('the page runs no script but ours', () => {
   const html = readFileSync('index.html', 'utf8'), csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1] ?? '';
   const script = csp.split(';').map((x) => x.trim()).find((x) => x.startsWith('script-src ')) ?? '';
-  assert.ok(script && !/unsafe|\*/.test(script), 'script-src without unsafe-inline');
+  assert.ok(script && !/unsafe|\*|:\/\//.test(script), 'only our own files');
   for (const [, body] of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([^]*?)<\/script>/g)) assert.ok(script.includes(`'sha256-${createHash('sha256').update(body).digest('base64')}'`), `missing 'sha256-${createHash('sha256').update(body).digest('base64')}'`);
   assert.ok(!/\son\w+=/.test(html), 'no inline handlers');
+});
+
+test('three.js here is the package as published, byte for byte', () => {
+  for (const [ours, theirs] of [['three.module.min.js', 'build/three.module.min.js'], ['LICENSE', 'LICENSE'], ...['loaders/GLTFLoader.js', 'utils/BufferGeometryUtils.js', 'utils/SkeletonUtils.js'].map((f) => [f, `examples/jsm/${f}`])])
+    assert.ok(readFileSync(`vendor/three/${ours}`).equals(readFileSync(`node_modules/three/${theirs}`)), ours);
 });

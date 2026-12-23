@@ -1,3 +1,4 @@
+import { read, write } from './store.js';
 // Character creator options. An avatar is plain data, saved on this device (later: per account).
 export const AVATAR_OPTIONS = {
   body: [['nam', 'Dáng nam'], ['nu', 'Dáng nữ']],
@@ -34,10 +35,5 @@ export function normalizeAvatar(a = {}) {
   return out;
 }
 
-const KEY = 'langta.avatar';
-export function loadAvatar(storage = globalThis.localStorage) {
-  try { const raw = storage?.getItem(KEY); return raw ? normalizeAvatar(JSON.parse(raw)) : null; } catch { return null; }
-}
-export function saveAvatar(a, storage = globalThis.localStorage) {
-  storage?.setItem(KEY, JSON.stringify(normalizeAvatar(a)));
-}
+export function loadAvatar() { const a = read('avatar'); return a && typeof a === 'object' ? normalizeAvatar(a) : null; }
+export const saveAvatar = (a) => write('avatar', normalizeAvatar(a));

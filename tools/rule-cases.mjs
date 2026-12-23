@@ -13,10 +13,11 @@ import * as OAQ from '../src/games/o-an-quan.js';
 import * as GANH from '../src/games/co-ganh.js';
 import * as LIFE from '../src/game/life.js';
 import * as JOBS from '../src/game/jobs.js';
+import { SPOTS } from '../src/game/village.js';
 import { dailyGoals, progress } from '../src/game/daily.js';
 
 const round = (v) => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === 'number' ? Math.round(x * 1e4) / 1e4 : x)));
-const spot = (id) => LIFE.SPOTS.find((s) => s.id === id);
+const spot = (id) => SPOTS.find((s) => s.id === id);
 
 function caro() {
   return [1, 2, 3, 4].map((seed) => {
@@ -118,6 +119,43 @@ function goals() {
   return { days, kinds, paid, xu: l.xu };
 }
 
+// What pays, and how often: xu in hand after each.
+function pay() {
+  const l = LIFE.newLife(), out = {}, note = (k) => { out[k] = l.xu; }, quiz = () => ({ options: ['a', 'b'], answer: 1 });
+  l.bag = { soi: 45, 'da-quan': 2 }; LIFE.pickStones(l, spot('pile-0'), 1000); note('the stone that completes your set'); LIFE.pickStones(l, spot('pile-1'), 1000); note('one more pile');
+  const q = quiz(); JOBS.answerQuiz(l, q, 1); note('a right answer'); JOBS.answerQuiz(l, q, 1); note('the same answer again');
+  const r = quiz(); JOBS.answerQuiz(l, r, 0); JOBS.answerQuiz(l, r, 1); note('a right answer after a wrong one');
+  l.daily = { day: 'd', kinds: ['game', 'talk', 'gift'], n: { talk: 3, gift: 1 }, paid: false }; // the last goal of the day
+  LIFE.matchDone(l, false, 'd'); note('a match lost, all three goals done'); LIFE.matchDone(l, true, 'd'); note('a match won');
+  l.daily.n = {}; for (const k of l.daily.kinds) progress(l, k, 9, 'd'); note('the three goals done once more');
+  return out;
+}
+// Your house, asked at the rented one and at the plot.
+function home() {
+  const l = LIFE.newLife(), ask = (now) => ['rent', 'build'].map((k) => JOBS.houseAt(l, k, now)), out = [ask(0)];
+  l.xu = 100; JOBS.buildHouse(l, 100); out.push(ask(101), ask(159), ask(161)); l.home = null; JOBS.rentHouse(l, 200); out.push(ask(200)); return out;
+}
+// What the village tells you to do next, as you get on.
+function next() {
+  const l = LIFE.newLife(), out = [], ask = () => out.push(JOBS.nextStep(l, 'd')); l.daily = { day: 'd', kinds: ['talk', 'fish', 'gift'], n: {}, paid: false }; ask();
+  l.played = 1; ask(); l.xu = 20; ask(); JOBS.rentHouse(l, 0); ask(); LIFE.give(l, 'den-dau'); ask(); JOBS.decorate(l, 'den-dau'); ask();
+  l.daily.n = { talk: 3 }; ask(); l.daily.n = { talk: 3, fish: 1, gift: 1 }; ask(); return out;
+}
+
+// What may lie in the saved file: from an older version, half written, changed by hand. Each comes back as a life one can go on with.
+const SAVES = [
+  '', '{oops', 'null', '7', '[]', '{}', '{"xu":77,"bag":{"ca-ro":2,"soi":50},"plots":{"plot-1":{"seed":"hat-bi","at":1700000000.5}},"friends":{"ba-nam":3},"picked":{"pile-0":1700000000.25,"big-0":5}}',
+  '{"xu":40,"bag":{},"home":{"kind":"built","at":5,"decor":{"giua":"ban-ghe"}}}', '{"xu":40,"bag":{},"home":{"kind":"build","at":5,"decor":{}}}', '{"xu":40,"bag":{},"home":{"kind":"rent","at":5}}',
+  '{"xu":10,"home":{"kind":"rent"}}', '{"xu":10,"home":{"kind":"lau-dai","at":5}}', '{"xu":10,"home":"nha"}', '{"xu":10,"home":{"kind":"rent","at":5,"decor":{"giua":"den-dau","mai":"ban-ghe","ban":"den-dau","goc-trai":7}}}',
+  '{"xu":-5,"played":3}', '{"played":"2"}', '{"xu":"nhieu"}', '{"xu":12.9}', '{"xu":1e300,"bag":{}}', '{"xu":null,"bag":{"soi":1e300}}', '{"xu":10,"bag":5}', '{"xu":10,"bag":[1,2]}', '{"xu":10,"bag":{"hat-rau":[1],"hat-bi":"3","ca-ro":-2,"ca-tre":1.5,"constructor":5,"vang":9,"ca-loc":2}}',
+  '{"xu":10,"plots":{"plot-0":{"seed":"hat-rau"},"plot-1":{"seed":"da","at":1},"plot-2":7,"plot-99":{"seed":"hat-rau","at":1},"plot-3":{"seed":"hat-rau","at":"1"}}}', '{"xu":10,"plots":[]}',
+  '{"xu":10,"friends":{"ba-nam":"ban","ong-tu":2},"picked":{"pile-0":"x","pile-1":3}}', '{"xu":10,"friends":4,"picked":null}',
+  '{"xu":10,"daily":{"day":"x"}}', '{"xu":10,"daily":{"day":"2026-1-1","kinds":["zzz"],"n":{},"paid":false}}', '{"xu":10,"daily":{"day":"2026-1-1","kinds":["talk","talk","fish"],"n":{},"paid":false}}',
+  '{"xu":10,"daily":{"day":"2026-1-1","kinds":["talk","fish","gift"],"n":{"talk":2,"fish":"1","gift":-1,"bay":3},"paid":true}}', '{"xu":10,"daily":{"day":7,"kinds":["talk","fish","gift"],"n":null,"paid":1}}', '{"xu":10,"daily":{"day":"2026-1-1","kinds":["talk","fish","gift"],"paid":1}}',
+  '{"xu":10,"route":{}}', '{"xu":10,"bag":{"bao":3},"route":{"left":["house-0","house-2"],"done":1}}', '{"xu":10,"bag":{"bao":3},"route":{"left":["house-99",4],"done":0}}', '{"xu":10,"bag":{"bao":2},"route":null}', '{"xu":10,"route":{"left":["house-1"],"done":"hai"}}',
+];
+const saves = () => SAVES.map((text) => { let v = null; try { v = JSON.parse(text); } catch { /* not JSON */ } return { text, after: LIFE.normalizeLife(v) }; });
+
 export const cases = () => round({
   caro: caro(), arena: ARENA.map(arena),
   oaq: boardGame(OAQ, OAQ.sow, OAQ.refill, OAQ.isOver), ganh: boardGame(GANH, GANH.apply, () => true, GANH.winner),
@@ -126,7 +164,7 @@ export const cases = () => round({
     action('nhay-day', { a: 22, b: 30, c: 24, d: 1 }, 200),
   ],
   throws: Array.from({ length: 11 }, (_, i) => ACTION['nem-con'].height(i / 10)),
-  mat: mat(), knot: knot(), day: day(), goals: goals(),
+  mat: mat(), knot: knot(), day: day(), goals: goals(), pay: pay(), home: home(), next: next(), saves: saves(),
 });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) for (const out of [new URL('../tests/rule-cases.json', import.meta.url), ...process.argv.slice(2)]) { writeFileSync(out, JSON.stringify(cases()) + '\n'); console.log('wrote', String(out)); }

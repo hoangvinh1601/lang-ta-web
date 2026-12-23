@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.170.0/ 'sha256-/6fqI2lM+zKcwR/lkfdzRQvt7qM6ZfQuH1Jc0YO2p6k='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: ws: wss:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hj9YLHtXa6XlhEuI0Piw3nIiX7fW9qt8Edtric8vsHM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: ws: wss:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Làng Ta – trò chơi dân gian</title>
 <meta name="description" content="Làng Ta: trò chơi dân gian Việt Nam. Caro đối kháng: đi tìm đồ vật làng quê để đặt quân.">
@@ -22,7 +22,7 @@
     </div>
     <div class="vhud">
       <span class="row"><button id="menu-btn">Trò chơi</button><button id="avatar-btn">Nhân vật</button><button id="bag-btn">Túi đồ</button><button id="jobs-btn">Việc làng</button><button id="cam-btn">Góc nhìn: thứ 3</button><button id="music-btn">Nhạc</button><button id="set-btn">Cài đặt</button><span id="xu" class="chip"></span></span>
-      <p class="hint">Đi tới Tí Lém ở sân đình để chơi Caro</p>
+      <p class="hint"></p>
     </div>
     <canvas id="minimap" class="minimap" width="260" height="260" title="Bản đồ"></canvas>
     <div class="stick vstick"><div></div></div>
@@ -58,7 +58,7 @@
   <section id="setup" class="screen" hidden>
     <header class="bar"><button class="back" data-go="home">‹ Về</button><h2 id="setup-title"></h2></header>
     <form id="setup-form" class="panel">
-      <fieldset id="pk-field"><legend>Cách tính điểm</legend><div class="seg" data-name="pk"></div></fieldset>
+      <fieldset id="pk-field"><legend>Khi ghi điểm, ai được hưởng?</legend><div class="seg" data-name="pk"></div></fieldset>
       <fieldset id="size-field"><legend>Số người mỗi đội</legend><div class="seg" data-name="teamSize"></div></fieldset>
       <fieldset id="view-field" hidden><legend>Bàn chơi</legend><div class="seg" data-name="view3d"></div></fieldset>
       <fieldset id="level-field"><legend>Máy chơi</legend><div class="seg" data-name="level"></div></fieldset>
@@ -96,7 +96,7 @@
 </main>
 <script src="src/guard.js"></script>
 <script src="src/keys.js"></script>
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
 <script type="module" src="src/ui/app.js"></script>
 </body>
 </html>

@@ -1,6 +1,8 @@
 // Keyboard + on-screen joystick, shared by the village and the arena.
 export const keys = new Set();
-addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT') keys.add(e.code); });
+// Every key the game listens to comes through here: while you type, letters are only letters (Escape still closes).
+export const onKey = (f) => addEventListener('keydown', (e) => { if (e.code === 'Escape' || !e.target.closest?.('input, textarea, select')) f(e); });
+onKey((e) => keys.add(e.code));
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 

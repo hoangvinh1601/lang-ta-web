@@ -7,10 +7,10 @@ import { sound } from '../ui/sound.js';
 import { chibi, animateChibi, inHand, buffalo, dog, animateBuffalo, tickHerd } from './people.js';
 import { ACTS, TUFT, pose, pace as along } from '../game/acts.js';
 import { hold } from './tools3d.js';
-import { NPCS, PROPS, settle as build, groundY, groundLie, npcPos, activity, isMoving } from '../game/village.js';
+import { NPCS, PROPS, settle as build, groundY, groundLie, npcPos, activity, isMoving, SPOTS } from '../game/village.js';
 import { follow, openWalls, VIEW, raise } from '../game/camera.js';
 import { newDoor, stepDoor, facing } from '../game/door.js';
-import { SPOTS, CROPS, placed } from '../game/life.js';
+import { CROPS, placed } from '../game/life.js';
 
 const DARK = new THREE.Color(0x2b1d13);
 

@@ -2,11 +2,10 @@
 // the lists in game/village.js, so what you see is what you bump into, and joined into a few big meshes per square.
 import { THREE, part, tpart, waterMat, ripples } from './models.js';
 import { ready, model, sizeOf, gather, piece, portion, Batch } from './kit.js';
-import { NPCS, PROPS, ROADS, RIVER, RADIUS, LAND, PLOT, NATURE, WALLED, FLOORS, isFree, distSeg, bedSide } from '../game/village.js';
+import { NPCS, PROPS, ROADS, RIVER, RADIUS, LAND, PLOT, NATURE, WALLED, FLOORS, isFree, distSeg, bedSide, SPOTS } from '../game/village.js';
 import { signAt } from '../game/camera.js';
 import { FURNITURE } from './furniture3d.js';
 import { YARD } from '../game/camera.js';
-import { SPOTS } from '../game/life.js';
 
 const VN = ['nha-ngoi', 'nha-tranh', 'dinh', 'truong', 'cong-lang', 'gieng', 'sap-cho-0', 'sap-cho-1', 'sap-cho-2', 'sap-cho-3', 'san-khau', 'lo-gom', 'mieu', 'cay-rom', 'chong-tre', 'xich-du', 'gac-chuong', 'hang-rao', 'chua', 'ruong-bac-thang'].map((n) => 'vn/' + n);
 const KIT = { dinh: 'vn/dinh', school: 'vn/truong', gate: 'vn/cong-lang', well: 'vn/gieng', stage: 'vn/san-khau', kiln: 'vn/lo-gom', mieu: 'vn/mieu', haystack: 'vn/cay-rom', bench: 'vn/chong-tre', chong: 'vn/chong-tre', swing: 'vn/xich-du', bell: 'vn/gac-chuong', terrace: 'vn/ruong-bac-thang' };

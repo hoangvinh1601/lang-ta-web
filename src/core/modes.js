@@ -4,7 +4,7 @@ export const STYLES = {
   duel: { name: 'Đơn đối kháng', hint: 'Ra sân, tự đi tìm đồ vật làm quân', arena: true },
   team: { name: 'Team đối kháng', hint: 'Đấu đội 2, 3 hay 4 người', arena: true },
 };
-export const PK = { solo: 'PK cá nhân', team: 'PK theo team' };
+export const PK = { solo: 'Cá nhân: ai ghi nấy hưởng', team: 'Theo team: cả đội cùng hưởng' };
 export const TEAMS = { 1: { name: 'Xanh', color: '#2f80ed' }, 2: { name: 'Đỏ', color: '#eb4b3d' } };
 // Pieces are village items; each team has the same set in its own colour.
 export const ITEMS = [

@@ -1,3 +1,4 @@
+import { known, whole } from './store.js';
 // Small goals for each day: three picked from the list by the date, 5 xu each and 5 more for all three.
 // Kept inside the life save, so they reset on a new day and survive a reload.
 export const GOALS = {
@@ -8,6 +9,7 @@ export const GOALS = {
   gift: ['Tặng quà cho 1 người', 1],
   stones: ['Nhặt 10 viên sỏi', 10],
 };
+export const GOAL_XU = 5;
 const KINDS = Object.keys(GOALS);
 export const today = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
@@ -30,14 +32,15 @@ export function progress(life, kind, by = 1, day = today()) {
   if (!g || g.have >= g.need) return { xu: 0 };
   life.daily.n[kind] = (life.daily.n[kind] || 0) + by;
   if (life.daily.n[kind] < g.need) return { xu: 0 };
-  let xu = 5, line = `Xong việc hôm nay: ${g.text.toLowerCase()}. +5 xu`;
-  if (!life.daily.paid && dailyGoals(life, day).every((x) => x.have >= x.need)) { life.daily.paid = true; xu += 5; line += ', thêm 5 xu vì xong cả ba!'; }
+  let xu = GOAL_XU, line = `Xong việc hôm nay: ${g.text.toLowerCase()}. +${GOAL_XU} xu`;
+  if (!life.daily.paid && dailyGoals(life, day).every((x) => x.have >= x.need)) { life.daily.paid = true; xu += GOAL_XU; line += `, thêm ${GOAL_XU} xu vì xong cả ba!`; }
   life.xu += xu;
   return { xu, line };
 }
 
 export function normalizeDaily(d) {
   if (!d || typeof d.day !== 'string' || !Array.isArray(d.kinds)) return undefined;
-  const n = {}; for (const k of KINDS) if (Number.isInteger(d.n?.[k])) n[k] = d.n[k];
-  return { day: d.day, kinds: d.kinds.filter((k) => GOALS[k]).slice(0, 3), n, paid: !!d.paid };
+  const kinds = [...new Set(d.kinds.filter((k) => known(GOALS, k)))]; if (kinds.length !== 3) return undefined;
+  const n = {}; for (const k of KINDS) if (whole(d.n?.[k])) n[k] = whole(d.n[k]);
+  return { day: d.day, kinds, n, paid: d.paid === true };
 }
