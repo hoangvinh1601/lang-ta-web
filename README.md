@@ -4,6 +4,8 @@ Trò chơi dân gian Việt Nam, bản web nhẹ để giới thiệu. Trò đ�
 
 **Chơi thử:** https://hoangvinh1601.github.io/lang-ta-web/
 
+Bản đang thử: https://hoangvinh1601.github.io/lang-ta-web/thu/ · Kiến trúc: [docs/KIEN_TRUC.md](docs/KIEN_TRUC.md) · Quy trình phát hành: [docs/QUY_TRINH.md](docs/QUY_TRINH.md)
+
 ## Chế độ chơi
 - **Đơn truyền thống:** bàn cờ giấy, một chọi một với máy.
 - **Đơn đối kháng:** ra sân 3D, tự đi tìm đồ vật màu đội mình, đứng vào ô rồi bấm Đặt quân.
