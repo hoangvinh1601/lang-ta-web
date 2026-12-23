@@ -33,7 +33,7 @@ jobs:
       - run: node tests/visual/shoot.mjs shots ${{ matrix.part }}/3
         timeout-minutes: 12
       - uses: actions/upload-artifact@v4
-        with: { name: shots-${{ matrix.part }}, path: shots, retention-days: 5 }
+        with: { name: "shots-${{ matrix.part }}", path: shots, retention-days: 5 }
   smooth:
     runs-on: ubuntu-latest
     steps:
@@ -54,7 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { pattern: shots-*, path: shots, merge-multiple: true }
+        with: { pattern: "shots-*", path: shots, merge-multiple: true }
       - run: pip install -q numpy pillow scipy
       - run: python3 tests/visual/check.py shots
       - uses: actions/upload-artifact@v4
