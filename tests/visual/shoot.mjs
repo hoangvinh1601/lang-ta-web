@@ -35,7 +35,8 @@ const spots = tour.filter((_, i) => i % of === part);
   await page.waitForFunction(() => window.langta && window.__step); await built(page); await page.click('#enter');
   const canvas = page.locator('#village-view'), snap = async (n) => { writeFileSync(`${out}/${n}.png`, await page.screenshot({ type: 'png' })); };
   const only = async (n) => { await page.evaluate(() => { document.body.classList.add('shot'); const d = window.__drawn; d.renderer.render(d.scene, d.camera); }); await snap(n); };
-  await page.addStyleTag({ content: '.shot #village > :not(#village-view), .shot .screen, .shot .toast { display: none !important }' });
+  // what neighbours happen to say changes with the smallest edit: no bubbles in the pictures
+  await page.addStyleTag({ content: '.shot #village > :not(#village-view), .shot .screen, .shot .toast { display: none !important } .bubbles { visibility: hidden }' });
   await page.evaluate(() => { langtaPerf.age = -1e9; }); // no quality steps while we look
   for (const s of spots) {
     const go = (x, z, yaw) => page.evaluate(([x, z, yaw]) => { const { s, view } = langta; Object.assign(s.player, { x, z, face: yaw }); view.view.yaw = yaw; s.vel = { x: 0, z: 0 }; __step(120); }, [x, z, yaw]);

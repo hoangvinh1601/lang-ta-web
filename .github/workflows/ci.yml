@@ -29,7 +29,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - run: npm ci && npx playwright install --with-deps --only-shell chromium
+      - timeout-minutes: 6
+        run: npm ci && npx playwright install --with-deps --only-shell chromium
       - run: node tests/visual/shoot.mjs shots ${{ matrix.part }}/3
         timeout-minutes: 12
       - uses: actions/upload-artifact@v4
@@ -40,7 +41,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - run: npm ci && npx playwright install --with-deps --only-shell chromium
+      - timeout-minutes: 6
+        run: npm ci && npx playwright install --only-shell chromium
       - run: tools/dist.sh dist
       - name: Sixty seconds of play on a weak laptop (a rough build can be tried, but not released)
         run: node tests/visual/smooth.mjs dist smooth
