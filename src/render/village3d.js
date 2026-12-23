@@ -7,7 +7,7 @@ import { sound } from '../ui/sound.js';
 import { chibi, animateChibi, inHand, buffalo, dog, animateBuffalo, tickHerd } from './people.js';
 import { ACTS, TUFT, pose, pace as along } from '../game/acts.js';
 import { hold } from './tools3d.js';
-import { NPCS, PROPS, settle as build, groundY, groundLie, npcPos, activity, isMoving, SPOTS } from '../game/village.js';
+import { NPCS, PROPS, settle as build, furnish, groundY, groundLie, npcPos, activity, isMoving, SPOTS } from '../game/village.js';
 import { follow, openWalls, VIEW, raise } from '../game/camera.js';
 import { newDoor, stepDoor, facing } from '../game/door.js';
 import { CROPS, placed } from '../game/life.js';
@@ -37,7 +37,7 @@ export function createVillageView(canvas) {
   let home = 'none'; // 'none' | 'building' | 'built' for the build plot
   function setHome(state) { if (state !== home) stage.redoShadows(); home = state; for (const k in live.home) live.home[k].visible = k === state; if (state === 'built') { const P = PROPS.find((p) => p.kind === 'build-plot'); if (P) { build(P); raise(P); } } }
   let mine = null; // your own house, with what you put in it: { P, decor }
-  function setDecor(P, decor) { mine = P && { P, decor: placed(decor) }; if (!rooms.has(P)) return; const old = rooms.get(P); rooms.delete(P); scene.remove(old); if (room !== old) return; rooms.set(P, room = buildRoom(P, mine.decor)); scene.add(room); }
+  function setDecor(P, decor) { mine = P && { P, decor: placed(decor) }; if (P) furnish(P, mine.decor); if (!rooms.has(P)) return; const old = rooms.get(P); rooms.delete(P); scene.remove(old); if (room !== old) return; rooms.set(P, room = buildRoom(P, mine.decor)); scene.add(room); }
   const cam = { yaw: Math.PI, face: 0 }, eye = {}; // what the screen shows, eased towards view and the player
   const ray = new THREE.Raycaster(), v = new THREE.Vector3();
   // Nothing is drawn until the village stands in its final form: a few big meshes, their shaders compiled in the background.

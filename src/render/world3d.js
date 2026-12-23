@@ -19,8 +19,8 @@ export const at = (P, x, z) => { const c = Math.cos(P.rot || 0), s = Math.sin(P.
 // the ones between you and the camera can be left out. Stands where the building stands; shown alone, in the dark.
 const WALLS = ['right', 'left', 'front', 'back'];
 export function buildRoom(P, decor = null) { // decor: this one is yours, with what you put in it and nothing else
-  const M = model(P.kind === 'house' || P.kind === 'home' ? (P.roof === 'thatch' ? 'vn/nha-tranh' : 'vn/nha-ngoi') : KIT[P.kind]), W = WALLED[P.kind], w = W.w / 2 - 0.3, d = W.d / 2 - 0.3, floor = FLOORS[P.kind][0][4], low = floor + 0.06, g = new THREE.Group();
-  const which = (x, y, z, roof) => (roof ? 'roof' : y < low ? 'floor' : z > d || (y < 2.6 && z > d - W.door && Math.abs(x) < W.door / 2 + 0.25) ? 'front' : z < -d ? 'back' : x > w ? 'right' : x < -w ? 'left' : z < d ? 'things' : 'floor');
+  const M = model(P.kind === 'house' || P.kind === 'home' ? (P.roof === 'thatch' ? 'vn/nha-tranh' : 'vn/nha-ngoi') : KIT[P.kind]), W = WALLED[P.kind], w = W.w / 2 - 0.3, d = W.d / 2 - 0.3, wall = W.d / 2 - 0.251, floor = FLOORS[P.kind][0][4], low = floor + 0.06, g = new THREE.Group();
+  const which = (x, y, z, roof) => (roof ? 'roof' : y < low ? 'floor' : z > d || (y < 2.6 && z > d - W.door && Math.abs(x) < W.door / 2 + 0.25) ? 'front' : z < -wall ? 'back' : x > w ? 'right' : x < -w ? 'left' : z < d ? 'things' : 'floor');
   for (const name of ['floor', ...WALLS, ...(decor ? [] : ['things'])]) { const o = piece(portion(M, (...a) => which(...a) === name), false); o.name = name; o.receiveShadow = false; g.add(o); }
   if (decor?.length) { const all = new THREE.Group(); for (const { item, x, y, z, turn } of decor) { const o = FURNITURE[item](); o.position.set(x, floor + y, z); o.rotation.y = turn; all.add(o); } g.add(piece(gather(all), false)); }
   g.applyMatrix4(place(P.x, 0, P.z, P.rot)); g.userData.walls = WALLS.map((n) => g.getObjectByName(n)); return g;

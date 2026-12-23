@@ -71,18 +71,19 @@ test('the river: walk over the bridge dry, or swim across slowly elsewhere', () 
   assert.ok(r.x < RIVER.x0 && !r.swim, 'no swimming on a buffalo');
 });
 
-test('player cannot walk into any solid thing (props, gate, trees, bushes, rocks)', async () => {
-  const { COLLIDERS, stepPlayer, behindHedge } = await import('../src/game/village.js');
+test('player cannot walk into any solid thing (props, gate, trees, bushes, rocks, furniture)', async () => {
+  const { solidNear, COLLIDERS, stepPlayer, behindHedge } = await import('../src/game/village.js'); let tried = 0;
+  const inside = (p) => solidNear(p.x, p.z).filter((c) => Math.hypot(c.x - p.x, c.z - p.z) < c.r + (c.thin ? 0.35 : 0.95));
   for (const o of COLLIDERS) {
     for (let a = 0; a < 8; a++) {
       const dx = Math.cos(a * Math.PI / 4), dz = Math.sin(a * Math.PI / 4);
       let p = { x: o.x + dx * (o.r + 3), z: o.z + dz * (o.r + 3), face: 0 };
-      if (behindHedge(p.x, p.z)) continue;
-      for (let i = 0; i < 90; i++) p = stepPlayer(p, -dx, -dz, 1 / 30, 0).p;
-      const near = COLLIDERS.filter((c) => Math.hypot(c.x - p.x, c.z - p.z) < c.r + (c.thin ? 0.35 : 0.95));
-      assert.equal(near.length, 0, `player inside ${o.kind || 'gate post'} at ${o.x.toFixed(1)},${o.z.toFixed(1)}`);
+      if (behindHedge(p.x, p.z) || inside(p).length) continue; // nobody starts there
+      tried++; for (let i = 0; i < 90; i++) p = stepPlayer(p, -dx, -dz, 1 / 30, 0).p;
+      assert.equal(inside(p).length, 0, `player inside ${o.kind || 'gate post'} at ${o.x.toFixed(1)},${o.z.toFixed(1)}`);
     }
   }
+  assert.ok(tried > COLLIDERS.length * 3, `${tried} walks`);
 });
 
 test('solid things do not overlap each other', async () => {

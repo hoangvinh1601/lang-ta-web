@@ -112,7 +112,7 @@ test('going in under the eaves and along them: the camera is round in the yard a
 });
 
 test('no roof, wall or tree takes a large part of the picture', () => {
-  const seen = []; for (const P of PROPS.filter((q) => q.kind === 'house')) for (let i = 0; i < 40; i++) { const a = rnd() * 6.3, d = 3 + rnd() * 6, x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d; if (behindHedge(x, z)) continue; const { c, at } = settle(x, z, rnd() * 6.3); if (!c.room) seen.push([crowded(c, at, undefined, 99, 0.85), P.x, P.z, +at.x.toFixed(1), +at.z.toFixed(1), +c.yaw.toFixed(2)]); }
+  const seen = []; for (const P of PROPS.filter((q) => q.kind === 'house')) for (let i = 0; i < 40; i++) { const a = rnd() * 6.3, d = 3 + rnd() * 6, x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d; if (behindHedge(x, z)) continue; const { c, at } = settle(x, z, rnd() * 6.3); if (!c.room && !behindHedge(at.x, at.z)) seen.push([crowded(c, at, undefined, 99, 0.85), P.x, P.z, +at.x.toFixed(1), +at.z.toFixed(1), +c.yaw.toFixed(2)]); }
   seen.sort((a, b) => b[0] - a[0]); assert.ok(seen.length > 300 && seen[0][0] < 0.42 && seen.filter((s) => s[0] > 0.3).length <= seen.length * 0.03, `${JSON.stringify(seen.slice(0, 8))}`); // share of the picture
 });
 

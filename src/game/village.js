@@ -131,6 +131,13 @@ export function wallPosts(p) {
   postsAlong(p, -hw, hd, -door, hd, out); postsAlong(p, door, hd, hw, hd, out); // front, either side of the door
   return out;
 }
+// Furniture stands in your way like a wall: rows of posts, in its own frame, w and d its
+// half sizes. What the buildings come with (lang-ta-godot/tools/village_kit.py; what stands by a wall reaches to it), and
+// what you can buy (life.js SLOT_AT says where it goes).
+const row = (w, d) => { const r = Math.min(0.3, w, d), spread = (half, gap) => { const n = Math.ceil(2 * half / gap); return Array.from({ length: n + 1 }, (_, i) => (n ? half * (2 * i / n - 1) : 0)); }; return spread(d - r, 0.8).flatMap((z) => spread(w - r, 0.25).map((x) => [x, z, r])); };
+export const FOOT = { 'ban-ghe': row(1.6, 0.55), 'chong-tre': row(1.1, 0.65), 'ban-tho': row(0.95, 0.4), 'binh-hoa': row(0.25, 0.25) };
+const FURNISHED = { house: [[row(1.25, 0.9), -1.75, -1.15], [row(1.2, 0.3), 1.75, -1.75], [row(0.6, 0.25), 2.3, 0.2]], dinh: [[row(1.8, 0.7), 0, -2.75], [row(0.55, 0.5), 3.9, -2]] };
+const things = (p, list) => list.flatMap(([foot, x, z, turn = 0]) => foot.map(([a, b, r]) => ({ kind: 'thing', ...world(p, x + a * Math.cos(turn) + b * Math.sin(turn), z - a * Math.sin(turn) + b * Math.cos(turn)), r, thin: true, of: PROPS.indexOf(p) })));
 // Everything you can stand on, once, in its own frame: [x from, to, z from, to, height]. With two more, a slope: the height
 // at the far edge, and along which side it runs. You, the villagers and the ring at your feet all read it through groundY.
 export const FLOORS = {
@@ -314,7 +321,7 @@ export const NATURE = (() => {
 const gate = PROPS.find((p) => p.kind === 'gate');
 export const COLLIDERS = [
   ...PROPS.filter((o) => o.r && !wallPosts(o).length),
-  ...PROPS.flatMap(wallPosts),
+  ...PROPS.flatMap((p) => things(p, FURNISHED[p.kind] || [])), ...PROPS.flatMap(wallPosts), // the walls have the last word
   ...(gate ? [-2.6, 2.6].map((dx) => ({ x: gate.x + dx, z: gate.z, r: 0.55 })) : []),
   ...NATURE.filter((n) => n.r && n.kind !== 'tre'),
 ];
@@ -329,6 +336,11 @@ export const behindHedge = (x, z) => PROPS.some((p) => { if (p.kind !== 'house')
 export function settle(P) {
   if (P.kind === 'home') return; for (const l of grid.values()) if (l.includes(P)) l.splice(l.indexOf(P), 1); COLLIDERS.splice(COLLIDERS.indexOf(P), 1);
   P.kind = 'home'; stands.push(P); for (const o of wallPosts(P)) { COLLIDERS.push(o); mind(o); }
+}
+// Your room holds what you put in it (life.js placed) and nothing else.
+export function furnish(P, decor) {
+  const id = PROPS.indexOf(P); for (const l of [COLLIDERS, ...grid.values()]) for (let i = l.length; i--;) if (l[i].of === id) l.splice(i, 1);
+  for (const o of things(P, decor.map(({ item, x, z, turn }) => [FOOT[item] || [], x, z, turn]))) { COLLIDERS.push(o); mind(o); }
 }
 const WATERS = PROPS.filter((o) => o.water);
 

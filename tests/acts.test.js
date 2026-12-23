@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ACTS, pose, pace } from '../src/game/acts.js';
 import { follow, sees } from '../src/game/camera.js';
+import { placed } from '../src/game/life.js';
 import { WORK, FRUIT_TREES } from '../src/game/jobs.js';
-import { PROPS, FLOORS, COLLIDERS, groundY, npcPos, NPCS, stepPlayer, insideOf, settle, walk, SPOTS } from '../src/game/village.js';
+import { PROPS, FLOORS, COLLIDERS, groundY, npcPos, NPCS, stepPlayer, insideOf, settle, furnish, walk, SPOTS } from '../src/game/village.js';
 
 test('what you stand on holds you: along the whole bridge, on the stage, the piers and the garden beds', () => {
   for (let x = 36.6; x <= 45.4; x += 0.4) for (const z of [-1.5, 0, 1.5]) assert.equal(groundY(x, z), 0.475);
@@ -33,4 +34,18 @@ test('your own house, once built, has a door and walls like the others', () => {
   assert.ok(COLLIDERS.length > before + 20); assert.equal(insideOf(P.x, P.z), P);
   const go = (x, z, mx, mz) => { let p = { x, z, face: 0 }; for (let i = 0; i < 120; i++) p = walk(p, mx, mz, 1 / 60, 0).p; return p; };
   assert.equal(insideOf(...Object.values(go(P.x, P.z + 6, 0, -1)).slice(0, 2)), P); assert.equal(insideOf(...Object.values(go(P.x + 2.2, P.z + 6, 0, -1)).slice(0, 2)), null);
+});
+
+test('furniture stands in your way: you walk round the altar and the bed, never through', () => {
+  const go = (P, x, z) => { let p = { x: P.x, z: P.z }, deep = 0; const r = P.rot || 0, c = Math.cos(r), s = Math.sin(r), n = Math.hypot(x, z); for (let i = 0; i < 180; i++) { p = walk(p, (x * c + z * s) / n, (z * c - x * s) / n, 1 / 60, 0).p; const dx = p.x - P.x, dz = p.z - P.z, q = [dx * c - dz * s, dx * s + dz * c]; if (Math.abs(q[0] - x) < 0.4) deep = Math.min(deep, q[1]); } return deep; }; // how far in, in line with (x, z)
+  const dinh = PROPS.find((p) => p.kind === 'dinh'), house = PROPS.find((p) => p.rent);
+  assert.ok(go(dinh, 0, -2.55) > -1.75); assert.ok(go(house, 1.4, -1.65) > -1.1); assert.ok(go(house, -1.5, -0.9) > -0.2);
+  furnish(house, []); assert.ok(go(house, 1.4, -1.65) < -1.4, 'an empty room has nothing in the way');
+  furnish(house, [{ item: 'ban-tho', x: 0, z: -1.65, turn: 0 }]); assert.ok(go(house, 0, -1.65) > -0.95);
+  // put something down where you stand, and you stand beside it, still in the room
+  const all = { giua: 'ban-ghe', 'goc-trai': 'chong-tre', 'goc-phai': 'binh-hoa', 'tuong-sau': 'ban-tho' }, r = house.rot, c = Math.cos(r), s = Math.sin(r);
+  for (const slots of [...Object.keys(all).map((k) => [k]), Object.keys(all)]) for (let x = -2.2; x <= 2.2; x += 0.2) for (let z = -1.4; z <= 1.4; z += 0.2) {
+    furnish(house, []); let p = walk({ x: house.x + x * c + z * s, z: house.z - x * s + z * c }, 0, 0, 1 / 60, 0).p; furnish(house, placed(Object.fromEntries(slots.map((k) => [k, all[k]]))));
+    for (let i = 0; i < 30; i++) p = walk(p, 0, 0, 1 / 60, 0).p; assert.equal(insideOf(p.x, p.z), house, `${slots} from ${x.toFixed(1)}, ${z.toFixed(1)}`);
+  }
 });
