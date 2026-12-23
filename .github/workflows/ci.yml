@@ -1,0 +1,78 @@
+# Every push is checked the way a player would see it. Green on main goes to the try-out link (/thu/), never to the live
+# link: that takes the "release" workflow. docs/QUY_TRINH.md explains the whole road.
+name: ci
+on:
+  push:
+  pull_request:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: python3 tools/publish_test.py
+      - run: npm run loadtest -- 200 4 5
+  pictures:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install --with-deps --only-shell chromium
+      - run: node tests/visual/shoot.mjs shots ${{ matrix.part }}/3
+        timeout-minutes: 12
+      - uses: actions/upload-artifact@v4
+        with: { name: shots-${{ matrix.part }}, path: shots, retention-days: 5 }
+  smooth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install --with-deps --only-shell chromium
+      - run: tools/dist.sh dist
+      - name: Sixty seconds of play on a weak laptop (a rough build can be tried, but not released)
+        run: node tests/visual/smooth.mjs dist smooth
+        continue-on-error: true
+        timeout-minutes: 12
+      - uses: actions/upload-artifact@v4
+        with: { name: smooth, path: smooth, retention-days: 5 }
+  look:
+    needs: pictures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: shots-*, path: shots, merge-multiple: true }
+      - run: pip install -q numpy pillow scipy
+      - run: python3 tests/visual/check.py shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: look, path: "shots/sheet.jpg\nshots/report.json", retention-days: 14 }
+  try-out:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [rules, look, smooth]
+    runs-on: ubuntu-latest
+    concurrency: site
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: smooth, path: smooth }
+      - uses: actions/download-artifact@v4
+        with: { name: look, path: look }
+      - run: tools/dist.sh dist
+      - run: tools/site.sh candidate "$PWD/dist" "${GITHUB_SHA::7}" "$PWD/smooth/smooth.json"
+        env: { SHEET: look/sheet.jpg, GH_TOKEN: "${{ github.token }}" }

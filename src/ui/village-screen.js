@@ -99,7 +99,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   root.querySelector('#bag-btn').onclick = openBag;
   root.querySelector('#set-btn').onclick = () => openSettings(root.querySelector('#settings'));
   const jobs = createJobs({ root, s, life, say, save, view, clock });
-  if (at) window.langta = { s, life, jobs, save }; // test hook, only with ?at=x,z
+  if (at) window.langta = { s, life, jobs, save, view }; // test hook, only with ?at=x,z
   root.querySelector('#jobs-btn').onclick = () => jobs.list();
   // camera: third person (default) or first person; V on the keyboard does the same
   const camBtn = root.querySelector('#cam-btn');

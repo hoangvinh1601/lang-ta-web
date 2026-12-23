@@ -1,0 +1,78 @@
+{
+ "draws": 700,
+ "tris": 450000,
+ "screens": [
+  "mo-dau",
+  "lang",
+  "tao-nhan-vat",
+  "cai-dat",
+  "chon-tro",
+  "chon-che-do",
+  "ban-caro",
+  "san-caro",
+  "o-an-quan",
+  "co-ganh",
+  "nhay-day",
+  "keo-co",
+  "nem-con"
+ ],
+ "smooth": {
+  "query": "?at=0,41",
+  "saved": {
+   "langta.avatar": "{\"name\":\"Bạn\"}"
+  },
+  "click": "#enter",
+  "ready": "langtaPerf.pieces > 0",
+  "p95": 33,
+  "worst": 100,
+  "late": 3,
+  "shaders": 0,
+  "bench": 600,
+  "walk": [
+   [
+    "w",
+    9
+   ],
+   [
+    "d",
+    8
+   ],
+   [
+    "w",
+    3
+   ],
+   [
+    "d",
+    6
+   ],
+   [
+    "a",
+    14
+   ],
+   [
+    "w",
+    4
+   ],
+   [
+    "a",
+    8
+   ],
+   [
+    "s",
+    10
+   ],
+   [
+    "d",
+    6
+   ],
+   [
+    "s",
+    4
+   ],
+   [
+    "a",
+    6
+   ]
+  ]
+ }
+}
