@@ -3,7 +3,13 @@
 import { setVolumes } from './sound.js';
 
 const KEY = 'langta.settings', VERSION = document.querySelector('meta[name=ban]')?.content || 'đang làm'; // tools/publish.py writes which build this is
-export const settings = { music: 0.35, sfx: 0.5, quality: 'cao', ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+// A broken or hand-edited save falls back to the defaults, or the whole page would not start.
+function load() {
+  let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch { /* not JSON */ }
+  const volume = (v, usual) => (v >= 0 && v <= 1 ? Number(v) : usual);
+  return { music: volume(s?.music, 0.35), sfx: volume(s?.sfx, 0.5), quality: s?.quality === 'thap' ? 'thap' : 'cao' };
+}
+export const settings = load();
 const keep = () => localStorage.setItem(KEY, JSON.stringify(settings));
 setVolumes(settings.music, settings.sfx);
 

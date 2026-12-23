@@ -15,6 +15,7 @@ const music = new Audio(); music.loop = true; music.volume = 0.35;
 let sfxVol = 1;
 export function setVolumes(m, f) { music.volume = m; sfxVol = f * 2; }
 let pick = Number(localStorage.getItem(KEY) ?? 0), started = false;
+if (pick !== -1 && !TRACKS[pick]) pick = 0;
 const cache = new Map();
 
 function playTrack() {
