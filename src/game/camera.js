@@ -27,7 +27,7 @@ export const BUILT = { // the kit's own measures (lang-ta-godot/tools/village_ki
   gate: (P) => [box(P, 0.7, 0.7, 0, 4.5, -2.6), box(P, 0.7, 0.7, 0, 4.5, 2.6), box(P, 3.8, 1.2, 4.3, 6.1)],
   mieu: (P) => [box(P, 1.1, 1.0, 0, 2.4), ...roof(P, 1.6, 2.4, 3.6, 2.6, 1.5, 1.5, 1.1, 1)],
   stage: (P) => [box(P, 3.3, 0.1, 1, 4.2, 0, -2.45), ...roof(P, 4.1, 4.2, 6.3, 4.6, 3.1, 3.1)],
-  bell: (P) => [...roof(P, 1.5, 3.2, 4.4, 3.45, 1.5, 1.5)],
+  bell: (P) => [box(P, 0.5, 0.5, 1.9, 3.2), ...roof(P, 1.5, 3.2, 4.4, 3.45, 1.5, 1.5)],
   chua: (P) => [box(P, 0.8, 0.8, 0, 3), box(P, 2.4, 2.4, 2.9, 5.3), box(P, 0.95, 1.75, 0, 2.4, 0, 4.15), planes(P, [[0, -1, 0, -5.1], ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => [2 * x, 2.9, 2 * z, 2.9 * 7.3])])],
   stall: (P) => [box(P, 1.7, 1.25, 1.9, 2.35)],
   flag: (P) => [box(P, 0.7, 0.1, 4.9, 5.9, 0.72)],
@@ -158,7 +158,7 @@ export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = n
       c.sweep = 0;
     }
   }
-  if (c.score >= 10) c.rush = 0.6; else c.rush = Math.max(0, (c.rush || 0) - dt);
+  if (c.score >= 10 || c.close) c.rush = 0.6; else c.rush = Math.max(0, (c.rush || 0) - dt);
   const hurry = c.rush ? 0.26 : 0.55;
   if (first) { c.off = c.aim[0]; c.tilt = c.aim[1]; c.d = c.aim[2]; } else { spring(c, 'off', c.aim[0], hurry, c.rush ? 4 : 2.2, dt); spring(c, 'tilt', c.aim[1], hurry * 0.6, c.rush ? 3 : 1.2, dt); spring(c, 'd', c.aim[2], hurry, 9, dt); }
   c.yaw = yaw + c.off;

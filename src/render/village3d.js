@@ -5,7 +5,7 @@ import { model, gather, piece, Batch, WIND } from './kit.js';
 import { buildWorld, buildRoom } from './world3d.js';
 import { sound } from '../ui/sound.js';
 import { chibi, animateChibi, buffalo, dog, animateBuffalo, tickHerd } from './people.js';
-import { NPCS, groundY, npcPos, activity, isMoving } from '../game/village.js';
+import { NPCS, groundY, groundLie, npcPos, activity, isMoving } from '../game/village.js';
 import { follow, openWalls, VIEW } from '../game/camera.js';
 import { newDoor, stepDoor, facing } from '../game/door.js';
 import { SPOTS, CROPS } from '../game/life.js';
@@ -59,7 +59,7 @@ export function createVillageView(canvas) {
     }
   }
 
-  let feet = 0;
+  let feet = 0; const UP = new THREE.Vector3(0, 1, 0), slope = new THREE.Vector3();
   // A house is always a closed house; its room is a place of its own (game/door.js). In the dark blink on the threshold the
   // whole village is put away and the room stands there alone, or the other way round.
   const door = newDoor(), rooms = new Map(); let room = null, outside = [], sky = null;
@@ -110,6 +110,8 @@ export function createVillageView(canvas) {
     const y = s.player.swim ? -0.95 + Math.sin(t * 4) * 0.06 : s.player.ride ? 0.95 : s.player.wade ? -0.45 : s.seatY ?? (s.lift || 0) + feet;
     if (s.seat?.face != null) cam.face = s.seat.face;
     player.position.set(s.player.x, y, s.player.z); player.rotation.y = cam.face;
+    const mark = player.userData.mark, lie = groundLie(s.player.x, s.player.z), up = Math.max(0, y); mark.visible = !s.player.swim; mark.position.y = s.seat || s.lift || s.player.ride || s.player.wade ? 0 : (lie.y - up) / player.scale.y;
+    mark.quaternion.setFromUnitVectors(UP, slope.set(-lie.dx, 1, -lie.dz).normalize().applyAxisAngle(UP, -cam.face));
     animateChibi(player, t, s.moving && !s.seat, s.working ? 'interact-right' : s.player.ride || s.seat ? 'sit' : null, s.speed || 0);
     mount.visible = !!s.player.ride && !room; mount.position.set(s.player.x, 0, s.player.z); mount.rotation.y = cam.face;
     animateBuffalo(mount, s.moving); tickHerd(t);

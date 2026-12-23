@@ -41,15 +41,15 @@ export function chibi(l = {}) {
   const g = new THREE.Group(), m = cloneRig(rig.scene), tall = { thap: 0.9, cao: 1.1 }[l.height] || 1, wide = { gay: 0.88, tron: 1.15 }[l.build] || 1, bones = {};
   m.scale.set(CHIBI_H * wide, CHIBI_H * tall, CHIBI_H * wide);
   m.traverse((o) => { if (o.isSkinnedMesh) { o.geometry = dress(l); o.material = matte; o.castShadow = true; o.receiveShadow = true; o.boundingSphere = ROUND; } if (o.isBone) bones[o.name.replace('.', '')] = o; }); // three.js drops the dot: upperarm.L is upperarmL
-  g.add(m, blob());
+  const mark = new THREE.Group(); mark.add(blob()); g.add(m, mark); // what lies on the ground under you
   if (l.ring != null) {
     const r = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.78, 28), new THREE.MeshBasicMaterial({ color: l.ring, side: THREE.DoubleSide }));
-    r.rotation.x = -Math.PI / 2; r.position.y = 0.075; g.add(r);
+    r.rotation.x = -Math.PI / 2; r.position.y = 0.075; mark.add(r);
   }
   const mixer = new THREE.AnimationMixer(m), actions = {};
   for (const c of rig.clips) actions[c.name] = mixer.clipAction(c);
   actions.idle?.play();
-  g.userData = { arms: [bones.upperarmR, bones.upperarmL], legs: [bones.thighR, bones.thighL], head: bones.head, mixer, actions, cur: 'idle', last: null };
+  g.userData = { arms: [bones.upperarmR, bones.upperarmL], legs: [bones.thighR, bones.thighL], head: bones.head, mixer, actions, cur: 'idle', last: null, mark };
   if (l.scale) g.scale.setScalar(l.scale);
   return g;
 }

@@ -64,7 +64,7 @@ export const PROPS = [
   { kind: 'sign', x: -44, z: 45.5, r: 0.4, text: 'LÀNG BÊN' },
   { kind: 'mieu', x: -56, z: 56, r: 2.6 },
   { kind: 'sign', x: 38, z: 60, r: 0.4, text: 'XÓM CHÀI' },
-  ...[[47, 66, 0.5], [54, 60, 1.1], [41, 73, -0.4]].map(([x, z, rot]) => ({ kind: 'boat', x, z, rot, r: 2 })),
+  ...[[42.6, 63, 0.1], [41, -9, -0.15], [40.8, 73, -0.4]].map(([x, z, rot]) => ({ kind: 'boat', x, z, rot, r: 2 })),
   // things to use: a swing, the pagoda's bell, bamboo beds to sit on, a bamboo fence round the vegetable garden
   { kind: 'swing', x: -14, z: -23, rot: 0.3, r: 0 },
   { kind: 'bell', x: 31, z: -33, rot: 1.07, r: 1.4 },
@@ -117,6 +117,12 @@ export function groundY(x, z) {
     if (S && out >= 0 && out < S[1] && Math.abs(q.x) < S[0]) return FLOOR_Y[p.kind] * (1 - out / S[1]);
   }
   return 0;
+}
+// How the ground lies under a ring 1.4 m wide: its middle height and how steeply it rises along x and z, so on a flight of
+// steps the ring lies on them and does not cut into them
+export function groundLie(x, z) {
+  const R = 0.7, [e, w, s, n] = [groundY(x + R, z), groundY(x - R, z), groundY(x, z + R), groundY(x, z - R)], dx = (e - w) / (2 * R), dz = (s - n) / (2 * R);
+  return { y: Math.max(groundY(x, z), (e + w) / 2, (s + n) / 2) + 0.2 * Math.hypot(dx, dz), dx, dz };
 }
 // the walled building the point is inside, if any (a little inside the walls)
 export function insideOf(x, z) {

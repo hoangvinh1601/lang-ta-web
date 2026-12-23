@@ -209,8 +209,10 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       const p = far ? null : view.screenPos(q.x, n.bicycle ? 3.4 : 2.9, q.z);
       el.hidden = !p?.visible; if (el.hidden) continue;
       el.classList.toggle('busy', a.busy);
-      el.textContent = a.busy ? `Đang ${n.activity.name} · ${Math.ceil(a.left)}s` : `${n.name} rảnh, lại nói chuyện`;
-      if (p.y < 96) { el.hidden = true; continue; } // keep name tags out from under the top buttons
+      const text = a.busy ? `Đang ${n.activity.name} · ${Math.ceil(a.left)}s` : `${n.name} rảnh, lại nói chuyện`;
+      if (el.textContent !== text) { el.textContent = text; el.half = el.offsetWidth / 2; }
+      // a name shows only whole: clear of the window's edges, the top buttons and the map
+      if (p.y < 96 || p.x < el.half + 4 || p.x > innerWidth - el.half - 4 || (p.y < mini.offsetTop + mini.offsetHeight + 24 && p.x + el.half > innerWidth - mini.offsetWidth - 16)) { el.hidden = true; continue; }
       el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
     }
   }
@@ -222,8 +224,8 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       const n = NPCS.find((x) => x.id === id), q = id === 'me' ? s.player : n ? npcPos(n, s.t) : LOA;
       const p = view.screenPos(q.x, id === 'me' ? 2.9 : n ? (n.bicycle ? 3.4 : 2.9) : 6.6, q.z);
       b.el.hidden = !p.visible;
-      const y = Math.max(p.y, 64 + b.el.offsetHeight); // a bubble near the top slides down below the buttons
-      b.el.style.transform = `translate(${p.x}px, ${y}px) translate(-50%, -100%)`;
+      const y = Math.max(p.y, 64 + b.el.offsetHeight), half = b.el.offsetWidth / 2 + 6, x = Math.max(half, Math.min(innerWidth - half, p.x)); // slides below the buttons at the top, and back in at the sides
+      b.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
     }
   }
 
