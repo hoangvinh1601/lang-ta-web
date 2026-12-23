@@ -27,7 +27,7 @@ export function createActionView(yard, game, avatar) {
   function gather(dt) {
     let lo = 1e9, hi = -1e9, front = -1e9;
     for (const c of people.values()) for (const [x, y, z] of BODY) { p.set(x, y, z).applyQuaternion(c.quaternion).add(c.position); lo = Math.min(lo, p.x); hi = Math.max(hi, p.x); front = Math.max(front, c.position.z); }
-    const ease = mid === null ? 1 : Math.min(1, dt * 8), want = (lo + hi) / 2; mid = (mid ?? want) + (want - (mid ?? want)) * ease; half += Math.max(0, (hi - lo) / 2 - half) * ease;
+    const ease = mid === null ? 1 : Math.min(1, dt * 8), want = (lo + hi) / 2; mid = (mid ?? want) + (want - (mid ?? want)) * ease; half += Math.max(0, Math.max(hi - mid, mid - lo) - half) * ease;
     corners.slice(0, 4).forEach((q, i) => q.set(mid + (i & 1 ? half : -half), i & 2 ? 2 : 0, front));
   }
   return {

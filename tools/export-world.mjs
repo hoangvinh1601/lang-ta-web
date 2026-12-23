@@ -36,6 +36,7 @@ const got = await page.evaluate(async (map) => {
   for (const m of scene.children) if (['land', 'hills'].includes(m.name)) (names[m.name] ||= []).push(model(gather(m)));
   const { around } = await import('/src/game/arena.js'); // the Caro yard is dressed with these: names, so the other build finds them
   for (const n of new Set(['co-1', 'co-2', 'rau-1', 'lua-non', 'da-1', 'da-2', 'da-3', ...around(15).map(([n]) => n)])) names[n] = model(n === 'dinh-toi' ? dim('dinh') : models.get(n));
+  names['hoi-lang'] = model((await import('/src/render/arena3d.js')).festival(15));
   const { PROPS, WALLED } = await import('/src/game/village.js'), at = (P) => PROPS.indexOf(P);
   const moving = { swings: live.swings.map((w) => ({ p: at(w.P), at: mat(w.seat.parent), m: own(w.seat) })), bells: live.bells.map((w) => ({ p: at(w.P), at: mat(w.bell.parent), m: own(w.bell) })), gates: live.gates.map((g) => ({ x: g.x, z: g.z, at: mat(g.hinge), m: own(g.hinge) })), home: Object.fromEntries(Object.entries(live.home).map(([k, o]) => [k, { at: mat(o), m: own(o) }])) };
   // the rooms, one for each kind of building: floor and furniture, right, left, front and back wall

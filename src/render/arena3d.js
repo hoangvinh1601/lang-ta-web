@@ -80,11 +80,18 @@ export function createArenaView(place, n, avatar = null) {
   return { draw, clear: stage.clear, resize: stage.resize, dispose: stage.dispose, view };
 }
 
+// the wooden frame round the board, the corner lanterns, the festival bunting: also made into one model for the Godot build
+export function festival(n) {
+  const c = n / 2, all = new THREE.Group(); all.add(part(new THREE.BoxGeometry(n + 1.2, 0.3, n + 1.2), 0x9b5e2e, c, -0.08, c));
+  const corners = [[-0.6, -0.6], [n + 0.6, -0.6], [n + 0.6, n + 0.6], [-0.6, n + 0.6]];
+  corners.forEach(([x, z], i) => { const l = lantern(i % 2 ? 0xffb02e : 0xe8432f); l.position.set(x, 0, z); l.rotation.y = -Math.PI / 4 + i * Math.PI / 2; all.add(l); });
+  for (const x of [-2.4, n + 2.4]) all.add(bunting({ x, z: -0.6 }, { x, z: n + 0.6 }, 3.4)); // along both sides, from pole to pole: nothing hangs over the board or between you and it
+  return gather(all);
+}
+
 function buildWorld(scene, n) {
   const c = n / 2, R = Math.ceil((n / 2 + MARGIN) * Math.SQRT2) + 13; // island covers the square item field and what stands round it
   scene.add(island(R, c, c));
-  // wooden stage with a darker frame so the grid reads from low angles
-  const all = new THREE.Group(); all.add(part(new THREE.BoxGeometry(n + 1.2, 0.3, n + 1.2), 0x9b5e2e, c, -0.08, c));
   const tiles = new THREE.InstancedMesh(new THREE.BoxGeometry(0.92, 0.12, 0.92), toon(0xffffff), n * n);
   tiles.receiveShadow = true;
   const m4 = new THREE.Matrix4(), a = new THREE.Color(0xfff6dc), b = new THREE.Color(0xf4d99a);
@@ -94,11 +101,7 @@ function buildWorld(scene, n) {
     tiles.setColorAt(i, ((i % n) + Math.floor(i / n)) % 2 ? a : b);
   }
   scene.add(tiles);
-  // corner lanterns and festival bunting beside the board
-  const corners = [[-0.6, -0.6], [n + 0.6, -0.6], [n + 0.6, n + 0.6], [-0.6, n + 0.6]];
-  corners.forEach(([x, z], i) => { const l = lantern(i % 2 ? 0xffb02e : 0xe8432f); l.position.set(x, 0, z); l.rotation.y = -Math.PI / 4 + i * Math.PI / 2; all.add(l); });
-  for (const x of [-2.4, n + 2.4]) all.add(bunting({ x, z: -0.6 }, { x, z: n + 0.6 }, 3.4)); // along both sides, from pole to pole: nothing hangs over the board or between you and it
   // everything that stands still, as one thing to draw: the frame, the lanterns, the village's own trees and its đình
-  const still = new Batch(Infinity).add(gather(all), put(0, 0, 0)); for (const [name, x, z, rot, k] of around(n)) still.add(name === 'dinh-toi' ? dim('dinh') : model(name), put(x, 0, z, rot, k));
+  const still = new Batch(Infinity).add(festival(n), put(0, 0, 0)); for (const [name, x, z, rot, k] of around(n)) still.add(name === 'dinh-toi' ? dim('dinh') : model(name), put(x, 0, z, rot, k));
   scene.add(...still.build());
 }
