@@ -1,6 +1,5 @@
 // The village's models, all in one form: plain arrays of points, normals and colours, no pictures and no outlines.
-// assets/models/vn: our buildings (lang-ta-godot/tools/village_kit.py), assets/models/cay: our plants (plants_build.py),
-// assets/models/pw: the pagoda and the terraces. One clay material draws all of it, so still things merge into a few
+// assets/models/vn: our buildings (lang-ta-godot/tools/village_kit.py), assets/models/cay: our plants (plants_build.py),. One clay material draws all of it, so still things merge into a few
 // big meshes (Batch), and parts of a building can be put away for the moment you are inside it.
 import { THREE, clay } from './models.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
@@ -8,7 +7,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/
 const BASE = new URL('../../assets/models/', import.meta.url);
 // the same colours as the Godot build's KIT_FLAT
 const FLAT = { ngoi: '#d9694a', 'vach-voi': '#f3e3c2', 'vach-dat': '#d9b285', tranh: '#dcae55', go: '#8f5e36', van: '#b98352', tre: '#cdb061', gach: '#cf8160', 'gach-the': '#b8694c', dat: '#c49564', toi: '#5b4334', bang: '#3d6b52',
-  la: '#58a543', sanh: '#a5532e', 'qua-0': '#ffb02e', 'qua-1': '#ef4b3b', 'qua-2': '#ffe14d', 'son-do': '#cf4430', vang: '#f2b632', 'den-cua': '#ffd98c', 'den-long': '#f2543a' };
+  la: '#58a543', sanh: '#a5532e', 'qua-0': '#ffb02e', 'qua-1': '#ef4b3b', 'qua-2': '#ffe14d', 'son-do': '#cf4430', vang: '#f2b632', 'den-cua': '#ffd98c', 'den-long': '#f2543a', da: '#b3ab9b', 'lua-0': '#9fcf5a', 'lua-1': '#e0be55' };
 const models = new Map(), color = new THREE.Color();
 
 // Any object made of meshes -> { p, n, c, sway, roof } with the object's own placing applied.
@@ -30,9 +29,8 @@ export function gather(root, isRoof = () => false) {
 }
 export async function ready(names) { // names under assets/models, without the ending; the plants come in one file
   const load = new GLTFLoader(), get = (f) => load.loadAsync(new URL(f, BASE).href);
-  await Promise.all([get('cay/cay.glb').then((g) => { for (const m of g.scene.children) models.set(m.name, gather(m)); }), ...names.map((n) => get(`${n}.${n.startsWith('vn/') ? 'gltf' : 'glb'}`).then(({ scene }) => {
+  await Promise.all([get('cay/cay.glb').then((g) => { for (const m of g.scene.children) models.set(m.name, gather(m)); }), ...names.map((n) => get(`${n}.gltf`).then(({ scene }) => {
     const apart = {}; for (const k of ['seat', 'bell']) { const o = scene.getObjectByName(k); if (o) { o.updateWorldMatrix(true, false); apart[k] = o.matrixWorld.clone(); const own = o.clone(); own.position.set(0, 0, 0); own.quaternion.identity(); own.scale.set(1, 1, 1); models.set(`${n}:${k}`, gather(own)); o.removeFromParent(); } }
-    if (n.startsWith('pw/')) scene.traverse((o) => { const c = o.geometry?.attributes.color; if (c) { o.geometry = o.geometry.toNonIndexed(); const a = o.geometry.attributes.color, f = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) color.fromBufferAttribute(a, i).convertSRGBToLinear().toArray(f, i * 3); o.geometry.setAttribute('color', new THREE.BufferAttribute(f, 3)); o.geometry.computeVertexNormals(); } }); // one colour a face, kept flat
     models.set(n, Object.assign(gather(scene, (o) => { for (let q = o; q; q = q.parent) if (q.name === 'roof') return true; return false; }), { apart }));
   }))]);
 }

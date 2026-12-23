@@ -4,7 +4,6 @@ import { THREE, part, createStage, buffalo, dog, bicycle, chibi, animateChibi } 
 import { model, gather, piece, Batch, GONE, WIND } from './kit.js';
 import { buildWorld, partCode } from './world3d.js';
 import { sound } from '../ui/sound.js';
-import { level } from '../ui/settings.js';
 import { animateBuffalo, tickHerd, readyPeople } from './people.js';
 import { NPCS, insideOf, groundY, npcPos, activity, isMoving } from '../game/village.js';
 import { follow, openWalls, VIEW } from '../game/camera.js';
@@ -79,7 +78,7 @@ export function createVillageView(canvas) {
     for (const n of NPCS) {
       const g = npcs.get(n.id), q = npcPos(n, t), moving = isMoving(n, t), busy = activity(n, t).busy;
       // only draw villagers near the player: the map is large
-      g.visible = Math.hypot(q.x - s.player.x, q.z - s.player.z) < [26, 32, 40, 46][level()];
+      g.visible = Math.hypot(q.x - s.player.x, q.z - s.player.z) < [26, 32, 40, 46][stage.level()];
       if (!g.visible) continue;
       g.position.set(q.x, groundY(q.x, q.z), q.z);
       const near = !busy && Math.hypot(s.player.x - q.x, s.player.z - q.z) < 6;
@@ -130,9 +129,9 @@ export function createVillageView(canvas) {
 
   // Indoors the roof and the walls on the camera's side are put away, whole; plants far off are drawn light, small ones not at all.
   function show(c, x, z, dt = 1) {
-    const full = [0, 10, 18, 28][level()], mid = [8, 12, 26, 40][level()], gap = (m) => { const b = m.geometry.boundingSphere; return Math.hypot(b.center.x - x, b.center.z - z) - b.radius; };
+    const full = [0, 10, 18, 28][stage.level()], mid = [8, 12, 26, 40][stage.level()], gap = (m) => { const b = m.geometry.boundingSphere; return Math.hypot(b.center.x - x, b.center.z - z) - b.radius; };
     for (const { m, cells } of live.tall) { m.visible = gap(m) > mid - (m.visible ? 2 : 0); for (const [f, light] of cells) { light.visible = !m.visible; f.visible = light.visible && gap(f) < full - (f.visible ? 0 : 2); } }
-    const far = [22, 30, 40, 52][level()]; for (const m of live.small) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < far; }
+    const far = [22, 30, 40, 52][stage.level()]; for (const m of live.small) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < far; }
     const w = c ? openWalls(c) : [], room = c?.room; if (room !== open3d) { open3d = room; stage.redoShadows(); }
     GONE.value.forEach((g, i) => { if (!c) return g.set(0, 0); g.x = partCode(c.room, ['roof', 'right', 'left', 'front', 'back'][i]); g.y = i ? Math.max(0, Math.min(1, g.y + (w[i - 1] ? dt : -dt) * 5)) : 1; });
   }

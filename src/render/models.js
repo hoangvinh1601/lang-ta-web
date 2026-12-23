@@ -197,7 +197,7 @@ export function createStage(canvas, { shadowSpan = 24, warm = false, still = fal
   scene.add(sea);
   let t = 0, drawnAt = -1, w = 1, h = 1, stale = true, mid = null; const from = tickers.length;
   return {
-    renderer, scene, camera, sun,
+    renderer, scene, camera, sun, level, // level(): how much to draw now, 0 to 3
     // keep the shadow box around what the camera looks at, clouds drifting
     follow(x, z, dt) {
       t += dt;

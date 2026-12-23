@@ -6,8 +6,8 @@ import { PROPS, ROADS, RIVER, RADIUS, LAND, PLOT, NATURE, WALLED, FLOOR_Y, isFre
 import { YARD } from '../game/camera.js';
 import { SPOTS } from '../game/life.js';
 
-const VN = ['nha-ngoi', 'nha-tranh', 'dinh', 'truong', 'cong-lang', 'gieng', 'sap-cho-0', 'sap-cho-1', 'sap-cho-2', 'sap-cho-3', 'san-khau', 'lo-gom', 'mieu', 'cay-rom', 'chong-tre', 'xich-du', 'gac-chuong', 'hang-rao'].map((n) => 'vn/' + n);
-const KIT = { dinh: 'vn/dinh', school: 'vn/truong', gate: 'vn/cong-lang', well: 'vn/gieng', stage: 'vn/san-khau', kiln: 'vn/lo-gom', mieu: 'vn/mieu', haystack: 'vn/cay-rom', bench: 'vn/chong-tre', chong: 'vn/chong-tre', swing: 'vn/xich-du', bell: 'vn/gac-chuong' };
+const VN = ['nha-ngoi', 'nha-tranh', 'dinh', 'truong', 'cong-lang', 'gieng', 'sap-cho-0', 'sap-cho-1', 'sap-cho-2', 'sap-cho-3', 'san-khau', 'lo-gom', 'mieu', 'cay-rom', 'chong-tre', 'xich-du', 'gac-chuong', 'hang-rao', 'chua', 'ruong-bac-thang'].map((n) => 'vn/' + n);
+const KIT = { dinh: 'vn/dinh', school: 'vn/truong', gate: 'vn/cong-lang', well: 'vn/gieng', stage: 'vn/san-khau', kiln: 'vn/lo-gom', mieu: 'vn/mieu', haystack: 'vn/cay-rom', bench: 'vn/chong-tre', chong: 'vn/chong-tre', swing: 'vn/xich-du', bell: 'vn/gac-chuong', terrace: 'vn/ruong-bac-thang' };
 const GRASS = [0x9dcf5e, 0x8dc555, 0xafd96a], DIRT = 0xdcb27c, DIRT_EDGE = 0xc39a63;
 const JOB_SIGN = { plough: 'CÀY RUỘNG', transplant: 'CẤY LÚA', ride: 'CƯỠI TRÂU', paper: 'NHẬN BÁO ĐI GIAO', dance: 'SÂN KHẤU MÚA', catch: 'BẮT CÁ' };
 const up = new THREE.Vector3(0, 1, 0), one = (k) => new THREE.Vector3(k, k, k);
@@ -125,7 +125,7 @@ const PROP = {
 };
 
 export async function buildWorld(scene) {
-  words.start(); await ready([...VN, 'pw/chua-mot-cot', 'pw/ruong-bac-thang']);
+  words.start(); await ready(VN);
   const big = new Batch(), small = new Batch(24), live = { swings: [], bells: [], gates: [], home: null, small: [], tall: [] };
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), pick = (list) => list[Math.floor(rnd() * list.length)];
   // whatever is tall or bushy is planted three times, square by square: full where you are, light further off, rough far away (kit: name, name~, name~~)
@@ -178,8 +178,7 @@ export async function buildWorld(scene) {
       const T = { school: ['TRƯỜNG LÀNG', 3, 0, 3.4, 2.75], gate: ['LÀNG TA', 2.4, 0, 4.6, 0.72], stage: ['QUAN HỌ', 2.4, 0, 4.25, -2.2] }[P.kind]; if (T) add(signBoard(...T), M);
     } else if (P.kind === 'banyan') put('da', P.x, P.z, P.x);
     else if (P.kind === 'fruit-tree') put('xoai', P.x, P.z, P.x);
-    else if (P.kind === 'chua') { const K = model('pw/chua-mot-cot'), z = sizeOf(K), k = 9.3 / (z.hi[1] - z.lo[1]); big.add(K, place(P.x, 0, P.z, P.rot, k)); pond(P, 4.6, 0.9); }
-    else if (P.kind === 'terrace') { const K = model('pw/ruong-bac-thang'), z = sizeOf(K), k = 17 / Math.max(z.hi[0] - z.lo[0], z.hi[2] - z.lo[2]); big.add(K, place(P.x, -z.lo[1] * k, P.z, P.rot, k)); }
+    else if (P.kind === 'chua') { big.add(model('vn/chua'), M); pond(P, 4.6, 0.9); }
     else if (P.kind === 'pond') { pond(P, 5.5); for (const [x, z, r] of [[-2.2, 1.4, 0.5], [-1.4, 2.4, 1.3], [2.6, -1.8, 2.8]]) add(duck(x, z, r), M); for (const [x, z] of [[1.6, 2.6], [-3.2, -1.8], [3.3, 0.6], [0.2, -3.4]]) big.add(model('sen'), place(P.x + x, 0.05, P.z + z, x, 1.25)); }
     else if (P.kind === 'yard') { const t = [[disc(P.x, P.z, P.size, 48), 0xcfae7d], [disc(P.x, P.z, P.size - 0.35, 48), 0xe9d2a4, 0.01], [disc(P.x, P.z, 3.4, 36), 0xd9b988, 0.02], [disc(P.x, P.z, 3.1, 36), 0xf0dcb2, 0.03]]; big.add(flat(t, 0.055), new THREE.Matrix4()); }
     else if (P.kind === 'field') field(P);

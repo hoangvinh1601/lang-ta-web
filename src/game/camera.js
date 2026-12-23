@@ -16,16 +16,19 @@ function planes(P, list) { // planes given in the prop's own frame (x along its 
   return list.map(([x, y, z, d]) => { const n = Math.hypot(x, y, z), nx = (x * c + z * s) / n, nz = (-x * s + z * c) / n; return [nx, y / n, nz, d / n + nx * P.x + nz * P.z]; });
 }
 const box = (P, hx, hz, y0, y1, ox = 0, oz = 0) => planes(P, [[1, 0, 0, hx + ox], [-1, 0, 0, hx - ox], [0, 0, 1, hz + oz], [0, 0, -1, hz - oz], [0, 1, 0, y1], [0, -1, 0, -y0]]);
-// a gable roof: the ridge runs along x at height h; its edges are at z = front / -back, height e
-const roof = (P, hx, y0, h, e, front, back) => planes(P, [[1, 0, 0, hx], [-1, 0, 0, hx], [0, -1, 0, -y0], [0, front, h - e, front * h], [0, back, -(h - e), back * h]]);
+// a gable roof: two sloping slabs, the ridge along x at height h, the edges at z = front / -back, height e, and what the
+// walls (wx, wz: half their size) close in below them. Under the eaves there is air, so the camera may stand there.
+const roof = (P, hx, wy, h, e, front, back, wx, wz) => { const f = (h - e), slab = (k, len) => planes(P, [[1, 0, 0, hx], [-1, 0, 0, hx], [0, 0, k, len], [0, 0, -k, 0], [0, len, k * f, len * h], [0, -len, -k * f, -len * (h - 0.4)]]);
+  return [slab(1, front), slab(-1, back), ...(wx ? [planes(P, [[1, 0, 0, wx], [-1, 0, 0, wx], [0, 0, 1, wz], [0, 0, -1, wz], [0, -1, 0, -wy], [0, front, f, front * h], [0, back, -f, back * h]])] : [])]; };
 export const BUILT = { // the kit's own measures (lang-ta-godot/tools/village_kit.py)
-  house: (P) => [box(P, 3.0, 2.2, 0, 2.95), roof(P, 4.1, 2.55, 5.05, 2.95, 3.75, 3.3)],
-  dinh: (P) => [box(P, 5.5, 3.5, 0, 3.93), roof(P, 7.2, 3.7, 6.7, 4.5, 5.1, 5.1)],
-  school: (P) => [box(P, 6, 2.5, 0, 3.5), roof(P, 7.3, 3.3, 5.5, 3.6, 3.8, 3.8)],
+  house: (P) => [box(P, 3.0, 2.2, 0, 2.95), ...roof(P, 4.1, 2.9, 5.05, 2.95, 3.75, 3.3, 3, 2.2)],
+  dinh: (P) => [box(P, 5.5, 3.5, 0, 3.93), ...roof(P, 7.2, 3.9, 6.7, 4.5, 5.1, 5.1, 5.5, 3.5)],
+  school: (P) => [box(P, 6, 2.5, 0, 3.5), ...roof(P, 7.3, 3.4, 5.5, 3.6, 3.8, 3.8, 6, 2.5)],
   gate: (P) => [box(P, 0.7, 0.7, 0, 4.5, -2.6), box(P, 0.7, 0.7, 0, 4.5, 2.6), box(P, 3.8, 1.2, 4.3, 6.1)],
-  mieu: (P) => [box(P, 1.1, 1.0, 0, 2.4), roof(P, 1.6, 2.3, 3.6, 2.6, 1.5, 1.5)],
-  stage: (P) => [box(P, 3.3, 0.1, 1, 4.2, 0, -2.45), roof(P, 4.1, 4.2, 6.3, 4.6, 3.1, 3.1)],
-  bell: (P) => [roof(P, 1.5, 3.2, 4.4, 3.45, 1.5, 1.5)],
+  mieu: (P) => [box(P, 1.1, 1.0, 0, 2.4), ...roof(P, 1.6, 2.4, 3.6, 2.6, 1.5, 1.5, 1.1, 1)],
+  stage: (P) => [box(P, 3.3, 0.1, 1, 4.2, 0, -2.45), ...roof(P, 4.1, 4.2, 6.3, 4.6, 3.1, 3.1)],
+  bell: (P) => [...roof(P, 1.5, 3.2, 4.4, 3.45, 1.5, 1.5)],
+  chua: (P) => [box(P, 0.8, 0.8, 0, 3), box(P, 2.4, 2.4, 2.9, 5.3), box(P, 0.95, 2.4, 0, 2.4, 0, 4.8), planes(P, [[0, -1, 0, -5.1], ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => [2 * x, 2.9, 2 * z, 2.9 * 7.3])])],
   stall: (P) => [box(P, 1.7, 1.25, 1.9, 2.35)],
 };
 for (const k of ['calligraphy', 'code-stall', 'hat-rack', 'painting-stall']) BUILT[k] = BUILT.stall;
@@ -33,7 +36,7 @@ for (const k of ['calligraphy', 'code-stall', 'hat-rack', 'painting-stall']) BUI
 const UPRIGHT = {
   dua: (s) => [[0.3, 0, 6 * s], [2.3 * s, 6.1 * s, 8.6 * s]], tron: (s) => [[0.35, 0, 2.5 * s], [2 * s, 2.5 * s, 5.8 * s]], tre: (s) => [[0.8 * s, 0, 3 * s], [2 * s, 3 * s, 8 * s]],
   banyan: () => [[1.5, 0, 6.2], [5.2, 6.2, 11.3]], 'fruit-tree': () => [[0.35, 0, 2.5], [2.05, 2.5, 5.7]], chuoi: (s) => [[1.5 * s, 0.4 * s, 3.3 * s]], cau: () => [[0.16, 0, 8]],
-  haystack: () => [[1.3, 0, 2.8]], kiln: () => [[1.9, 0, 3]], chua: () => [[1.2, 0, 2.6], [3.4, 2.6, 9.3]], terrace: () => [[8, 0, 4.6]], well: () => [[1.2, 0, 2.6]], loa: () => [[0.15, 0, 6]],
+  haystack: () => [[1.3, 0, 2.8]], kiln: () => [[1.9, 0, 3]], terrace: () => [[8, 0, 4.6]], well: () => [[1.2, 0, 2.6]], loa: () => [[0.15, 0, 6]],
 };
 const upright = (kind, x, z, s = 1) => UPRIGHT[kind](s).map(([r, y0, y1]) => ({ x, z, r, y0, y1 }));
 const board = (P, half, y, ox = 0, oz = 0) => { const [x, z] = local(P, ox, oz); return { x, z, r: half, h: box(P, half, 0.12, y - 0.55, y + 0.55, ox, oz) }; }; // a board on a post
@@ -42,7 +45,7 @@ export const YARD = [['chuoi', -4.9, -3.6, 0.95], ['chuoi', 5.0, -1.2, 0.8], ['c
 export const JOBS = ['plough', 'transplant', 'ride', 'paper', 'dance', 'catch']; // places with a signpost
 
 export const SOLIDS = [ // id: its place in PROPS, for buildings
-  ...PROPS.flatMap((P, id) => (BUILT[P.kind]?.(P) || []).map((h) => ({ x: P.x, z: P.z, r: P.kind === 'dinh' || P.kind === 'school' ? 9 : 5.6, id, h }))),
+  ...PROPS.flatMap((P, id) => (BUILT[P.kind]?.(P) || []).map((h) => ({ x: P.x, z: P.z, r: ['dinh', 'school', 'chua'].includes(P.kind) ? 9 : 5.6, id, h }))),
   ...PROPS.flatMap((P) => (P.kind === 'sign' ? [board(P, 1.7, 2.4)] : P.kind === 'build-plot' ? [board(P, 1.9, 2.2, 0, 4.2)] : P.rent ? [board(P, 1.3, 1.5, -bedSide(P) * 4.8, 7.3)] : [])),
   ...SPOTS.filter((s) => JOBS.includes(s.kind)).map((s) => board(s, 1.4, 2.1, 1.4)),
   ...PROPS.filter((P) => UPRIGHT[P.kind]).flatMap((P) => upright(P.kind, P.x, P.z)),
@@ -78,6 +81,7 @@ export function hit(S, o, d, m) {
   return t0 <= t1 ? t0 : Infinity;
 }
 const between = (S, a, b, m) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, n = Math.hypot(x, y, z) || 1; return hit(S, a, { x: x / n, y: y / n, z: z / n }, m) < n; };
+const inside = (S, c, m) => (S.h ? S.h.every(([x, y, z, k]) => x * c.x + y * c.y + z * c.z - k < m) : Math.hypot(c.x - S.x, c.z - S.z) < S.r + m && c.y > S.y0 - m && c.y < S.y1 + m);
 const BODY = [[1.75, 0], [0.95, 0.38], [0.95, -0.38], [0.2, 0]]; // what must be seen of you: [height, to the side] of hat, both arms, feet
 const spot = (p, yaw, tilt, d) => ({ x: p.x - Math.sin(yaw) * Math.cos(tilt) * d, y: p.y + VIEW.eye + Math.sin(tilt) * d, z: p.z - Math.cos(yaw) * Math.cos(tilt) * d });
 const nearBy = (p, own) => SOLIDS.filter((S) => (S.x - p.x) ** 2 + (S.z - p.z) ** 2 < (VIEW.d + S.r + 2) ** 2 && (!own || PROPS[S.id] !== own));
@@ -88,7 +92,8 @@ for (const x of [-0.75, 0, 0.75]) for (const y of [-0.38, 0, 0.38]) if (x || y) 
 export function cost(list, p, yaw, tilt, d, base) {
   const c = spot(p, yaw, tilt, d), side = { x: Math.cos(yaw), z: -Math.sin(yaw) };
   let hidden = 0, crossed = 0;
-  for (const [y, w] of BODY) { const o = { x: p.x + side.x * w, y: p.y + y, z: p.z + side.z * w }; let solid = false; for (const S of list) if (!(S.thin ? crossed > 2 : solid) && between(S, o, c, S.thin ? 0.05 : VIEW.near)) { if (S.thin) crossed++; else solid = true; } if (solid) hidden++; }
+  for (const [y, w] of BODY) { const o = { x: p.x + side.x * w, y: p.y + y, z: p.z + side.z * w }; let solid = false; for (const S of list) if (!(S.thin ? crossed > 2 : solid) && between(S, o, c, S.thin ? 0.05 : 0.12)) { if (S.thin) crossed++; else solid = true; } if (solid) hidden++; }
+  if (list.some((S) => !S.thin && inside(S, c, VIEW.near))) hidden += 3; // the lens itself is in something, or scrapes along it
   if (hidden) return 9 + hidden + Math.abs(yaw - base) * 0.1 + d * 0.03; // nothing is clear: the least bad, rather close
   const f = { x: Math.sin(yaw) * Math.cos(tilt), y: -Math.sin(tilt), z: Math.cos(yaw) * Math.cos(tilt) }, u = { x: Math.sin(yaw) * Math.sin(tilt), y: Math.cos(tilt), z: Math.cos(yaw) * Math.sin(tilt) }, k = 0.466 * 2;
   let full = 0; // how much of the picture is taken by things nearer than you
@@ -96,9 +101,12 @@ export function cost(list, p, yaw, tilt, d, base) {
     const x = f.x - side.x * a * k + u.x * b * k, y = f.y + u.y * b * k, z = f.z - side.z * a * k + u.z * b * k, n = Math.hypot(x, y, z), r = { x: x / n, y: y / n, z: z / n };
     let t = Infinity; for (const S of list) t = Math.min(t, hit(S, c, r, 0)); if (t < d * 0.8) full += (b < 0 ? 0.85 : 1) * (t < 4 ? 3 : 1); // right under the lens is worst
   }
-  return full * 0.17 + crossed * 0.34 + Math.abs(yaw - base) * 0.55 + Math.abs(tilt - VIEW.tilt) * 0.9 + (1 - d / VIEW.d) * 0.9;
+  let trunk = 0; // a trunk right by the lens looks like a wall, worst in the middle of the picture
+  for (const S of list) if (S.thin && c.y < S.y1) { const x = S.x - c.x, z = S.z - c.z, n = Math.hypot(x, z), mid = (x * Math.sin(yaw) + z * Math.cos(yaw)) / n; if (n < 4.5 && mid > 0.6) trunk += (1.1 - n / 4.5) * (mid > 0.88 ? 1.3 : 0.6); }
+  return trunk + full * 0.17 + crossed * 0.34 + Math.abs(yaw - base) * 0.55 + Math.abs(tilt - VIEW.tilt) * 0.9 + (1 - d / VIEW.d) * 0.9;
 }
-const TURNS = [0, 0.3, -0.3, 0.62, -0.62, 1, -1, 1.45, -1.45, 2.1, -2.1, 2.7, -2.7], POSES = [[0, 1], [0.2, 1], [0, 0.72], [0.28, 0.76], [0.1, 0.5], [-0.24, 0.55], [-0.44, 0.42]];
+const blocked = (list, c, p) => list.some((S) => !S.thin && between(S, { x: p.x, y: p.y + VIEW.eye, z: p.z }, c, 0.2));
+const TURNS = [0, 0.3, -0.3, 0.62, -0.62, 1, -1, 1.45, -1.45, 2.1, -2.1, 2.7, -2.7], POSES = [[0, 1], [0.2, 1], [0, 0.72], [0.28, 0.76], [0.1, 0.5], [-0.3, 0.82], [-0.24, 0.55], [-0.44, 0.42]];
 export const ANGLES = TURNS.flatMap((t) => POSES.map(([a, k]) => [t, VIEW.tilt + a, VIEW.d * k])); // every angle it may choose from
 
 // a spring without overshoot: v is its speed, kept in s[k + 'V']
@@ -112,28 +120,33 @@ function spring(s, k, to, time, top, dt) {
 // what it looks at (tx, ty, tz), its real direction (yaw), and c.room: the building opened up because you are in it.
 export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9 } = {}) {
   const first = c.d === undefined, was = c.room;
-  c.room = insideOf(p.x, p.z) || (was && stillIn(was, p, c) ? was : null);
-  if (first) Object.assign(c, { off: 0, tilt: VIEW.tilt, d: VIEW.d, real: VIEW.d, aim: [0, VIEW.tilt, VIEW.d], score: 0, since: 0, sweep: 0, best: null, up: p.y });
+  c.room = insideOf(p.x, p.z) || inDoor(p) || (was && stillIn(was, p, c) ? was : null);
+  if (first) Object.assign(c, { off: 0, tilt: VIEW.tilt, d: VIEW.d, real: VIEW.d, aim: [0, VIEW.tilt, VIEW.d], score: 0, since: 0, sweep: 0, best: null, up: p.y, side: 0, sideFor: 9 });
   c.up += (p.y - c.up) * Math.min(1, dt * 8); // a step up onto a floor is not a jump
   const at = c.at = { x: p.x, y: c.up, z: p.z }, list = nearBy(at, c.room);
   if (c.room) { c.aim = [0, ROOM.tilt, ROOM.d]; c.best = null; c.sweep = 0; c.score = 0; } else {
-    const soon = { x: at.x + vel.x * 0.5, y: at.y, z: at.z + vel.z * 0.5 }, moving = Math.hypot(vel.x, vel.z) > 0.5; c.since += dt;
-    const judge = ([o, t, d]) => { const now = cost(list, at, yaw + o, t, d, yaw), next = moving ? cost(list, soon, yaw + o, t, d, yaw) : now; return Math.max(now, next) + Math.abs(o - c.aim[0]) * 0.22 + Math.abs(t - c.aim[1]) * 0.15; };
+    const soon = { x: at.x + vel.x * 0.7, y: at.y, z: at.z + vel.z * 0.7 }, moving = Math.hypot(vel.x, vel.z) > 0.5; c.since += dt; c.sideFor += dt;
+    const judge = ([o, t, d]) => { const now = cost(list, at, yaw + o, t, d, yaw), next = moving ? cost(list, soon, yaw + o, t, d, yaw) : now; if (Math.max(now, next) > 9) return Math.max(now, next); // no use
+      const way = o === c.aim[0] ? 0 : [0.35, 0.7].reduce((n, k) => n + (blocked(list, spot(at, yaw + c.off + (o - c.off) * k, c.tilt + (t - c.tilt) * Math.min(1, k * 1.8), Math.max(2.5, c.d + (d - c.d) * k)), at) ? 0.45 : 0), 0); // on the way there it would run into something
+      const to = spot(at, yaw + o, t, d), ex = to.x - c.x, ez = to.z - c.z, e2 = ex * ex + ez * ez; let brush = 0; // and it does not pass through a trunk to get there
+      if (e2 > 0.3) for (const S of list) if (S.thin) { const k = Math.max(0, Math.min(1, ((S.x - c.x) * ex + (S.z - c.z) * ez) / e2)); if (Math.hypot(c.x + ex * k - S.x, c.z + ez * k - S.z) < 0.6) brush = 0.8; }
+      return Math.max(now, next) + way + brush + Math.abs(o - c.aim[0]) * 0.22 + (o * c.side < 0 ? (c.sideFor < 2.5 ? 1 : 0.3) : 0) + Math.abs(t - c.aim[1]) * 0.15; };
     const turn = Math.abs(yaw - (c.last ?? yaw)) > 1e-4, hand = turn || held < (c.score >= 10 ? 0.25 : 0.9); c.last = yaw;
     if (hand) { c.off *= Math.exp(-dt * 5); c.aim = [0, c.aim[1], c.aim[2]]; c.best = null; c.sweep = 0; } // your hand on the view: no swinging of its own, only closer or higher
-    const n = first ? ANGLES.length : 7; // a few angles a frame: the whole round takes an eighth of a second
+    const n = first ? ANGLES.length : c.score >= 10 ? 26 : 13; // a few angles a frame: the whole round takes an eighth of a second, half that when you are hidden
     if (c.sweep === 0) { c.best = null; c.score = judge(c.aim); }
     for (let i = 0; i < n && c.sweep < ANGLES.length; i++, c.sweep++) {
       const A = ANGLES[c.sweep]; if (hand && A[0]) continue;
       const k = judge(A); if (!c.best || k < c.best[0]) c.best = [k, A];
     }
     if (c.sweep >= ANGLES.length) { // round done: change only for something clearly better, and not twice in a moment unless you are hidden
-      if (c.best && (c.score >= 10 ? c.best[0] < c.score - 0.5 : c.best[0] < c.score - 0.16 && c.since > 0.8)) { c.aim = c.best[1]; c.since = 0; }
+      if (c.best && (c.score >= 10 ? c.best[0] < 9 || (c.best[0] < c.score - 1.5 && c.since > 0.7) : c.best[0] < c.score - 0.16 && c.since > 0.8)) { c.aim = c.best[1]; c.since = 0; const side = Math.sign(c.aim[0]); if (side && side !== c.side) { c.side = side; c.sideFor = 0; } }
       c.sweep = 0;
     }
   }
-  const hurry = c.score >= 10 ? 0.3 : 0.55;
-  if (first) { c.off = c.aim[0]; c.tilt = c.aim[1]; c.d = c.aim[2]; } else { spring(c, 'off', c.aim[0], hurry, 2.2, dt); spring(c, 'tilt', c.aim[1], hurry, 1.2, dt); spring(c, 'd', c.aim[2], hurry, 9, dt); }
+  if (c.score >= 10) c.rush = 0.6; else c.rush = Math.max(0, (c.rush || 0) - dt);
+  const hurry = c.rush ? 0.26 : 0.55;
+  if (first) { c.off = c.aim[0]; c.tilt = c.aim[1]; c.d = c.aim[2]; } else { spring(c, 'off', c.aim[0], hurry, c.rush ? 4 : 2.2, dt); spring(c, 'tilt', c.aim[1], hurry * 0.6, c.rush ? 3 : 1.2, dt); spring(c, 'd', c.aim[2], hurry, 9, dt); }
   c.yaw = yaw + c.off;
   // the promise: whatever the springs do, the camera is on your side of everything
   const to = spot(at, c.yaw, c.tilt, 1), o = { x: at.x, y: at.y + VIEW.eye, z: at.z }, dir = { x: to.x - o.x, y: to.y - o.y, z: to.z - o.z };
@@ -144,6 +157,7 @@ export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9 } = {}) {
   c.tx = at.x + Math.sin(c.yaw) * ahead; c.ty = at.y + VIEW.eye + (c.room ? -0.15 : 0.25); c.tz = at.z + Math.cos(c.yaw) * ahead;
   return c;
 }
+const inDoor = (p) => PROPS.find((P) => { const W = WALLED[P.kind]; if (!W || Math.hypot(p.x - P.x, p.z - P.z) > W.w) return false; const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0), dx = p.x - P.x, dz = p.z - P.z, z = dx * s + dz * c; return Math.abs(dx * c - dz * s) < W.door / 2 + 0.2 && z > 0 && z < W.d / 2 + 0.5; });
 // Coming out, a house stays open until you are clear of its eaves and it would not stand between you and the camera.
 function stillIn(P, p, at) { const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0), dx = p.x - P.x, dz = p.z - P.z, x = dx * c - dz * s, z = dx * s + dz * c, W = WALLED[P.kind]; if (Math.abs(x) > W.w / 2 + 0.6 || z < 0) return false;
   return z < W.d / 2 + 2 || (z < W.d / 2 + 5 && SOLIDS.some((S) => PROPS[S.id] === P && between(S, { x: p.x, y: p.y + 1, z: p.z }, at, 0.5))); }
