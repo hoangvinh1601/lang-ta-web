@@ -1,11 +1,13 @@
 // Đối kháng arena: the Caro board laid on the sân đình during a village festival.
-import { THREE, TEAM, toon, part, createStage, island, palm, bamboo, bush, lantern, bunting, dinh, haystack, itemMesh, beacon, setCarry } from './models.js';
+import { THREE, TEAM, toon, part, createStage, island, lantern, bunting, itemMesh, beacon, setCarry } from './models.js';
+import { Batch, gather, model } from './kit.js';
+import { place as put, dim } from './world3d.js';
 import { chibi, animateChibi } from './people.js';
 import { inTeam } from '../game/dress.js';
-import { MARGIN } from '../game/arena.js';
+import { MARGIN, around } from '../game/arena.js';
 
 export function createArenaView(place, n, avatar = null) {
-  const stage = createStage(place, { shadowSpan: 16 });
+  const stage = createStage(place, { shadowSpan: 24, warm: true, still: true });
   const { scene, camera } = stage;
   buildWorld(scene, n);
 
@@ -69,19 +71,20 @@ export function createArenaView(place, n, avatar = null) {
       camera.position.set(at.x, 1.6, at.z);
       camera.lookAt(at.x + fx * 5, 0.6, at.z + fz * 5);
     } else {
-      camera.position.set(at.x - fx * 6.5, 5.2, at.z - fz * 6.5);
+      const far = Math.min(1.35, Math.max(1, 0.75 / camera.aspect)); // a phone held upright is narrow: from further back you see more than your own column
+      camera.position.set(at.x - fx * 6.5 * far, 5.2 * far, at.z - fz * 6.5 * far);
       camera.lookAt(at.x + fx * 2.5, 0.6, at.z + fz * 2.5);
     }
   }
 
-  return { draw, resize: stage.resize, dispose: stage.dispose, view };
+  return { draw, clear: stage.clear, resize: stage.resize, dispose: stage.dispose, view };
 }
 
 function buildWorld(scene, n) {
-  const c = n / 2, R = Math.ceil((n / 2 + MARGIN) * Math.SQRT2) + 1; // island covers the square item field
+  const c = n / 2, R = Math.ceil((n / 2 + MARGIN) * Math.SQRT2) + 13; // island covers the square item field and what stands round it
   scene.add(island(R, c, c));
   // wooden stage with a darker frame so the grid reads from low angles
-  scene.add(part(new THREE.BoxGeometry(n + 1.2, 0.3, n + 1.2), 0x9b5e2e, c, -0.08, c));
+  const all = new THREE.Group(); all.add(part(new THREE.BoxGeometry(n + 1.2, 0.3, n + 1.2), 0x9b5e2e, c, -0.08, c));
   const tiles = new THREE.InstancedMesh(new THREE.BoxGeometry(0.92, 0.12, 0.92), toon(0xffffff), n * n);
   tiles.receiveShadow = true;
   const m4 = new THREE.Matrix4(), a = new THREE.Color(0xfff6dc), b = new THREE.Color(0xf4d99a);
@@ -93,16 +96,9 @@ function buildWorld(scene, n) {
   scene.add(tiles);
   // corner lanterns and festival bunting beside the board
   const corners = [[-0.6, -0.6], [n + 0.6, -0.6], [n + 0.6, n + 0.6], [-0.6, n + 0.6]];
-  corners.forEach(([x, z], i) => { const l = lantern(i % 2 ? 0xffb02e : 0xe8432f); l.position.set(x, 0, z); l.rotation.y = -Math.PI / 4 + i * Math.PI / 2; scene.add(l); });
-  for (const x of [-2.4, n + 2.4]) scene.add(bunting({ x, z: -0.6 }, { x, z: n + 0.6 }, 3.4)); // along both sides, from pole to pole: nothing hangs over the board or between you and it
-  // village around: palms, bamboo, bushes with flowers, haystacks, the đình behind
-  for (let k = 0; k < 18; k++) {
-    const ang = (k / 18) * Math.PI * 2, r = R - 1.5 + (k % 2) * 0.8;
-    const o = k % 3 === 0 ? bamboo() : k % 3 === 1 ? palm() : bush();
-    o.position.set(c + Math.cos(ang) * r, 0, c + Math.sin(ang) * r);
-    o.rotation.y = ang;
-    scene.add(o);
-  }
-  for (const [x, z] of [[-3, n + 3], [n + 3, -3], [n + 3.5, n + 2]]) { const h = haystack(); h.position.set(x, 0, z); scene.add(h); }
-  const d = dinh(); d.position.set(c, 0, -MARGIN - 3.5); scene.add(d);
+  corners.forEach(([x, z], i) => { const l = lantern(i % 2 ? 0xffb02e : 0xe8432f); l.position.set(x, 0, z); l.rotation.y = -Math.PI / 4 + i * Math.PI / 2; all.add(l); });
+  for (const x of [-2.4, n + 2.4]) all.add(bunting({ x, z: -0.6 }, { x, z: n + 0.6 }, 3.4)); // along both sides, from pole to pole: nothing hangs over the board or between you and it
+  // everything that stands still, as one thing to draw: the frame, the lanterns, the village's own trees and its đình
+  const still = new Batch(Infinity).add(gather(all), put(0, 0, 0)); for (const [name, x, z, rot, k] of around(n)) still.add(name === 'dinh-toi' ? dim('dinh') : model(name), put(x, 0, z, rot, k));
+  scene.add(...still.build());
 }

@@ -146,11 +146,14 @@ let mini = null; export const smallPainter = () => (mini ||= new THREE.WebGLRend
 const used = (root, into = new Set()) => { root.traverse((o) => { for (const x of [o.geometry, o.skeleton, o.isInstancedMesh && o, o.isLight && o].concat(o.material)) if (x) { into.add(x); if (x.map) into.add(x.map); } }); return into; };
 export function giveBack(root) { root.removeFromParent(); scenes.delete(root); const kept = new Set(); for (const s of scenes) used(s, kept); for (const x of used(root)) if (!kept.has(x)) x.dispose(); }
 
-// Stands at `from` looking at `to`, or as much further back as it takes for the points to be in the window, whatever
+// The words along the top and the buttons along the bottom take these parts of the window's height: the picture is moved to
+// the middle of what is left.
+export function clear(camera, w, h, top, bottom) { camera.userData.free = 1 - top - bottom; camera.setViewOffset(w, h, 0, (bottom - top) / 2 * h, w, h); }
+// Stands at `from` looking at `to`, or as much further back as it takes for the points to be in that part, whatever
 // its shape (a phone held upright is three times as narrow). rise: the further back, the higher, to look down on a board.
 const eyes = { aim: new THREE.Vector3(), side: new THREE.Vector3(), over: new THREE.Vector3(), p: new THREE.Vector3() };
 export function aim(camera, from, to, points, rise = false) {
-  const { aim: d, side, over, p } = eyes, tall = Math.tan(camera.fov * Math.PI / 360) * 0.96, wide = tall * camera.aspect, least = d.subVectors(from, to).length();
+  const { aim: d, side, over, p } = eyes, half = Math.tan(camera.fov * Math.PI / 360) * 0.96, wide = half * camera.aspect, tall = half * (camera.userData.free || 1), least = d.subVectors(from, to).length();
   const back = () => { d.normalize(); side.set(d.z, 0, -d.x).normalize(); over.crossVectors(d, side); return points.reduce((far, q) => { p.subVectors(q, to); return Math.max(far, p.dot(d) + Math.abs(p.dot(side)) / wide, p.dot(d) + Math.abs(p.dot(over)) / tall); }, least); };
   let far = back(); if (rise && far > least) { d.y *= far / least; far = back(); }
   camera.position.copy(to).addScaledVector(d, far); p.copy(to); camera.lookAt(camera.parent ? camera.parent.localToWorld(p) : p);
@@ -192,6 +195,7 @@ export function createStage(place, { shadowSpan = 24, warm = false, still = fals
     renderer, scene, camera, sun, level, // level(): how much to draw now, 0 to 3
     hang(where = place) { where.append(renderer.domElement); }, // seen somewhere else for a while, or back in its own place
     aim: (...a) => aim(camera, ...a),
+    clear: (top, bottom) => clear(camera, w, h, top, bottom),
     // keep the shadow box around what the camera looks at, clouds drifting
     follow(x, z, dt) {
       t += dt;
@@ -240,37 +244,6 @@ export function island(r, cx = 0, cz = 0) {
   return g;
 }
 
-export function palm() {
-  const g = new THREE.Group();
-  for (let i = 0; i < 5; i++) g.add(part(cyl(0.2 - i * 0.02, 0.24 - i * 0.02, 0.75, 8), 0xa0703c, Math.sin(i * 0.5) * 0.15, 0.37 + i * 0.7, 0));
-  for (let i = 0; i < 6; i++) {
-    const leaf = part(sph(1, 10, 6), i % 2 ? 0x3fae4f : 0x55c45c, Math.cos(i * 1.05) * 0.9, 3.5, Math.sin(i * 1.05) * 0.9);
-    leaf.scale.set(1.2, 0.18, 0.4); leaf.rotation.set(0, -i * 1.05, -0.35);
-    g.add(leaf);
-  }
-  for (let i = 0; i < 3; i++) g.add(part(sph(0.17, 8, 6), 0x7a4b1f, Math.cos(i * 2.1) * 0.25, 3.25, Math.sin(i * 2.1) * 0.25));
-  return g;
-}
-
-export function bamboo() {
-  const g = new THREE.Group();
-  for (let i = 0; i < 5; i++) {
-    const h = 3.2 + i * 0.5, s = part(cyl(0.09, 0.1, h, 6), 0x8cc63f, Math.cos(i * 1.4) * 0.35, h / 2, Math.sin(i * 1.4) * 0.35);
-    s.rotation.z = (i - 2) * 0.05;
-    g.add(s);
-    const tuft = part(sph(0.5, 8, 6), 0x5cb83c, s.position.x, h, s.position.z);
-    tuft.scale.set(1, 0.5, 1); g.add(tuft);
-  }
-  return g;
-}
-
-export function bush(color = 0x4fbf55) {
-  const g = new THREE.Group();
-  for (let k = 0; k < 3; k++) g.add(part(sph(0.55 - k * 0.1, 10, 8), color, k * 0.45 - 0.45, 0.35, (k % 2) * 0.3));
-  for (let k = 0; k < 3; k++) g.add(part(sph(0.1, 6, 4), [0xff6b8a, 0xffd54a, 0xffffff][k], k * 0.4 - 0.4, 0.75, 0.25));
-  return g;
-}
-
 export function lantern(color = 0xe8432f) {
   const g = new THREE.Group();
   g.add(part(cyl(0.06, 0.08, 2.2, 6), 0x7a4b1f, 0, 1.1, 0));
@@ -295,35 +268,6 @@ export function bunting(a, b, h = 3.2) {
   const at = (k) => new THREE.Vector3(a.x + (b.x - a.x) * k, h + 0.22 - Math.sin(k * Math.PI) * 0.8, a.z + (b.z - a.z) * k); // the string they hang on, and its two poles
   g.add(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, 0.25, 0.5, 0.75, 1].map(at)), 14, 0.02, 4), 0x7a4b1f, 0, 0, 0, { shadow: false }));
   for (const p of [a, b]) g.add(part(new THREE.CylinderGeometry(0.06, 0.08, h + 0.4, 7), 0xa8823f, p.x, (h + 0.4) / 2, p.z));
-  return g;
-}
-
-// A roof with two slopes; w across the slopes, d along the ridge, h from eaves to ridge, sitting at y.
-function gable(w, d, h, kind, color, y) {
-  const shape = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)]);
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false });
-  geo.translate(0, 0, -d / 2);
-  const r = tpart(geo, kind, color, 0, y, 0, { repeat: 0.5 });
-  return r;
-}
-
-export function dinh() {
-  const g = new THREE.Group();
-  g.add(tpart(box(9, 0.5, 6), 'stone', '#d9c39a', 0, 0.25, 0, { repeat: 2 }));
-  for (const x of [-3.6, -1.2, 1.2, 3.6]) g.add(part(cyl(0.22, 0.22, 2.6, 10), 0xb5302a, x, 1.8, 2.4));
-  g.add(tpart(box(8, 2.6, 4), 'plaster', '#fff0c8', 0, 1.8, -0.4));
-  const roof = tpart(new THREE.ConeGeometry(6.2, 2.6, 4), 'tiles', '#c0392b', 0, 4.4, 0, { repeat: 3 });
-  roof.rotation.y = Math.PI / 4; roof.scale.set(1.25, 1, 0.8); g.add(roof);
-  for (const x of [-5.2, 5.2]) { const tip = part(new THREE.ConeGeometry(0.3, 1, 6), 0xc0392b, x, 3.9, 0); tip.rotation.z = x > 0 ? -0.9 : 0.9; g.add(tip); }
-  g.add(part(sph(0.35, 10, 8), 0xffd54a, 0, 5.7, 0));
-  return g;
-}
-
-export function haystack() { // rơm: a round straw dome on a pole
-  const g = new THREE.Group();
-  const dome = tpart(sph(1.3, 18, 14), 'thatch', '#f2c94c', 0, 0.8, 0, { repeat: 2 }); dome.scale.set(1, 1.15, 1); g.add(dome);
-  g.add(part(cyl(0.05, 0.05, 1.2, 5), 0x7a4b1f, 0, 2.4, 0));
-  g.add(part(cyl(1.25, 1.35, 0.25, 18), 0xd9a441, 0, 0.12, 0));
   return g;
 }
 

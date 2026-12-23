@@ -12,7 +12,7 @@ const out = process.argv[2] || '../lang-ta-godot', site = await serve(), browser
 const map = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/<script type="importmap">([\s\S]*?)<\/script>/)[1];
 const got = await page.evaluate(async (map) => {
   document.head.append(Object.assign(document.createElement('script'), { type: 'importmap', textContent: map }));
-  const kit = await import('/src/render/kit.js'), { THREE } = await import('/src/render/models.js'), { readyWorld, buildWorld, buildRoom } = await import('/src/render/world3d.js'), { readyPeople } = await import('/src/render/people.js'), { extras } = await import('/src/render/village3d.js'), { HOLD } = await import('/src/render/tools3d.js'), { FURNITURE } = await import('/src/render/furniture3d.js'), { NPCS } = await import('/src/game/village.js');
+  const kit = await import('/src/render/kit.js'), { THREE } = await import('/src/render/models.js'), { readyWorld, buildWorld, buildRoom, dim } = await import('/src/render/world3d.js'), { readyPeople } = await import('/src/render/people.js'), { extras } = await import('/src/render/village3d.js'), { HOLD } = await import('/src/render/tools3d.js'), { FURNITURE } = await import('/src/render/furniture3d.js'), { NPCS } = await import('/src/game/village.js');
   const { Batch, gather, models } = kit, log = [], add = Batch.prototype.add; let maker = 0;
   Batch.prototype.add = function (M, at, slim) { this.no ??= ++maker; log.push([this, M, at.clone()]); return add.call(this, M, at, slim); };
   const scene = new THREE.Scene(), live = (await Promise.all([readyWorld(), readyPeople()]), buildWorld(scene));
@@ -34,7 +34,8 @@ const got = await page.evaluate(async (map) => {
   }
   const own = (o) => { const c = o.clone(); c.position.set(0, 0, 0); c.quaternion.identity(); c.scale.set(1, 1, 1); return model(gather(c)); }, mat = (o) => { o.updateWorldMatrix(true, false); const e = o.matrixWorld.elements; return [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10], e[12], e[13], e[14]]; };
   for (const m of scene.children) if (['land', 'hills'].includes(m.name)) (names[m.name] ||= []).push(model(gather(m)));
-  for (const n of ['co-1', 'co-2', 'rau-1', 'lua-non', 'da-1', 'da-2', 'da-3']) names[n] = model(models.get(n));
+  const { around } = await import('/src/game/arena.js'); // the Caro yard is dressed with these: names, so the other build finds them
+  for (const n of new Set(['co-1', 'co-2', 'rau-1', 'lua-non', 'da-1', 'da-2', 'da-3', ...around(15).map(([n]) => n)])) names[n] = model(n === 'dinh-toi' ? dim('dinh') : models.get(n));
   const { PROPS, WALLED } = await import('/src/game/village.js'), at = (P) => PROPS.indexOf(P);
   const moving = { swings: live.swings.map((w) => ({ p: at(w.P), at: mat(w.seat.parent), m: own(w.seat) })), bells: live.bells.map((w) => ({ p: at(w.P), at: mat(w.bell.parent), m: own(w.bell) })), gates: live.gates.map((g) => ({ x: g.x, z: g.z, at: mat(g.hinge), m: own(g.hinge) })), home: Object.fromEntries(Object.entries(live.home).map(([k, o]) => [k, { at: mat(o), m: own(o) }])) };
   // the rooms, one for each kind of building: floor and furniture, right, left, front and back wall

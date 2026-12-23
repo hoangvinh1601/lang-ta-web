@@ -12,7 +12,7 @@ const KIT = { dinh: 'vn/dinh', school: 'vn/truong', gate: 'vn/cong-lang', well: 
 const GRASS = [0x9dcf5e, 0x8dc555, 0xafd96a], DIRT = 0xdcb27c, DIRT_EDGE = 0xc39a63;
 const JOB_SIGN = { plough: 'CÀY RUỘNG', transplant: 'CẤY LÚA', ride: 'CƯỠI TRÂU', paper: 'NHẬN BÁO ĐI GIAO', dance: 'SÂN KHẤU MÚA', catch: 'BẮT CÁ' };
 const up = new THREE.Vector3(0, 1, 0), one = (k) => new THREE.Vector3(k, k, k);
-const place = (x, y, z, rot = 0, k = 1, kx = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, rot), one(k).setX(k * kx));
+export const place = (x, y, z, rot = 0, k = 1, kx = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, rot), one(k).setX(k * kx));
 export const at = (P, x, z) => { const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0); return [P.x + x * c + z * s, P.z - x * s + z * c]; }; // a place in a prop's own frame
 
 // The room of a building, as a place of its own (game/door.js): everything but the roof, each outer wall by itself, so
@@ -28,7 +28,7 @@ export function buildRoom(P, decor = null) { // decor: this one is yours, with w
 
 // Seen from outside, behind an open door or a window it is simply dark: the room is shown only to who is in it.
 const DIM = { house: 2.9, home: 2.9, dinh: 3.85, school: 3.4 };
-const dim = (kind) => { const W = WALLED[kind], h = DIM[kind], y = FLOORS[kind][0][4]; return gather(part(new THREE.BoxGeometry(W.w - 0.75, h - y, W.d - 0.75), 0x4a3021, 0, (h + y) / 2, 0)); };
+export const dim = (kind) => { const W = WALLED[kind], h = DIM[kind], y = FLOORS[kind][0][4]; return gather(part(new THREE.BoxGeometry(W.w - 0.75, h - y, W.d - 0.75), 0x4a3021, 0, (h + y) / 2, 0)); };
 
 // Flat shapes on the ground, as a model for the batch: list of [corner points going round, colour]
 function flat(list, y) {
