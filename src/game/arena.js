@@ -31,7 +31,7 @@ export function around(n) {
   const c = n / 2, r = (c + MARGIN) * Math.SQRT2 + 9, ring = (count, off, far, names, size) => Array.from({ length: count }, (_, i) => { const a = (i + off) / count * Math.PI * 2; return [names[i % names.length], c + Math.cos(a) * (r + far), c + Math.sin(a) * (r + far), a * 5, size - (i % 3) * 0.08]; });
   const back = -MARGIN - 14; // the đình looks at the board over the far side of the field; the camera of who plays from there stands before it
   return [['vn/dinh', c, back, 0, 1], ['dinh-toi', c, back, 0, 1], ['vn/cay-rom', -MARGIN - 4, n + 1, 0, 1], ['vn/cay-rom', n + MARGIN + 4, 2, 0, 0.9],
-    ...[...ring(16, 0.5, 0, ['tre-1', 'dua-1', 'cay-tron', 'dua-2', 'tre-2'], 1), ...ring(24, 0, -2.4, ['bui-1', 'mon', 'bui-2', 'da-1'], 1.1)].filter(([, x, z]) => Math.abs(x - c) > 10 || z > 0),
+    ...[...ring(16, 0.5, 0, ['tre-xa', 'dua-1', 'cay-tron', 'dua-2'], 1), ...ring(24, 0, -2.4, ['bui-1', 'mon', 'bui-2', 'da-1'], 1.1)].filter(([, x, z]) => Math.abs(x - c) > 10 || z > 0),
     ...ring(44, 0.3, -6, ['co-1', 'hoa-vang', 'co-2', 'hoa-trang', 'hoa-hong'], 1.2)];
 }
 
