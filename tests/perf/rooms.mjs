@@ -55,6 +55,9 @@ async function held() {
   const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
   return { kB: Math.round(m.JSHeapUsedSize / 1024), nodes: m.Nodes, listeners: m.JSEventListeners, buffers: await page.evaluate(() => __left.live), pictures: await page.evaluate(() => __left.ctx.length) };
 }
+// The village sends a thing to the graphics card when it is first seen, whenever a villager happens to walk by. So all of it is
+// seen once now, and whatever is added from here on belongs to a match.
+await page.evaluate(() => { const hid = [], all = langtaPerf.scene; all.traverse((o) => { hid.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); __drawn.renderer.render(all, __drawn.camera); for (const [o, v, f] of hid) { o.visible = v; o.frustumCulled = f; } });
 await games(false); const one = await held(); await games(false); const two = await held(), more = (k) => two[k] - one[k];
 const stays = more('kB') > 400 || more('nodes') > 20 || more('listeners') > 5 || more('buffers') > 4 || two.pictures > 2; if (stays) why.push('ván cũ còn trong bộ nhớ');
 console.log(`${stays ? 'HỎNG' : 'ok  '} chơi thêm một lượt mọi trò: bộ nhớ ${one.kB} → ${two.kB} KB (thêm tối đa 400), phần tử ${one.nodes} → ${two.nodes} (thêm tối đa 20: mỗi người làng có một ô lời nói từ lần đầu lên tiếng), bộ nghe ${one.listeners} → ${two.listeners} (thêm tối đa 5), bộ đệm trên card ${one.buffers} → ${two.buffers} (thêm tối đa 4), đã tạo ${two.pictures} khung hình 3D trong cả buổi (tối đa 2)`);
