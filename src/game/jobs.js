@@ -1,11 +1,9 @@
 // Village jobs and pastimes: timed work (ploughing, transplanting rice, dancing), climbing fruit
 // trees, catching fish by hand, delivering newspapers, quan họ and hát đối, poetry with Ông Đồ,
 // and having a house (rent or build, then decorate). Pure rules on the life save; the screen draws them.
-import { ITEMS, DECOR_SLOTS } from './life.js';
+import { ITEMS, DECOR_SLOTS, give, take } from './life.js';
 import { PROPS } from './village.js';
 
-const give = (l, item, n = 1) => { l.bag[item] = (l.bag[item] || 0) + n; };
-const take = (l, item) => { if (!l.bag[item]) return false; if (!--l.bag[item]) delete l.bag[item]; return true; };
 const wait = (l, id, now, secs) => Math.max(0, secs - (now - (l.picked[id] ?? -1e9)));
 
 // Timed work: hold the button for `seconds`, earn xu, then rest a while.

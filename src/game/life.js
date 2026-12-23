@@ -62,8 +62,8 @@ export function normalizeLife(l) {
   return out;
 }
 
-const take = (l, item, n = 1) => { if ((l.bag[item] || 0) < n) return false; l.bag[item] -= n; if (!l.bag[item]) delete l.bag[item]; return true; };
-const give = (l, item, n = 1) => { l.bag[item] = (l.bag[item] || 0) + n; };
+export const take = (l, item, n = 1) => { if ((l.bag[item] || 0) < n) return false; l.bag[item] -= n; if (!l.bag[item]) delete l.bag[item]; return true; };
+export const give = (l, item, n = 1) => { l.bag[item] = (l.bag[item] || 0) + n; };
 
 export function buy(l, item) {
   if (!SHOP.includes(item) || l.xu < ITEMS[item].price) return { ok: false, reason: 'Không đủ xu' };
