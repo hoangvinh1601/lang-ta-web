@@ -13,10 +13,10 @@ const [kind, root, mods = process.cwd()] = process.argv.slice(2);
 const puppeteer = createRequire(join(resolve(mods), 'x.js'))('puppeteer-core');
 // budget at the top level: about a tenth above what was measured on 23/12/2026
 const BUDGET = {
-  web: { draws: 200, tris: 360e3, peak: 430e3, programsInPlay: 0, waits: 0, canvases: 0, uploadKB: 60, jsMs: 40, opening: 400 },
+  web: { draws: 200, tris: 330e3, peak: 430e3, programsInPlay: 0, waits: 0, canvases: 0, uploadKB: 60, jsMs: 40, opening: 400 },
   godot: { draws: 230, tris: 340e3, peak: 440e3, programsInPlay: 0, waits: 0, canvases: 0, uploadKB: 90, jsMs: 40, opening: 420 },
 }[kind];
-const LEVEL = +(process.env.LEVEL ?? 3), LIGHT = { web: { draws: 160, tris: 220e3, peak: 320e3 }, godot: { draws: 190, tris: 210e3, peak: 320e3 } }[kind]; // a weak machine is comfortable with about 200 draws and 250,000 triangles a frame. Only ever lower these
+const LEVEL = +(process.env.LEVEL ?? 3), LIGHT = { web: { draws: 160, tris: 200e3, peak: 305e3 }, godot: { draws: 190, tris: 210e3, peak: 320e3 } }[kind]; // a weak machine is comfortable with about 200 draws and 250,000 triangles a frame. Only ever lower these
 if (LEVEL < 2) Object.assign(BUDGET, LIGHT);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
 const server = http.createServer(async (q, r) => {
@@ -58,8 +58,8 @@ const opening = await page.evaluate(() => perfFrames.length);
 const key = (type, code) => page.evaluate((type, code) => { const to = document.querySelector('#village') ? window : document.querySelector('canvas'); to.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(-1).toLowerCase(), bubbles: true })); }, type, code);
 for (const [code, ms] of [['KeyW', 9000], ['KeyD', 3500], ['KeyV', 1500], ['KeyV', 500], ['KeyA', 3500]]) { await key('keydown', code); await sleep(ms); await key('keyup', code); } // on foot, along the houses, through your own eyes and back
 const all = await page.evaluate(() => perfFrames), play = all.slice(opening), at = (k, q) => play.map((f) => f[k]).sort((a, b) => a - b)[Math.floor((play.length - 1) * q)], sum = (k) => play.reduce((s, f) => s + f[k], 0);
-// tris: a frame of walking outdoors (in a room next to nothing is drawn). peak: the one frame every five metres that also draws the shadows anew
-const walk = play.filter((f) => f.draws > 60).map((f) => f.tris).sort((a, b) => a - b);
+// tris: a frame of walking outdoors (in a room next to nothing is drawn), the lighter of each two in a row, so that a slow machine, with fewer frames between two shadows, counts the same. peak: the one frame every five metres that also draws the shadows anew
+const walk = play.slice(1).map((f, i) => (f.tris < play[i].tris ? f : play[i])).filter((f) => f.draws > 60).map((f) => f.tris).sort((a, b) => a - b);
 const got = { draws: at('draws', 1), tris: Math.round(walk[Math.floor(walk.length * 0.85)]), peak: Math.round(at('tris', 1)), programsInPlay: sum('programs'), waits: sum('waits'), canvases: sum('canvases'), uploadKB: Math.round(at('up', 0.5) / 1024), jsMs: +at('ms', 0.95).toFixed(1), opening: Math.max(...all.slice(0, opening).map((f) => f.draws)) };
 await browser.close(); server.close();
 let bad = errors.length > 0; for (const e of errors) console.log('ERROR', e);

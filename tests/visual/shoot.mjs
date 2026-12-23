@@ -22,6 +22,9 @@ const offScreen = (page) => page.evaluate(() => { const scrolls = (e) => { for (
     const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false;
     const hit = document.elementFromPoint(x, y); return hit && !e.contains(hit) && !hit.closest('.toast');
   }).map((e) => `bị che, không bấm được: ${e.textContent.trim().slice(0, 40)}`);
+})()).concat((() => { // nor may words or controls of the match lie on each other
+  const on = [...document.querySelectorAll('#play:not([hidden]) :is(.chip, button, .stick, .swing, .tug-meter, #mini)')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.panel') && !e.disabled).map((e) => [e, e.getBoundingClientRect()]);
+  return on.flatMap(([e, a], i) => on.slice(i + 1).filter(([f, b]) => !e.contains(f) && !f.contains(e) && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 6 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 6).map(([f]) => `đè lên nhau: ${e.id || e.className} và ${f.id || f.className}`));
 })()); });
 
 // the village is up: models in and merged. The clock only moves when told, so keep telling it.
@@ -32,7 +35,7 @@ const built = async (page) => {
 const spots = tour.filter((_, i) => i % of === part);
 {
   const { page, errors, close } = await open(browser, `${site.url}?at=0,41`, { saved });
-  await page.waitForFunction(() => window.langta && window.__step); await built(page); await page.click('#enter');
+  await page.waitForFunction(() => window.langta, null, { polling: 50 }); await built(page); await page.click('#enter');
   const canvas = page.locator('#village-view'), snap = async (n) => { writeFileSync(`${out}/${n}.png`, await page.screenshot({ type: 'png' })); };
   const only = async (n) => { await page.evaluate(() => { document.body.classList.add('shot'); const d = window.__drawn; d.renderer.render(d.scene, d.camera); }); await snap(n); };
   // what neighbours happen to say changes with the smallest edit: no bubbles in the pictures
@@ -63,7 +66,7 @@ const spots = tour.filter((_, i) => i % of === part);
 const SIZES = [['', 1280, 720, false], ['dt-doc', 390, 844, true], ['dt-ngang', 844, 390, true]].filter((_, i) => i % of === part);
 for (const [size, width, height, touch] of SIZES) {
   const { page, errors, close } = await open(browser, site.url, { saved, width, height, touch });
-  await page.waitForFunction(() => window.__step && document.querySelector('#game-cards button'));
+  await page.waitForFunction(() => document.querySelector('#game-cards button'), null, { polling: 50 });
   await page.addStyleTag({ content: '.bubbles { visibility: hidden }' }); // what neighbours happen to say is no part of the picture
   const run = (n) => page.evaluate((n) => __step(n), n), note = async (id) => {
     const tag = size ? `${id}@${size}` : id; info.screens[tag] = { ui: await offScreen(page) };

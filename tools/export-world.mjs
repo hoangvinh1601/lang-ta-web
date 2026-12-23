@@ -12,10 +12,10 @@ const out = process.argv[2] || '../lang-ta-godot', site = await serve(), browser
 const map = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/<script type="importmap">([\s\S]*?)<\/script>/)[1];
 const got = await page.evaluate(async (map) => {
   document.head.append(Object.assign(document.createElement('script'), { type: 'importmap', textContent: map }));
-  const kit = await import('/src/render/kit.js'), { THREE } = await import('/src/render/models.js'), { buildWorld, buildRoom } = await import('/src/render/world3d.js'), { extras } = await import('/src/render/village3d.js'), { NPCS } = await import('/src/game/village.js');
+  const kit = await import('/src/render/kit.js'), { THREE } = await import('/src/render/models.js'), { readyWorld, buildWorld, buildRoom } = await import('/src/render/world3d.js'), { readyPeople } = await import('/src/render/people.js'), { extras } = await import('/src/render/village3d.js'), { NPCS } = await import('/src/game/village.js');
   const { Batch, gather, models } = kit, log = [], add = Batch.prototype.add; let maker = 0;
   Batch.prototype.add = function (M, at, slim) { this.no ??= ++maker; log.push([this, M, at.clone()]); return add.call(this, M, at, slim); };
-  const scene = new THREE.Scene(), live = await buildWorld(scene);
+  const scene = new THREE.Scene(), live = (await Promise.all([readyWorld(), readyPeople()]), buildWorld(scene));
   // every different model once
   const list = [], known = new Map(), srgb = new THREE.Color(), P = [], N = [], C = [], I = [];
   const model = (M) => {
@@ -41,7 +41,7 @@ const got = await page.evaluate(async (map) => {
   const rooms = {}; for (const P of PROPS) if (WALLED[P.kind]) { const k = P.kind + (P.roof || ''); rooms[k] ||= buildRoom({ ...P, x: 0, z: 0, rot: 0 }).children.map((o) => model(gather(o))); }
   // what a villager works with: { id: [[model, x, y, z], …] } in the order village3d.js makes them, each round its own middle
   const things = {}; for (const n of NPCS) { const g = new THREE.Group(), arm = () => new THREE.Group(), c = new THREE.Group(); c.userData = { arms: [arm(), arm()], legs: [arm(), arm()], head: arm() }; extras(n, g, c);
-    const parts = g.children.filter((o) => o !== c && !o.userData.look && !o.userData.parts && !o.userData.body && !o.isLine); if (parts.length) things[n.id] = parts.map((o) => { const s = o.scale.toArray(), r = o.rotation.toArray().slice(0, 3); return { m: own(o), at: o.position.toArray(), rot: r, k: s }; }); }
+    const parts = g.children.filter((o) => o !== c && !o.userData.mixer && !o.userData.body && !o.isLine); if (parts.length) things[n.id] = parts.map((o) => { const s = o.scale.toArray(), r = o.rotation.toArray().slice(0, 3); return { m: own(o), at: o.position.toArray(), rot: r, k: s }; }); }
   const words = (m) => ({ p: [...m.geometry.attributes.position.array], uv: [...m.geometry.attributes.uv.array] }), signs = scene.children.find((m) => m.name === 'signs'), board = live.home.none.children.find((m) => m.userData.loose);
   const png = signs.material.map.image.toDataURL('image/png').split(',')[1];
   const spots = [], order = []; for (const [k, l] of cells) { const [layer, x, z] = k.split(','); order.push([layer, +x, +z, spots.length / 13, l.length]); for (const s of l) spots.push(...s); }

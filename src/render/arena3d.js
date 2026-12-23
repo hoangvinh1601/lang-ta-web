@@ -1,5 +1,6 @@
 // Đối kháng arena: the Caro board laid on the sân đình during a village festival.
-import { THREE, TEAM, toon, part, createStage, island, palm, bamboo, bush, lantern, bunting, dinh, haystack, itemMesh, beacon, chibi, animateChibi, setCarry } from './models.js';
+import { THREE, TEAM, toon, part, createStage, island, palm, bamboo, bush, lantern, bunting, dinh, haystack, itemMesh, beacon, setCarry } from './models.js';
+import { chibi, animateChibi } from './people.js';
 import { MARGIN } from '../game/arena.js';
 
 export function createArenaView(canvas, n, avatar = null) {
@@ -79,7 +80,7 @@ function buildWorld(scene, n) {
   const c = n / 2, R = Math.ceil((n / 2 + MARGIN) * Math.SQRT2) + 1; // island covers the square item field
   scene.add(island(R, c, c));
   // wooden stage with a darker frame so the grid reads from low angles
-  scene.add(part(new THREE.BoxGeometry(n + 1.2, 0.3, n + 1.2), 0x9b5e2e, c, -0.08, c, { outline: 0.01 }));
+  scene.add(part(new THREE.BoxGeometry(n + 1.2, 0.3, n + 1.2), 0x9b5e2e, c, -0.08, c));
   const tiles = new THREE.InstancedMesh(new THREE.BoxGeometry(0.92, 0.12, 0.92), toon(0xffffff), n * n);
   tiles.receiveShadow = true;
   const m4 = new THREE.Matrix4(), a = new THREE.Color(0xfff6dc), b = new THREE.Color(0xf4d99a);

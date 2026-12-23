@@ -2,7 +2,8 @@
 // Cờ gánh: a piece lifts, flies over to its new point and lands; captured pieces flip over
 // to the other side's colour. Ô ăn quan: a hand scoops the stones from a pit, drops them one by
 // one along the board, and slams down to take a capture. Moves come from the snapshot's `last`.
-import { THREE, clay, part, tpart, createStage, itemMesh, palm, bush, haystack, lantern, chibi, animateChibi } from './models.js';
+import { THREE, clay, part, tpart, createStage, itemMesh, palm, bush, haystack, lantern } from './models.js';
+import { chibi, animateChibi } from './people.js';
 import * as OAQ from '../games/o-an-quan.js';
 import * as GANH from '../games/co-ganh.js';
 
@@ -11,7 +12,7 @@ const SKIN = 0xffdcc0, ease = (k) => k * k * (3 - 2 * k);
 // opts.onMove(move): your hand finished a move. opts.myTurn(): true when it is your turn to play.
 export function createBoard3D(canvas, game, opts = {}) {
   const stage = createStage(canvas, { shadowSpan: 10 }), { scene, camera } = stage;
-  const ground = part(new THREE.CircleGeometry(40, 40), 0x86d86a, 0, 0, 0, { outline: 0 }); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const ground = part(new THREE.CircleGeometry(40, 40), 0x86d86a, 0, 0, 0); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const oaq = game === 'o-an-quan';
   const bed = tpart(new THREE.BoxGeometry(oaq ? 12 : 7.4, 0.5, oaq ? 5.4 : 7.4), 'planks', '#a8743f', 0, 0.75, 0);
   scene.add(bed); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) scene.add(part(new THREE.BoxGeometry(0.4, 0.5, 0.4), 0x7a4b1f, x * (oaq ? 5.5 : 3.3), 0.25, z * (oaq ? 2.3 : 3.3)));
@@ -26,7 +27,7 @@ export function createBoard3D(canvas, game, opts = {}) {
   // hands belong to arms: a sleeve from the shoulder to the wrist, yours from below the view, theirs
   // from the villager sitting across the table (so no hand floats on its own)
   const across = chibi({ outfit: 'ba-ba', shirt: 0xeb4b3d, hat: 'la' }); across.scale.setScalar(1.25); scene.add(across);
-  const armOf = (color) => { const a = part(new THREE.CylinderGeometry(0.17, 0.2, 1, 10), color, 0, 0, 0, { outline: 0.03 }); scene.add(a); return a; };
+  const armOf = (color) => { const a = part(new THREE.CylinderGeometry(0.17, 0.2, 1, 10), color, 0, 0, 0); scene.add(a); return a; };
   me.arm = armOf(0xf7f2e4); foe.arm = armOf(0xeb4b3d);
   const up = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3();
   function reach(h, shoulder) { // stretch the sleeve from the shoulder to the hand's cuff and turn the hand along it
@@ -39,8 +40,7 @@ export function createBoard3D(canvas, game, opts = {}) {
   // folds away (bone scaled down after the pose is applied) so they don't show two right arms
   const sh = new THREE.Vector3(), sh2 = new THREE.Vector3();
   function foeShoulder(sd) {
-    const arms = across.userData.mixer && across.userData.arms;
-    if (!arms?.[0] || !arms[1]) return sh.set(-0.55 * sd, TOP + 1.35, -sd * (oaq ? 4.1 : 4.9));
+    const { arms } = across.userData;
     across.updateMatrixWorld(true);
     arms[0].getWorldPosition(sh); arms[1].getWorldPosition(sh2);
     const [use, keep] = sh.distanceToSquared(foe.position) < sh2.distanceToSquared(foe.position) ? [arms[0], arms[1]] : [arms[1], arms[0]];
@@ -61,6 +61,7 @@ export function createBoard3D(canvas, game, opts = {}) {
   canvas.addEventListener('pointermove', (e) => { toWorld(e); });
   canvas.addEventListener('pointerup', () => { pointer.down = false; g.release?.(ctx); });
   canvas.addEventListener('pointerleave', () => { pointer.on = false; });
+  const from = new THREE.Vector3(), to = new THREE.Vector3(), corners = [-1, 1].flatMap((x) => [-1, 1].map((z) => new THREE.Vector3(x * (oaq ? 6 : 3.7), TOP, z * (oaq ? 2.7 : 3.7)))); // the whole board
   let t = 0;
   return {
     busy: () => g.busy(),
@@ -73,8 +74,7 @@ export function createBoard3D(canvas, game, opts = {}) {
       reach(me, new THREE.Vector3(1.4, TOP + 1.9, sd * (oaq ? 5.2 : 5.9))); reach(foe, foeShoulder(sd));
       // seated at the table on your side, looking down at the board like a real player
       const side = myTeam === 2 ? -1 : 1, sx = shake.k > 0 ? Math.sin(t * 70) * shake.k * 0.2 : 0; shake.k = Math.max(0, shake.k - dt * 2);
-      camera.position.set(sx, TOP + (oaq ? 4.2 : 4.6), side * (oaq ? 5.6 : 6.2));
-      camera.lookAt(0, TOP, side * (oaq ? 0.4 : 0.6));
+      stage.aim(from.set(sx, TOP + (oaq ? 4.2 : 4.6), side * (oaq ? 5.6 : 6.2)), to.set(0, TOP, side * (oaq ? 0.4 : 0.6)), corners, true);
       stage.follow(0, 0, dt);
       stage.render();
     },
@@ -275,7 +275,7 @@ function oaqBoard(scene, TOP) {
 function makeHand(skin = SKIN) {
   const g = new THREE.Group();
   g.add(part(new THREE.BoxGeometry(0.62, 0.2, 0.7), skin, 0, 0, 0));
-  g.add(part(new THREE.CylinderGeometry(0.2, 0.22, 0.28, 12), 0xf7f2e4, 0, 0.02, 0.48, { outline: 0.02 })).children.at(-1).rotation.x = Math.PI / 2; // a short sleeve cuff, so the hand stays the main thing
+  g.add(part(new THREE.CylinderGeometry(0.2, 0.22, 0.28, 12), 0xf7f2e4, 0, 0.02, 0.48)).children.at(-1).rotation.x = Math.PI / 2; // a short sleeve cuff, so the hand stays the main thing
   g.fingers = [];
   for (let i = 0; i < 4; i++) {
     const pivot = new THREE.Group(); pivot.position.set(-0.23 + i * 0.155, 0, -0.33);

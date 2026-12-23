@@ -131,11 +131,11 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   }
 
   talkBtn.onclick = () => near && interact(near);
-  const enter = root.querySelector('#enter'); enter.disabled = true; enter.textContent = 'Đang dựng làng…';
-  view.opened.then(() => { enter.disabled = false; enter.textContent = 'Vào làng'; });
+  const enter = root.querySelector('#enter'), quick = root.querySelector('#quick');
+  view.opened.then(() => { enter.disabled = quick.disabled = false; enter.textContent = 'Vào làng'; });
   enter.onclick = () => { s.intro = false; root.classList.remove('intro'); onEnter(); };
   root.querySelector('#avatar-btn').onclick = onAvatar;
-  root.querySelector('#quick').onclick = () => { s.intro = false; root.classList.remove('intro'); onMenu(); };
+  quick.onclick = () => { s.intro = false; root.classList.remove('intro'); onMenu(); };
   root.querySelector('#menu-btn').onclick = onMenu;
   addEventListener('keydown', (e) => { if (running && active && !s.intro && (e.code === 'Enter' || e.code === 'Space') && near) { e.preventDefault(); interact(near); } });
   dragToTurn(canvas, () => (s.intro ? null : view.view), (e) => {

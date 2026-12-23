@@ -20,7 +20,7 @@ const FURNITURE = {
   },
   'chong-tre'() {
     const g = new THREE.Group();
-    for (let i = 0; i < 9; i++) g.add(part(C(0.07, 0.07, 2.2, 8), 0xc9b35a, 0, 0.5, -0.6 + i * 0.15, { outline: 0.02 })).children.at(-1).rotation.z = Math.PI / 2;
+    for (let i = 0; i < 9; i++) g.add(part(C(0.07, 0.07, 2.2, 8), 0xc9b35a, 0, 0.5, -0.6 + i * 0.15)).children.at(-1).rotation.z = Math.PI / 2;
     for (const [x, z] of [[-1, -0.6], [1, -0.6], [-1, 0.6], [1, 0.6]]) g.add(part(C(0.06, 0.06, 0.5, 6), 0xa8923f, x, 0.25, z));
     return g;
   },
@@ -50,14 +50,14 @@ const FURNITURE = {
   'binh-hoa'() {
     const g = new THREE.Group();
     g.add(part(C(0.18, 0.25, 0.6, 14), 0x2f80ed, 0, 0.3, 0));
-    for (let i = 0; i < 3; i++) { g.add(part(C(0.02, 0.02, 0.6, 5), 0x3fae4f, (i - 1) * 0.12, 0.85, 0, { outline: 0 })); g.add(part(new THREE.SphereGeometry(0.13, 10, 8), 0xff8fb1, (i - 1) * 0.12, 1.18, 0)); }
+    for (let i = 0; i < 3; i++) { g.add(part(C(0.02, 0.02, 0.6, 5), 0x3fae4f, (i - 1) * 0.12, 0.85, 0)); g.add(part(new THREE.SphereGeometry(0.13, 10, 8), 0xff8fb1, (i - 1) * 0.12, 1.18, 0)); }
     return g;
   },
   'den-dau'() {
     const g = new THREE.Group();
     g.add(part(C(0.12, 0.16, 0.12, 12), 0xd4af37, 0, 0.06, 0));
     const glass = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.6 })); glass.position.y = 0.25; g.add(glass);
-    g.add(part(C(0.05, 0.08, 0.25, 10), 0xffffff, 0, 0.45, 0, { outline: 0 }));
+    g.add(part(C(0.05, 0.08, 0.25, 10), 0xffffff, 0, 0.45, 0));
     const light = new THREE.PointLight(0xffc870, 3, 5); light.position.y = 0.35; g.add(light);
     return g;
   },

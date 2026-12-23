@@ -1,6 +1,7 @@
 import { pixelRatio } from '../ui/settings.js';
 // Turntable preview for the character creator. It lives only while the creator is open.
-import { THREE, chibi, animateChibi } from './models.js';
+import { THREE } from './models.js';
+import { chibi, animateChibi } from './people.js';
 
 export function createPreview(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });

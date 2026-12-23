@@ -7,16 +7,14 @@ const ITEMS = [['Nón', '#f2c94c'], ['Bánh', '#6fcf97'], ['Cam', '#f2994a'], ['
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 
 export function createTugHud(host, session) {
-  const root = el('div', 'tug');
-  root.innerHTML = `<div class="tug-meter"><i></i><span>Đội bạn</span><span>Đội kia</span></div>
-    <p class="chip tug-how">Bấm Kéo (phím cách) đúng lúc vòng tròn khép lại: "Dô!". Mệt thì giữ Ghì (Shift) để lấy hơi.</p>
-    <b class="tug-pop"></b><p class="chip tug-feed" hidden></p>
-    <div class="tug-left"><p class="chip tug-role"></p><label>Hơi sức</label><div class="tug-breath"><i></i></div></div>
-    <div class="tug-ring"><i></i><b>Dô!</b></div>
-    <button class="tug-brace">Ghì</button>
-    <div class="panel tug-mini" hidden></div>`;
-  host.append(root);
-  const $ = (q) => root.querySelector(q);
+  const root = el('div', 'tug', '<b class="tug-pop"></b><div class="panel tug-mini" hidden></div>'); host.append(root);
+  // the bars and buttons join the match's own rows, so on a narrow window they wrap instead of lying on each other
+  const top = el('div', 'tug-top', `<div class="tug-meter"><i></i><span>Đội bạn</span><span>Đội kia</span></div>
+    <p class="chip tug-how">Bấm Kéo (phím cách) đúng lúc vòng tròn khép lại: "Dô!". Mệt thì giữ Ghì (Shift) để lấy hơi.</p><p class="chip tug-feed" hidden></p>`);
+  const left = el('div', 'tug-left', '<p class="chip tug-role"></p><span>Hơi sức <span class="tug-breath"><i></i></span></span>');
+  const act = host.querySelector('#act-btn'), row = el('div', 'tug-row', '<button class="tug-brace">Ghì</button><div class="tug-ring"><i></i><b>Dô!</b></div>');
+  host.querySelector('.hud').append(top); act.before(left, row); row.firstChild.after(act);
+  const $ = (q) => host.querySelector(q);
   let st = {}, mini = null, sel = null, piece = -1, popT = 0, feedT = 0, sent = false, paused = false, boosted = 0;
   const say = (text, color) => { $('.tug-pop').textContent = text; $('.tug-pop').style.color = color; popT = 0.8; };
 
@@ -63,7 +61,7 @@ export function createTugHud(host, session) {
       if (S.pause > 0 && !paused) { $('.tug-feed').textContent = 'Cả hai đội dừng kéo, giữ chặt dây: ai cũng làm mini game!'; $('.tug-feed').hidden = false; feedT = 99; }
       if (!(S.pause > 0) && paused) { $('.tug-feed').textContent = 'Kéo tiếp!'; feedT = 1.5; if (mini) { mini = null; drawMini(); } }
       paused = S.pause > 0;
-      const btn = document.querySelector('#act-btn'); if (btn) { btn.disabled = paused; btn.textContent = paused ? 'Đang giữ dây' : 'Kéo!'; }
+      act.disabled = paused; act.textContent = paused ? 'Đang giữ dây' : 'Kéo!';
       bb.disabled = paused;
       // feedback for my last pull (the state records it, so online play shows it too)
       if (st.hitAt && st.hitAt !== this.seen) { this.seen = st.hitAt; ({ perfect: () => say('Chuẩn!', '#3fae4f'), good: () => say('Được', '#2f80ed'), off: () => say('Lệch nhịp', '#9b7b5a') })[st.hit]?.(); }
@@ -97,6 +95,6 @@ export function createTugHud(host, session) {
       if (s.over) { mini = null; drawMini(); }
     },
     busy: () => !!st.mini,
-    dispose() { removeEventListener('keydown', keys); removeEventListener('keyup', keys); root.remove(); },
+    dispose() { removeEventListener('keydown', keys); removeEventListener('keyup', keys); row.before(act); for (const e of [root, top, left, row]) e.remove(); },
   };
 }

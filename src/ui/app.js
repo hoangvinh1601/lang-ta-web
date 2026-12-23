@@ -7,9 +7,14 @@ import { createCreator } from './creator.js';
 import { createPlay } from './play.js';
 import { $, escapeHtml } from './dom.js';
 import { readyPeople } from '../render/people.js';
+import { readyWorld } from '../render/world3d.js';
 import { loadAvatar, saveAvatar, DEFAULT_AVATAR } from '../game/avatar.js';
 
-readyPeople().catch((e) => console.warn('people', e)); // animated villagers; the drawn ones stay if this fails
+// Every screen has villagers in it, so nothing is built before their models are here.
+await Promise.all([readyPeople(), readyWorld()]).catch((e) => {
+  $('#enter').textContent = 'Chưa tải xong làng, bấm để thử lại'; $('#enter').disabled = false; $('#enter').onclick = () => location.reload();
+  throw e;
+});
 
 const pick = { game: 'caro', style: 'classic', pk: 'solo', teamSize: 2, level: 1, view3d: true };
 const form = $('#setup-form');

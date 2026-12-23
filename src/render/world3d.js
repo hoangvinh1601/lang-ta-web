@@ -133,8 +133,9 @@ const PROP = {
   boat() { const g = new THREE.Group(); const b = tpart(new THREE.SphereGeometry(1.6, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 'planks', '#2f6f9e', 0, 0.6, 0); b.scale.set(0.6, 0.5, 1.6); g.add(b); g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), 0x7a4b1f, 0, 1.6, 0)); return g; },
 };
 
-export async function buildWorld(scene) {
-  words.start(); await ready(VN);
+export const readyWorld = () => ready(VN); // its models, before buildWorld
+export function buildWorld(scene) {
+  words.start();
   const big = new Batch(), small = new Batch(24), live = { swings: [], bells: [], gates: [], home: null, small: [], tall: [] };
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), pick = (list) => list[Math.floor(rnd() * list.length)];
   // whatever is tall or bushy is planted three times, square by square: full where you are, light further off, rough far away (kit: name, name~, name~~)

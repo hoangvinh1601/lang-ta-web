@@ -1,10 +1,10 @@
 // The villages as the first screen: Làng Ta with its sân đình, the craft road across the river,
 // Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
-import { THREE, part, createStage, buffalo, dog, bicycle, chibi, animateChibi } from './models.js';
+import { THREE, part, createStage, bicycle } from './models.js';
 import { model, gather, piece, Batch, WIND } from './kit.js';
 import { buildWorld, buildRoom } from './world3d.js';
 import { sound } from '../ui/sound.js';
-import { animateBuffalo, tickHerd, readyPeople } from './people.js';
+import { chibi, animateChibi, buffalo, dog, animateBuffalo, tickHerd } from './people.js';
 import { NPCS, groundY, npcPos, activity, isMoving } from '../game/village.js';
 import { follow, openWalls, VIEW } from '../game/camera.js';
 import { newDoor, stepDoor, facing } from '../game/door.js';
@@ -38,12 +38,12 @@ export function createVillageView(canvas) {
   const ray = new THREE.Raycaster(), v = new THREE.Vector3();
   // Nothing is drawn until the village stands in its final form: a few big meshes, their shaders compiled in the background.
   let open = false, plots = new Map(); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const opened = Promise.allSettled([buildWorld(scene).then((w) => { Object.assign(live, w); setHome(home); plots = buildSpots(scene); }), readyPeople()]).then(async (done) => {
-    for (const d of done) if (d.status === 'rejected') console.error('village', d.reason);
+  const opened = (async () => {
+    Object.assign(live, buildWorld(scene)); setHome(home); plots = buildSpots(scene);
     await Promise.race([stage.renderer.compileAsync(scene, camera), wait(20000)]);
     stage.warmShadows();
     globalThis.langtaGuard?.settle(3); open = globalThis.langtaOpen = true; // tests measure play from here
-  });
+  })();
 
   // Show each garden plot as empty soil, a sprout that grows, or a ripe crop.
   function updatePlots(stateOf) {

@@ -1,18 +1,18 @@
 // Animated villagers: sculpted chibis dressed from their look, with motion-capture clips.
-// Until the files load, chibi() draws the simple shapes; then every chibi already made is upgraded in place.
-import { THREE, people, blob, clay } from './models.js';
+// readyPeople() fetches them all; the game waits for it before it builds anything (ui/app.js).
+import { THREE, blob, clay } from './models.js';
 import { pieces, colours, FACE, ON_HEAD } from '../game/dress.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneRig } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/SkeletonUtils.js';
 
-const BASE = new URL('../../assets/models/animals/', import.meta.url);
+const BASE = new URL('../../assets/models/', import.meta.url);
 
 // The villagers: assets/models/rig/chibi.glb (sculpted by lang-ta-godot/tools/chibi_build.py) holds one skeleton, its
 // moves, and closed pieces: head, faces, hair, clothes, hats. A look picks its pieces and colours (game/dress.js);
 // here they become one coloured mesh, so each villager is a single draw with nothing painted from a picture.
-const RIG = new URL('../../assets/models/rig/', import.meta.url);
 const CHIBI_H = 1.72;                     // a head shorter than a door (the hat goes on top)
 let rig = null; const dressed = new Map();
+const ROUND = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 1.2); // a person in any move, hat and all, in the model's own size: who is out of the picture is not drawn
 const matte = clay({ vertexColors: true });
 function dress(l) {
   const names = pieces(l), col = colours(l), key = JSON.stringify([names, col, l.face]);
@@ -37,11 +37,10 @@ function dress(l) {
   out.setAttribute('color', new THREE.BufferAttribute(colour, 3)); out.setIndex(index);
   dressed.set(key, out); return out;
 }
-function makeChibi(l = {}, g = new THREE.Group()) {
-  if (!rig) return null;
-  const m = cloneRig(rig.scene), tall = { thap: 0.9, cao: 1.1 }[l.height] || 1, wide = { gay: 0.88, tron: 1.15 }[l.build] || 1, bones = {};
+export function chibi(l = {}) {
+  const g = new THREE.Group(), m = cloneRig(rig.scene), tall = { thap: 0.9, cao: 1.1 }[l.height] || 1, wide = { gay: 0.88, tron: 1.15 }[l.build] || 1, bones = {};
   m.scale.set(CHIBI_H * wide, CHIBI_H * tall, CHIBI_H * wide);
-  m.traverse((o) => { if (o.isSkinnedMesh) { o.geometry = dress(l); o.material = matte; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } if (o.isBone) bones[o.name.replace('.', '')] = o; }); // three.js drops the dot: upperarm.L is upperarmL
+  m.traverse((o) => { if (o.isSkinnedMesh) { o.geometry = dress(l); o.material = matte; o.castShadow = true; o.receiveShadow = true; o.boundingSphere = ROUND; } if (o.isBone) bones[o.name.replace('.', '')] = o; }); // three.js drops the dot: upperarm.L is upperarmL
   g.add(m, blob());
   if (l.ring != null) {
     const r = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.78, 28), new THREE.MeshBasicMaterial({ color: l.ring, side: THREE.DoubleSide }));
@@ -50,10 +49,7 @@ function makeChibi(l = {}, g = new THREE.Group()) {
   const mixer = new THREE.AnimationMixer(m), actions = {};
   for (const c of rig.clips) actions[c.name] = mixer.clipAction(c);
   actions.idle?.play();
-  const ud = g.userData;
-  (ud.arms ||= []).splice(0, 2, bones.upperarmR, bones.upperarmL);
-  (ud.legs ||= []).splice(0, 2, bones.thighR, bones.thighL);
-  Object.assign(ud, { hat: null, head: bones.head, torso: bones.spine, mixer, actions, cur: 'idle', last: null, look: l });
+  g.userData = { arms: [bones.upperarmR, bones.upperarmL], legs: [bones.thighR, bones.thighL], head: bones.head, mixer, actions, cur: 'idle', last: null };
   if (l.scale) g.scale.setScalar(l.scale);
   return g;
 }
@@ -61,7 +57,7 @@ function makeChibi(l = {}, g = new THREE.Group()) {
 // Walk when moving, idle otherwise; act names another clip (sit, pick-up, interact-right, ...).
 // metres a second each stepping clip covers at 1x (measured in the Godot build's tests/_stride.gd)
 const CLIP_SPEED = { run: 2.0, walk: 0.5, carry: 0.56, sprint: 2.5 };
-function animate(c, t, moving, act, speed = 0) {
+export function animateChibi(c, t, moving, act, speed = 0) {
   const u = c.userData, dt = u.last === null ? 0 : Math.min(0.1, Math.max(0, t - u.last)); u.last = t;
   const want = u.actions[act] ? act : moving ? 'run' : 'idle';
   if (want !== u.cur) { u.actions[want].reset().fadeIn(0.15).play(); u.actions[u.cur].fadeOut(0.15); u.cur = want; }
@@ -74,8 +70,8 @@ function animate(c, t, moving, act, speed = 0) {
 let cow = null;
 const herd = new Set();
 const HIDE = { White: 0x4d4f5a, Black: 0x33343c, Pink: 0x8a7f88 };
-function makeBuffalo(g = new THREE.Group()) {
-  const m = cloneRig(cow.scene), box = new THREE.Box3().setFromObject(cow.scene), k = 2.8 / box.getSize(new THREE.Vector3()).z;
+export function buffalo() {
+  const g = new THREE.Group(), m = cloneRig(cow.scene), box = new THREE.Box3().setFromObject(cow.scene), k = 2.8 / box.getSize(new THREE.Vector3()).z;
   m.scale.setScalar(k); m.position.y = -box.min.y * k;
   let head = null;
   m.traverse((o) => {
@@ -95,26 +91,26 @@ function makeBuffalo(g = new THREE.Group()) {
   const mixer = new THREE.AnimationMixer(m), actions = {};
   for (const c of cow.animations) actions[c.name] = mixer.clipAction(c);
   actions.idle?.play();
-  Object.assign(g.userData, { mixer, actions, cur: 'idle', want: 'idle', last: null });
+  g.userData = { mixer, actions, cur: 'idle', want: 'idle', last: null };
   herd.add(g);
   return g;
 }
 // Dog: Quaternius Shiba Inu (CC0, via Poly Pizza): walks, gallops, sniffs, with real four-legged gaits
 let shiba = null;
-function makeDog(g = new THREE.Group()) {
-  const m = cloneRig(shiba.scene);
+export function dog() {
+  const g = new THREE.Group(), m = cloneRig(shiba.scene);
   m.scale.setScalar(0.24); // the model is about 4 m nose to tail: this makes it a 1 m village dog
-  m.traverse((o) => { if (o.isMesh) { o.material = clay({ color: o.material.color }); o.castShadow = true; o.frustumCulled = false; } });
+  m.traverse((o) => { if (o.isMesh) { o.material = clay({ color: o.material.color }); o.castShadow = true; } });
   g.add(m);
   const mixer = new THREE.AnimationMixer(m), actions = {};
   for (const c of shiba.animations) actions[c.name.replace('-loop', '')] = mixer.clipAction(c);
   actions.Idle?.play();
-  Object.assign(g.userData, { mixer, actions, cur: 'Idle', want: g.userData.want || 'Idle', last: null });
+  g.userData = { mixer, actions, cur: 'Idle', want: 'Idle', last: null };
   herd.add(g);
   return g;
 }
 export const BUFF = { hornY: 0.25, hornZ: 0.05 };
-export function animateBuffalo(b, moving) { if (b.userData.mixer) b.userData.want = moving ? 'walk' : 'idle'; }
+export function animateBuffalo(b, moving) { b.userData.want = moving ? 'walk' : 'idle'; }
 export function tickHerd(t) {
   for (const b of herd) {
     if (!b.parent) { herd.delete(b); continue; }
@@ -124,31 +120,13 @@ export function tickHerd(t) {
   }
 }
 
-function upgrade(g) { // turn a drawn chibi into an animated one, keeping the group and what was added to it
-  for (const p of g.userData.parts) g.remove(p);
-  makeChibi(g.userData.look, g);
-}
-
-let loading = null;
-export function readyPeople() {
-  if (loading) return loading;
-  const loader = new GLTFLoader();
-  loading = Promise.all([loader.loadAsync(new URL('trau.glb', BASE).href), loader.loadAsync(new URL('chibi.glb', RIG).href), loader.loadAsync(new URL('cho.glb', BASE).href)]).then(([c, body, dg]) => {
-    cow = c; shiba = dg;
-    people.dog = () => makeDog();
-    for (const g of people.dogs) { for (const p of g.userData.parts) g.remove(p); makeDog(g); }
-    people.dogs.clear();
-    const meshes = []; body.scene.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
-    rig = { scene: body.scene, clips: body.animations, pieces: {} };
-    for (const o of meshes) (rig.pieces[o.name.replace(/_\d+$/, '')] ||= {})[o.material.name] = o.geometry; // three.js numbers repeated names
-    for (const o of meshes.slice(1)) o.removeFromParent();
-    rig.scene.add(meshes[0]); // one skin on the skeleton; each villager gives it their own geometry
-    people.buffalo = () => makeBuffalo();
-    for (const g of people.herd) { for (const p of g.userData.parts) g.remove(p); makeBuffalo(g); }
-    people.herd.clear();
-    people.make = (l) => makeChibi(l); people.animate = animate;
-    for (const g of people.waiting) upgrade(g);
-    people.waiting.clear();
-  });
-  return loading;
+export async function readyPeople() {
+  const loader = new GLTFLoader(), get = (f) => loader.loadAsync(new URL(f, BASE).href);
+  const [c, body, d] = await Promise.all([get('animals/trau.glb'), get('rig/chibi.glb'), get('animals/cho.glb')]);
+  cow = c; shiba = d;
+  const meshes = []; body.scene.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
+  rig = { scene: body.scene, clips: body.animations, pieces: {} };
+  for (const o of meshes) (rig.pieces[o.name.replace(/_\d+$/, '')] ||= {})[o.material.name] = o.geometry; // three.js numbers repeated names
+  for (const o of meshes.slice(1)) o.removeFromParent();
+  rig.scene.add(meshes[0]); // one skin on the skeleton; each villager gives it their own geometry
 }
