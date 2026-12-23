@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeConfig } from '../src/core/modes.js';
+import { makeRng } from '../src/core/rng.js';
 import { createGame, stepGame } from '../src/game/game.js';
 import { snapshot } from '../src/net/protocol.js';
 import { ACTION } from '../src/game/action-game.js';
@@ -50,27 +51,29 @@ test('kéo co: mini games stop everyone at random times; teammates get different
   assert.ok(stopped || h.over);
 });
 
-test('kéo co mini games can all be won', () => {
-  const m = createMini('ghep');
-  for (let n = 0; n < 50 && !m.done; n++) for (let y = 0; y < 5; y++) for (let x = 0; x < 4; x++) { swap3(m, [x, y], [x + 1, y]); if (y < 4) swap3(m, [x, y], [x, y + 1]); }
-  assert.ok(m.ok);
-  const b = createMini('xep');
-  // a player who looks for the move that closes a line, else drops a piece anywhere
-  for (let n = 0; n < 40 && !b.done; n++) {
-    let best = null;
-    for (let i = 0; i < b.pieces.length; i++) for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) {
-      if (!fits(b, b.pieces[i], [x, y])) continue;
-      const c = structuredClone({ mat: b.mat, pieces: b.pieces, score: 0, goal: 1, done: false });
-      const lines = placePiece(c, i, [x, y]);
-      if (!best || lines > best.lines) best = { i, x, y, lines };
-    }
-    if (!best) break;
-    placePiece(b, best.i, [best.x, best.y]);
+// Every table a player can be dealt, not one drawn by lot: 3554 and 5201 once ran into a table with no swap left.
+const TABLES = [3554, 5201, ...Array.from({ length: 300 }, (_, i) => i + 1)];
+test('ghép ba can always be won: there is a swap to make until the end', () => {
+  const swaps = []; for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) { if (x < 4) swaps.push([[x, y], [x + 1, y]]); if (y < 4) swaps.push([[x, y], [x, y + 1]]); }
+  for (const seed of TABLES) {
+    const m = createMini('ghep', makeRng(seed));
+    for (let made = true; made && !m.done;) { made = false; for (const [a, b] of swaps) if (swap3(m, a, b)) made = true; }
+    assert.ok(m.ok, `table ${seed}`);
   }
-  assert.ok(b.ok);
-  const k = createMini('nut');
-  while (!k.done) { if (k.x > k.zone + 0.02 && k.x < k.zone + k.w - 0.02) tapKnot(k); stepMini(k, 0.02); }
-  assert.ok(k.ok);
+});
+test('xếp gạch: one of the pieces you start with closes a line', () => {
+  for (const seed of TABLES) {
+    const b = createMini('xep', makeRng(seed));
+    const closes = b.pieces.some((p, i) => b.mat.some((row, y) => row.some((_, x) => fits(b, p, [x, y]) && placePiece({ ...structuredClone({ mat: b.mat, pieces: b.pieces }), score: 0, goal: 1 }, i, [x, y]) > 0)));
+    assert.ok(closes, `table ${seed}`);
+  }
+});
+test('thắt nút: tapping inside the band wins in time', () => {
+  for (const seed of TABLES) {
+    const k = createMini('nut', makeRng(seed));
+    while (!k.done) { if (k.x > k.zone + 0.02 && k.x < k.zone + k.w - 0.02) tapKnot(k); stepMini(k, 0.02); }
+    assert.ok(k.ok, `knot ${seed}`);
+  }
 });
 
 test('ném còn: about 0.55 power goes through the ring; three throws each, most hits wins', () => {

@@ -14,13 +14,14 @@ const R = (n, rng) => Math.floor(rng() * n);
 
 export function createMini(kind, rng = Math.random) {
   const m = { kind, left: MINI.TIME[kind], goal: 3, score: 0, done: false, ok: false, rng };
-  if (kind === 'ghep') { do m.grid = fresh3(rng); while (!hasMove(m.grid)); }
+  if (kind === 'ghep') m.grid = fresh3(rng);
   if (kind === 'xep') freshMat(m);
   if (kind === 'nut') Object.assign(m, { x: 0, dir: 1, speed: 0.7, zone: 0.15 + rng() * 0.5, w: 0.2, miss: 0 });
   return m;
 }
 
 // --- ghép ba ---
+// A new table: no line yet, and always a swap that makes one (about one table in a few hundred has none).
 function fresh3(rng) {
   const g = [];
   for (let y = 0; y < MINI.N3; y++) {
@@ -32,7 +33,7 @@ function fresh3(rng) {
     }
     g.push(row);
   }
-  return g;
+  return hasMove(g) ? g : fresh3(rng);
 }
 
 function runs(g) {
