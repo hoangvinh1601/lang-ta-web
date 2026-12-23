@@ -31,7 +31,7 @@ export function createVillageView(place) {
   const mount = buffalo(); mount.visible = false; scene.add(mount); // the buffalo you ride
   let targets = []; // markers over houses waiting for a newspaper
   function setTargets(list) {
-    for (const b of targets) scene.remove(b);
+    for (const b of targets) giveBack(b);
     targets = list.map(({ x, z }) => { const m = part(new THREE.OctahedronGeometry(0.6), 0xffb300, x, 7, z); scene.add(m); return m; });
   }
   let home = 'none'; // 'none' | 'building' | 'built' for the build plot

@@ -280,8 +280,11 @@ export function bicycle() {
   return g;
 }
 
-// Village items in team colour, sized to read from across the board.
-export function itemMesh(kind, team) {
+// Village items in team colour, sized to read from across the board. Each is built once: the many that come and go in a match
+// share its shapes, so none stays on the graphics card when it is taken off the board.
+const items = new Map();
+export function itemMesh(kind, team) { const k = `${kind} ${team}`; if (!items.has(k)) items.set(k, buildItem(kind, team)); return items.get(k).clone(); }
+function buildItem(kind, team) {
   const col = TEAM[team], g = new THREE.Group();
   if (kind === 'non-la') {
     g.add(part(new THREE.ConeGeometry(0.42, 0.36, 18), col, 0, 0.18, 0));
@@ -307,10 +310,12 @@ export function itemMesh(kind, team) {
 }
 
 // Soft light pillar so loose items are easy to spot from far away.
+const beams = new Map();
 export function beacon(team) {
+  if (beams.has(team)) return beams.get(team).clone();
   const m = new THREE.Mesh(cyl(0.18, 0.3, 6, 12), new THREE.MeshBasicMaterial({ color: TEAM[team], transparent: true, opacity: 0.14, depthWrite: false }));
-  m.position.y = 3;
-  return m;
+  m.position.y = 3; beams.set(team, m);
+  return m.clone();
 }
 
 export function setCarry(c, kind, team) {

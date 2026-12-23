@@ -7,9 +7,10 @@ import { serve, launch, open } from '../visual/browser.mjs';
 const site = await serve(), browser = await launch();
 const { page, errors } = await open(browser, `${site.url}package.json`, { width: 320, height: 180 }), why = []; // any page of the site, to put the counters in before the game starts
 await page.addInitScript(() => {
-  const n = (window.__left = { ctx: [], made: 0, loops: 0 }), G = WebGL2RenderingContext.prototype, C = HTMLCanvasElement.prototype, get = C.getContext;
+  const n = (window.__left = { ctx: [], made: 0, loops: 0, live: 0 }), G = WebGL2RenderingContext.prototype, C = HTMLCanvasElement.prototype, get = C.getContext;
   C.getContext = function (t, a) { const c = get.call(this, t, a); if (/webgl/.test(t) && c && !n.ctx.includes(c)) n.ctx.push(c); return c; };
-  for (const k of ['createBuffer', 'createTexture']) { const f = G[k]; G[k] = function () { n.made++; return f.call(this); }; }
+  for (const k of ['createBuffer', 'createTexture']) { const f = G[k]; G[k] = function () { n.made++; n.live++; return f.call(this); }; }
+  for (const k of ['deleteBuffer', 'deleteTexture']) { const f = G[k]; G[k] = function (o) { if (o) n.live--; return f.call(this, o); }; }
   const raf = window.requestAnimationFrame; window.requestAnimationFrame = (f) => { n.loops++; return raf(f); };
 });
 await page.goto(`${site.url}?at=-12,34.6`);
@@ -41,6 +42,7 @@ async function games(watch) {
     await click('#vs-bot');
     for (let i = 0; i < 100 && !(await page.evaluate(() => { __step(1); return document.querySelector('#turn').innerHTML !== ''; })); i++) await page.waitForTimeout(20);
     if (watch) await look(name, { pictures: 2, loops: 1 });
+    else { if (await page.evaluate(() => document.querySelector('#howto button')?.offsetParent != null)) await click('#howto button'); for (let i = 0; i < 12; i++) await page.evaluate(() => { dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); __step(50, 1); }); } // ten seconds of play: things are picked up, put down, turned over
     await click('#quit'); await step(3); await page.evaluate(() => { document.querySelector('#turn').innerHTML = ''; });
   }
 }
@@ -51,11 +53,11 @@ const cdp = await page.context().newCDPSession(page); await cdp.send('Performanc
 async function held() {
   await step(60); for (let i = 0; i < 3; i++) { await cdp.send('HeapProfiler.collectGarbage'); await page.waitForTimeout(100); }
   const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
-  return { kB: Math.round(m.JSHeapUsedSize / 1024), nodes: m.Nodes, listeners: m.JSEventListeners, pictures: await page.evaluate(() => { const n = __left.ctx.length; return n; }) };
+  return { kB: Math.round(m.JSHeapUsedSize / 1024), nodes: m.Nodes, listeners: m.JSEventListeners, buffers: await page.evaluate(() => __left.live), pictures: await page.evaluate(() => __left.ctx.length) };
 }
 await games(false); const one = await held(); await games(false); const two = await held(), more = (k) => two[k] - one[k];
-const stays = more('kB') > 400 || more('nodes') > 5 || more('listeners') > 5 || two.pictures > 2; if (stays) why.push('ván cũ còn trong bộ nhớ');
-console.log(`${stays ? 'HỎNG' : 'ok  '} chơi thêm một lượt mọi trò: bộ nhớ ${one.kB} → ${two.kB} KB (thêm tối đa 400), phần tử ${one.nodes} → ${two.nodes}, bộ nghe ${one.listeners} → ${two.listeners} (thêm tối đa 5), đã tạo ${two.pictures} khung hình 3D trong cả buổi (tối đa 2)`);
+const stays = more('kB') > 400 || more('nodes') > 20 || more('listeners') > 5 || more('buffers') > 4 || two.pictures > 2; if (stays) why.push('ván cũ còn trong bộ nhớ');
+console.log(`${stays ? 'HỎNG' : 'ok  '} chơi thêm một lượt mọi trò: bộ nhớ ${one.kB} → ${two.kB} KB (thêm tối đa 400), phần tử ${one.nodes} → ${two.nodes} (thêm tối đa 20: mỗi người làng có một ô lời nói từ lần đầu lên tiếng), bộ nghe ${one.listeners} → ${two.listeners} (thêm tối đa 5), bộ đệm trên card ${one.buffers} → ${two.buffers} (thêm tối đa 4), đã tạo ${two.pictures} khung hình 3D trong cả buổi (tối đa 2)`);
 await browser.close(); site.close();
 why.push(...errors); for (const e of errors) console.log('HỎNG', e);
 process.exit(why.length ? 1 : 0);
