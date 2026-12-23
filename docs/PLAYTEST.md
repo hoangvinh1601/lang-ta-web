@@ -123,7 +123,7 @@ Còn lại: lần mở Godot đầu tiên vẫn có vài khung khoảng 1 giây 
 | B2 | Còn gì khác che người chơi không | Chỉ thử với hình khối đơn giản | `tests/in_the_way.gd`: chiếu tia vào mô hình thật ở 4.000 góc, chạy trong CI | 0 góc bị che | Pass |
 | B3 | Camera bị kéo sát khi đứng cạnh đá, rơm | Coi là vật cứng | Mờ đi như cây; camera giữ một khoảng cách | Kiểm thử | Pass |
 | B4 | Vệt trắng trên cỏ | Con bướm chỉ có hai cánh trắng phẳng | Vẽ lại cánh, thân; bỏ màu trắng | Ảnh | Pass |
-| B5 | Bóng trên tường còn bậc | Bản đồ bóng 1.024 cho máy dưới 45 fps | Từ 28 fps dùng 2.048, tự quay lại nếu chậm đi | Ảnh phóng to | Pass |
+| B5 | Bóng trên tường còn bậc | Bản đồ bóng 1.024 cho máy dưới 45 fps | Dồn bóng trong 26 m thay vì 32 m; không bật 2.048 ở máy yếu vì sẽ giật thêm | Ảnh phóng to | Một phần: máy dưới 45 fps còn bậc nhỏ |
 | B6 | Chữ "Vườn rau" nhỏ, lặp 4 lần; dòng hướng dẫn sát mép | Mỗi luống một nhãn, chữ cao 13 cm | Mỗi cụm một nhãn, chữ to hơn, nhà che được nhãn; dòng hướng dẫn có nền, tự ẩn sau 12 giây | Ảnh máy tính và cỡ điện thoại | Pass |
 | B7 | Tre bản Godot quá mập, che kín | Phóng to đều cả bề ngang | Thân thon như bản web | Ảnh | Pass |
 
