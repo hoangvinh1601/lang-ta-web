@@ -42,23 +42,10 @@ const PAINT = {
     x.strokeStyle = '#e8c070'; x.lineWidth = 1;
     for (let i = 0; i < 128; i += 6) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 128); x.stroke(); }
   },
-  thatch(x) {
-    for (let i = 0; i < 400; i++) { x.strokeStyle = i % 3 ? '#b88a3a' : '#9a6f2a'; x.beginPath(); const px = (i * 29) % 128, py = (i * 71) % 128; x.moveTo(px, py); x.lineTo(px + 2, py + 14); x.stroke(); }
-  },
-  tiles(x) {
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-      x.fillStyle = (r + c) % 3 ? '#c4522f' : '#b04428';
-      x.beginPath(); x.arc(c * 16 + (r % 2) * 8, r * 16 + 14, 9, Math.PI, 0); x.fill();
-    }
-  },
   planks(x) {
     x.strokeStyle = '#00000033'; x.lineWidth = 2;
     for (let i = 0; i < 128; i += 16) { x.beginPath(); x.moveTo(0, i); x.lineTo(128, i); x.stroke(); }
     for (let i = 0; i < 40; i++) { x.fillStyle = '#ffffff14'; x.fillRect((i * 41) % 128, (i * 23) % 128, 20, 2); }
-  },
-  plaster(x) {
-    for (let i = 0; i < 160; i++) { x.fillStyle = i % 2 ? '#00000010' : '#ffffff22'; x.fillRect((i * 37) % 128, (i * 59) % 128, 6, 3); }
-    x.fillStyle = '#00000018'; x.fillRect(0, 110, 128, 18);
   },
   water(x) { // soft wave lines and sparkles; scrolled every frame
     x.strokeStyle = '#ffffff55'; x.lineWidth = 2;

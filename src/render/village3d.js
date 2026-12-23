@@ -147,7 +147,7 @@ export function createVillageView(place) {
       const a = t * 0.1;
       camera.position.set(Math.cos(a) * 46, 26, 10 + Math.sin(a) * 46);
       camera.lookAt(0, 0, 4);
-      stage.follow(0, 4, dt); show(0, 4);
+      stage.follow(0, 4, dt); show(Math.cos(a) * 37, 10 + Math.sin(a) * 37); // plants are as fine as if you walked where the eye is, it being some 9 m behind you as ever
     } else {
       const was = cam.yaw; cam.yaw += angleDiff(view.yaw, cam.yaw) * Math.min(1, dt * 12); // drag turns ease in
       cam.held = Math.abs(angleDiff(cam.yaw, was)) > 2e-3 ? 0 : (cam.held ?? 9) + dt; if (!cam.held && Math.abs(eye.off) > 0.01) settle();
@@ -188,7 +188,7 @@ export function createVillageView(place) {
     here.position.set(x, 0, z); here.add(eye); if (inside) put(null); scene.add(here); stage.hang(where); stage.redoShadows();
     const yours = [player, mount, ...targets, ...[...plots.values()].map((p) => p.mark).filter(Boolean)]; for (const o of yours) o.visible = false;
     return {
-      scene: here, camera: eye, level: stage.level, aim: (...a) => aim(eye, ...a), clear: (top, bottom) => clear(eye, ...size, top, bottom),
+      scene: here, camera: eye, aim: (...a) => aim(eye, ...a), clear: (top, bottom) => clear(eye, ...size, top, bottom),
       follow(_x, _z, dt) { WIND.value = t += dt; folk(t, x, z); eye.getWorldPosition(v); const free = v.distanceTo(here.position) - 1; for (const g of npcs.values()) if (v.distanceTo(g.position) < free) g.visible = false; tickHerd(t); show(x, z); stage.follow(x, z, dt); },
       render: () => stage.render(eye), resize(w, h) { eye.aspect = w / h; eye.updateProjectionMatrix(); resize(w, h); },
       dispose() { giveBack(here); for (const o of yours) o.visible = true; if (inside) put(inside); stage.hang(); stage.redoShadows(); },

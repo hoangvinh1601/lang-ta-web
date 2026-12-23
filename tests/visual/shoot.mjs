@@ -70,7 +70,7 @@ for (const [size, width, height, touch] of SIZES) {
   await page.waitForFunction(() => document.querySelector('#game-cards button'), null, { polling: 50 });
   await page.addStyleTag({ content: '.bubbles { visibility: hidden }' }); // what neighbours happen to say is no part of the picture
   const run = (n) => page.evaluate((n) => __step(n), n), note = async (id) => {
-    const tag = size ? `${id}@${size}` : id; info.screens[tag] = { ui: await offScreen(page) };
+    const tag = size ? `${id}@${size}` : id; info.screens[tag] = { ui: await offScreen(page), ...(await page.evaluate(() => { const i = __drawn.renderer.info.render; return { draws: i.calls, tris: i.triangles }; })) };
     writeFileSync(`${out}/man-${tag}.png`, await page.screenshot({ animations: 'disabled' }));
   };
   await built(page); await note('mo-dau');
