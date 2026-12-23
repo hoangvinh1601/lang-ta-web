@@ -28,9 +28,9 @@ export const GAMES = {
 };
 
 export function makeConfig({ game = 'caro', style = 'classic', teamSize = 1, pk = 'solo', level = 1, boardSize = 15, turnSeconds = 25 } = {}) {
-  if (!GAMES[game]) throw new Error(`Unknown game: ${game}`);
-  if (!STYLES[style]) throw new Error(`Unknown style: ${style}`);
-  if (!PK[pk]) throw new Error(`Unknown pk: ${pk}`);
+  if (!Object.hasOwn(GAMES, game)) throw new Error(`Unknown game: ${game}`);
+  if (!Object.hasOwn(STYLES, style)) throw new Error(`Unknown style: ${style}`);
+  if (!Object.hasOwn(PK, pk)) throw new Error(`Unknown pk: ${pk}`);
   const size = style === 'team' ? Math.min(4, Math.max(2, teamSize | 0)) : 1;
   return {
     game, style, pk, teamSize: size,

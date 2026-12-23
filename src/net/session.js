@@ -23,6 +23,10 @@ export function localSession(config, name) {
 // Server URL: ?server=wss://host in the page address, else the local test server.
 export const defaultServer = () => new URLSearchParams(location.search).get('server') || 'ws://localhost:8787';
 
+// The page draws what a server sends, and a link with ?server= lets anyone choose the server. Only names and
+// messages may be free text (the screens escape them); any other text has to look like an id.
+const plain = (k, v) => (typeof v === 'string' && k !== 'name' && k !== 'msg' && !/^[\w-]*$/.test(v) ? '' : v);
+
 export function onlineSession(url, hello, onRoom, onError) {
   const ws = new WebSocket(url);
   let last = null, events = [], sentMove = '';
@@ -46,7 +50,7 @@ export function onlineSession(url, hello, onRoom, onError) {
   ws.onopen = () => send(hello);
   ws.onerror = () => onError('Không kết nối được máy chủ. Máy chủ thử đã chạy chưa?');
   ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
+    const m = JSON.parse(e.data, plain);
     if (m.t === 'room') { s.me = m.you; s.room = m; onRoom(m); }
     if (m.t === 'state') { last = m.s ?? (last && { ...last, ...m.d }); events.push(...m.ev); } // { d } carries only what changed
     if (m.t === 'error') onError(m.msg);
