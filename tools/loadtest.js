@@ -51,13 +51,13 @@ async function main() {
     server: { ticksPerSec: +(ticks / Math.max(1, span)).toFixed(1), targetTicksPerSec: 20, avgTickMs: +(tickMs / Math.max(1, ticks)).toFixed(2), maxTickMs: Math.max(0, ...serverStats.map((s) => s.maxTickMs)), rssMB: Math.max(0, ...serverStats.map((s) => s.rssMB)), cpuPct: Math.max(0, ...serverStats.map((s) => s.cpuPct)) },
     roundTripMs: { samples: lat.length, p50: pct(0.5), p95: pct(0.95), p99: pct(0.99), max: Math.round(lat.at(-1) || 0) },
     roundTripP95ByGame: Object.fromEntries([...new Set(parts.flatMap((p) => Object.keys(p.byGame)))].map((g) => { const l = parts.flatMap((p) => p.byGame[g] || []).sort((a, b) => a - b); return [g, Math.round(l[Math.floor(l.length * 0.95)] || 0)]; })),
-    downMsgsPerSec: Math.round(sum('received') / SECONDS), downKBps: Math.round(sum('bytes') / SECONDS / 1024), errors: sum('errors'), closedEarly: sum('closedEarly'), pullsNotSeenWithin1500ms: sum('lost'),
+    downMsgsPerSec: Math.round(sum('received') / SECONDS), downKBps: Math.round(sum('bytes') / SECONDS / 1024), errors: sum('errors'), closedEarly: sum('closedEarly'), pullsNotCounted: sum('uncounted'),
     trouble: TROUBLE ? { players: sum('troublemakers'), droppedLines: sum('drops'), cameBack: sum('back'), badMessages: sum('bad'), serverStillUp: server.exitCode === null } : undefined,
     finished,
   };
   console.log(JSON.stringify(report, null, 1));
   writeFileSync(`docs/loadtest-${PLAYERS}.json`, JSON.stringify(report, null, 1) + '\n');
-  const failed = report.errors || report.closedEarly || server.exitCode !== null;
+  const failed = report.errors || report.closedEarly || report.pullsNotCounted > lat.length / 100 || server.exitCode !== null;
   server.kill();
   process.exit(failed ? 1 : 0);
 }
@@ -67,7 +67,7 @@ async function clientsRun() {
 const url = `ws://localhost:${workerData.port}`;
 const clients = [];
 const lat = [];
-let received = 0, bytes = 0, errors = 0, closedEarly = 0, lost = 0, drops = 0, back = 0, bad = 0, troublemakers = 0;
+let received = 0, bytes = 0, errors = 0, closedEarly = 0, uncounted = 0, drops = 0, back = 0, bad = 0, troublemakers = 0;
 const byGame = {};
 const results = {};
 
@@ -84,7 +84,6 @@ function connect(game) {
       if (m.t === 'error' && !c.trouble && !c.done) errors++;
       if (m.t === 'state') {
         c.last = m.s ?? (c.last && { ...c.last, ...m.d }); if (!c.last) return;
-        if (c.pending?.until && performance.now() > c.pending.until) { if (!c.trouble) lost++; c.pending = null; }
         if (c.pending && c.pending.check(c.last)) { const ms = performance.now() - c.pending.at; if (!c.trouble) { lat.push(ms); (byGame[c.game] ??= []).push(ms); } c.pending = null; }
         if (c.last.over && !c.counted && c.me === c.host) { c.counted = true; const r = (results[c.game] ??= { rooms: 0, decided: 0 }); r.rooms++; if (c.last.winner) r.decided++; }
       }
@@ -131,7 +130,8 @@ function act(c, now) {
       c.beat = Math.round(s.s.beat);
       const before = me.hitAt || 0;
       send(c, { t: 'move', move: { tap: true } });
-      if (!c.pending && !me.mini && !me.brace && !(me.slip > 0) && me.stam >= 0.1) c.pending = { at: now, check: (n) => (n.s.p?.[c.me]?.hitAt || 0) !== before, until: now + 1500 };
+      if (c.pending) { if (!c.trouble) uncounted++; c.pending = null; } // the pull a beat ago was one the rules do not count (a card had just come up): it has no answer, and this one's is not its answer
+      if (!me.mini && !me.brace && !(me.slip > 0) && me.stam >= 0.1) c.pending = { at: now, check: (n) => (n.s.p?.[c.me]?.hitAt || 0) !== before };
     }
     return;
   }
@@ -173,6 +173,6 @@ const loop = setInterval(() => { const now = performance.now(); for (const c of 
 received = 0; bytes = 0; lat.length = 0; for (const k of Object.keys(byGame)) delete byGame[k];
 await new Promise((r) => setTimeout(r, SECONDS * 1000));
 clearInterval(loop);
-parentPort.postMessage({ lost, drops, back, bad, troublemakers, players: clients.length, rooms: roomCount, lat, byGame, received, bytes, errors, closedEarly, finished: results });
+parentPort.postMessage({ uncounted, drops, back, bad, troublemakers, players: clients.length, rooms: roomCount, lat, byGame, received, bytes, errors, closedEarly, finished: results });
 for (const c of clients) { c.done = true; c.ws.close(); }
 }
