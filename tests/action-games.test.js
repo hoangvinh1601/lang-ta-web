@@ -100,3 +100,15 @@ test('kéo co: one mini game won counts once, however often the player says so',
   g.s.next = 0; run(g, 0.2); assert.ok(tugPlayer(g, me).mini, 'a card to play');
   run(g, 1, () => ({ me: { move: { mini: true } } })); assert.equal(me.points, 3);
 });
+
+test('Nhảy dây: the computer trips now and then, as often on a fast screen as on a slow one', () => {
+  for (const [level, skill] of [[1, 0.95], [2, 0.985]]) for (const hz of [144, 60, 20]) {
+    let sweeps = 0, trips = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const g = createGame(makeConfig({ game: 'nhay-day', level }), [{ id: 'me', name: 'A' }], seed), bot = g.players.find((p) => p.bot).id;
+      while (!g.over && !g.s.out[bot]) { const was = g.s.jumps; stepGame(g, 1 / hz, g.s.phase % 1 > 0.8 ? { me: { move: { tap: true } } } : {}); sweeps += g.s.jumps - was; }
+      if (g.s.out[bot]) trips++;
+    }
+    const usual = sweeps * (1 - skill); assert.ok(trips > usual * 0.5 && trips < usual * 1.6, `mức ${level}, ${hz} hình/giây: vấp ${trips} trong ${sweeps} lượt dây`);
+  }
+});

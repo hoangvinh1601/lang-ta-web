@@ -44,7 +44,10 @@ export const ACTION = {
     seconds: 60,
     init: () => ({ phase: 0.3, period: 2.0, jumps: 0, air: {}, out: {} }), // a calm start: one sweep every 2 s
     act(g, p, move) { if (move.tap && !g.s.out[p.id] && !(g.s.air[p.id] > 0)) g.s.air[p.id] = JUMP; },
-    bot(g, p) { const k = g.s.phase % 1, skill = g.config.level === 2 ? 0.985 : 0.95; if (!g.s.out[p.id] && !(g.s.air[p.id] > 0) && k > 0.8 && k < 0.84) { if (g.rng() < skill) this.act(g, p, { tap: true }); } },
+    bot(g, p) { // one go at each sweep: tried again every frame, nobody ever missed
+      const tried = (g.tried ??= {}); if (g.s.out[p.id] || g.s.phase % 1 < 0.8 || tried[p.id] === g.s.jumps) return;
+      tried[p.id] = g.s.jumps; if (g.rng() < (g.config.level === 2 ? 0.985 : 0.95)) this.act(g, p, { tap: true });
+    },
     tick(g, dt) {
       const s = g.s;
       s.phase += dt / s.period;
