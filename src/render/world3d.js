@@ -139,13 +139,14 @@ const PROP = {
 export const readyWorld = () => ready(VN); // its models, before buildWorld
 export function buildWorld(scene) {
   words.start();
-  const big = new Batch(), small = new Batch(24), live = { swings: [], bells: [], gates: [], home: null, small: [], tall: [] };
+  const big = new Batch(), small = new Batch(24), live = { swings: [], bells: [], gates: [], home: null, rent: null, small: [], tall: [] };
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), pick = (list) => list[Math.floor(rnd() * list.length)];
   // whatever is tall or bushy is planted three times, square by square: full where you are, light further off, rough far away (kit: name, name~, name~~)
   const near = new Batch(16), far = new Batch(16), rough = new Batch(48), plant = (n, m) => { // the light one also makes the shadow of both; stones are the same at any distance, low leaves only there from near
     if (!model(n + '~~')) { (n.startsWith('da-') ? big : small).add(model(n), m); return; }
     near.add(model(n), m); far.add(model(n + '~') || model(n + '~~'), m, 1); rough.add(model(n + '~~'), m); };
   const put = (n, x, z, rot = 0, k = 1) => plant(n, place(x, 0, z, rot, k));
+  const loose = (o, m) => { const quads = []; o.updateMatrixWorld(true); o.traverse((b) => { if (b.userData.words) words.add(...b.userData.words, m.clone().multiply(b.matrixWorld), quads); }); return words.mesh(quads); }; // words that change or go away
   const add = (o, m, into = big) => { o.updateMatrixWorld(true); o.traverse((b) => { if (b.userData.words) words.add(...b.userData.words, m.clone().multiply(b.matrixWorld)); }); into.add(gather(o), m); }; // something drawn by code
 
   // ground: one calm green with soft wide patches, a sandy shore
@@ -180,7 +181,7 @@ export function buildWorld(scene) {
     const s = bedSide(P), bed = at(P, s * 4.8, 4.9); big.add(gather(part(new THREE.BoxGeometry(2.3, 0.16, 3.2), 0x8f6242, 0, 0.05, 0)), place(bed[0], 0, bed[1], P.rot));
     for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) { const [x, z] = at(P, s * 4.8 - 0.75 + r * 0.75, 4.9 - 1.3 + c * 0.65); small.add(model(r === 1 ? 'rau-2' : 'rau-1'), place(x, 0.1, z, c * 1.3 + r, 1.05)); }
     const [bx, bz] = at(P, -s * 5.2, 3.9); put(pick(['bui-2', 'bui-3']), bx, bz, rnd() * 6, 0.95); const [mx, mz] = at(P, -s * 4.6, 6.4); if (!P.rent) small.add(model('mon'), place(mx, 0, mz, rnd() * 6, 0.8));
-    if (P.rent) add(signPost('CHO THUÊ · 20 XU', 2.6, 1.5), place(...at(P, -s * 4.8, 7.3).flatMap((v, k) => (k ? [0, v] : [v])), P.rot));
+    if (P.rent) { const [x, z] = at(P, -s * 4.8, 7.3), M = place(x, 0, z, P.rot), sign = (text) => signPost(text, 2.6, 1.5); big.add(gather(sign('')), M); live.rent = { free: loose(sign('CHO THUÊ · 20 XU'), M), yours: loose(sign('NHÀ CỦA BẠN'), M) }; scene.add(...Object.values(live.rent)); }
   });
   let stalls = 0;
   for (const P of PROPS) {
@@ -190,7 +191,7 @@ export function buildWorld(scene) {
     else if (KIT[P.kind]) {
       const K = model(KIT[P.kind]); big.add(K, M); if (WALLED[P.kind]) big.add(dim(P.kind), M);
       for (const k of ['seat', 'bell']) if (K.apart[k]) { const o = piece(model(`${KIT[P.kind]}:${k}`)), hold = new THREE.Group(); hold.applyMatrix4(M.clone().multiply(K.apart[k])); hold.add(o); scene.add(hold); live[k === 'seat' ? 'swings' : 'bells'].push({ P, [k]: o, a: 0, v: 0 }); }
-      const T = { school: ['TRƯỜNG LÀNG', 3, 0, 3.4, 2.75], gate: ['LÀNG TA', 2.4, 0, 4.6, 0.72], stage: ['QUAN HỌ', 2.4, 0, 4.25, -2.2] }[P.kind]; if (T) add(signBoard(...T), M);
+      const T = { school: ['TRƯỜNG LÀNG', 3, 0, 3.72, 3.9], gate: ['LÀNG TA', 2.4, 0, 4.6, 0.72], stage: ['QUAN HỌ', 2.4, 0, 4.25, -2.2] }[P.kind]; if (T) add(signBoard(...T), M);
     } else if (P.kind === 'banyan') put('da', P.x, P.z, P.x);
     else if (P.kind === 'fruit-tree') put('xoai', P.x, P.z, P.x);
     else if (P.kind === 'chua') { big.add(model('vn/chua'), M); pond(P, 4.6, 0.9); }
@@ -202,8 +203,7 @@ export function buildWorld(scene) {
       for (const [x, z, rot, len] of [[0, -hd, 0, P.w], [-hw, 0, Math.PI / 2, P.d], [hw, 0, Math.PI / 2, P.d], [-(hw + 0.9) / 2, hd, 0, hw - 0.9], [(hw + 0.9) / 2, hd, 0, hw - 0.9]]) big.add(model('vn/hang-rao'), place(P.x + x, 0, P.z + z, rot, 1, len / 4));
       const hinge = new THREE.Group(), leaf = piece(model('vn/hang-rao')); hinge.position.set(P.x - 0.9, 0, P.z + hd); leaf.scale.x = 0.45; leaf.position.x = 0.9; hinge.add(leaf); scene.add(hinge); live.gates.push({ x: P.x, z: P.z + hd, hinge, a: 0 });
     } else if (P.kind === 'build-plot') { // bare land; scaffolding while building; your house when done
-      const g = PROP[P.kind](P), sign = signPost('ĐẤT XÂY NHÀ · 60 XU', 3.2, 2.2), quads = []; add(g, M); sign.position.z = 4.2; sign.updateMatrixWorld(true);
-      sign.traverse((b) => { if (b.userData.words) words.add(...b.userData.words, b.matrixWorld, quads); }); const board = new THREE.Group(); board.add(piece(gather(sign)), words.mesh(quads));
+      const g = PROP[P.kind](P), sign = signPost('ĐẤT XÂY NHÀ · 60 XU', 3.2, 2.2), board = new THREE.Group(); add(g, M); sign.position.z = 4.2; board.add(piece(gather(sign)), loose(sign, new THREE.Matrix4()));
       live.home = { building: piece(gather(g.userData.scaffold)), built: new Batch(Infinity).add(model('vn/nha-ngoi'), new THREE.Matrix4()).add(dim('home'), new THREE.Matrix4()).build()[0], none: board }; live.home.built.matrixAutoUpdate = true; for (const k in live.home) { live.home[k].applyMatrix4(M); scene.add(live.home[k]); }
     } else if (PROP[P.kind]) add(PROP[P.kind](P), M);
   }

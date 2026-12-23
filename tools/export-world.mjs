@@ -44,15 +44,15 @@ const got = await page.evaluate(async (map) => {
     const parts = g.children.filter((o) => o !== c && !o.userData.mixer && !o.userData.body && !o.isLine); if (parts.length) things[n.id] = parts.map((o) => { const s = o.scale.toArray(), r = o.rotation.toArray().slice(0, 3); return { m: own(o), at: o.position.toArray(), rot: r, k: s }; }); }
   // what you hold while you work, by the place it is held at; the furniture for your own house
   const holds = Object.fromEntries(Object.entries(HOLD).map(([k, at]) => [k, Object.fromEntries(Object.entries(at).map(([w, make]) => [w, model(gather(make()))]))])), furniture = Object.fromEntries(Object.entries(FURNITURE).map(([k, make]) => [k, model(gather(make()))]));
-  const words = (m) => ({ p: [...m.geometry.attributes.position.array], uv: [...m.geometry.attributes.uv.array] }), signs = scene.children.find((m) => m.name === 'signs'), board = live.home.none.children.find((m) => m.userData.loose);
+  const words = (m) => ({ p: [...m.geometry.attributes.position.array], uv: [...m.geometry.attributes.uv.array] }), signs = scene.children.find((m) => m.name === 'signs'), boards = { plot: words(live.home.none.children.find((m) => m.userData.loose)), free: words(live.rent.free), yours: words(live.rent.yours) };
   const png = signs.material.map.image.toDataURL('image/png').split(',')[1];
   const spots = [], order = []; for (const [k, l] of cells) { const [layer, x, z] = k.split(','); order.push([layer, +x, +z, spots.length / 13, l.length]); for (const s of l) spots.push(...s); }
-  return { list, names, order, moving, rooms, things, holds, furniture, P, N, C, I, spots, signs: words(signs), board: words(board), png };
+  return { list, names, order, moving, rooms, things, holds, furniture, P, N, C, I, spots, signs: words(signs), boards, png };
 }, map);
 await browser.close(); site.close(); if (errors.filter((e) => !/404/.test(e)).length) throw new Error(errors.join('\n'));
 // packed arrays as Godot's bytes_to_var reads them: kind, count, numbers
 const packed = (kind, per, a, T = Float32Array) => { const b = Buffer.alloc(8 + a.length * 4); b.writeUInt32LE(kind, 0); b.writeUInt32LE(a.length / per, 4); Buffer.from(T.from(a).buffer).copy(b, 8); return b; };
-const V2 = 35, V3 = 36, COL = 37, INT = 30, FLT = 32, parts = { p: packed(V3, 3, got.P), n: packed(V3, 3, got.N), c: packed(COL, 4, got.C), i: packed(INT, 1, got.I, Int32Array), at: packed(FLT, 1, got.spots), signsP: packed(V3, 3, got.signs.p), signsUV: packed(V2, 2, got.signs.uv), boardP: packed(V3, 3, got.board.p), boardUV: packed(V2, 2, got.board.uv) };
+const V2 = 35, V3 = 36, COL = 37, INT = 30, FLT = 32, parts = { p: packed(V3, 3, got.P), n: packed(V3, 3, got.N), c: packed(COL, 4, got.C), i: packed(INT, 1, got.I, Int32Array), at: packed(FLT, 1, got.spots), signsP: packed(V3, 3, got.signs.p), signsUV: packed(V2, 2, got.signs.uv), ...Object.fromEntries(Object.entries(got.boards).flatMap(([k, w]) => [[`${k}P`, packed(V3, 3, w.p)], [`${k}UV`, packed(V2, 2, w.uv)]])) };
 let from = 0; const where = {}; for (const k in parts) { where[k] = [from, parts[k].length]; from += parts[k].length; }
 const head = Buffer.from(JSON.stringify({ models: got.list, names: got.names, cells: got.order, moving: got.moving, rooms: got.rooms, things: got.things, holds: got.holds, furniture: got.furniture, where }, (k, v) => (typeof v === 'number' ? +v.toFixed(5) : v))), body = Buffer.concat([Buffer.alloc(4), head, ...Object.values(parts)]); body.writeUInt32LE(head.length, 0);
 const size = Buffer.alloc(4); size.writeUInt32LE(body.length, 0); writeFileSync(`${out}/assets/data/world.bin`, Buffer.concat([size, deflateSync(body, { level: 9 })])); writeFileSync(`${out}/assets/data/chu.png`, Buffer.from(got.png, 'base64'));
