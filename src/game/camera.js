@@ -36,7 +36,7 @@ for (const k of ['calligraphy', 'code-stall', 'hat-rack', 'painting-stall']) BUI
 // Upright things: [radius, from, to] of trunk and crown, as the models have them. What is lower than 1.2 m never matters.
 const UPRIGHT = {
   dua: (s) => [[0.3, 0, 6 * s], [2.3 * s, 6.1 * s, 8.6 * s]], tron: (s) => [[0.35, 0, 2.5 * s], [2 * s, 2.5 * s, 5.8 * s]], tre: (s) => [[0.8 * s, 0, 3 * s], [2 * s, 3 * s, 8 * s]],
-  banyan: () => [[1.5, 0, 6.2], [5.2, 6.2, 11.3]], 'fruit-tree': () => [[0.35, 0, 3.5], [2.05, 3.5, 6.7]], chuoi: (s) => [[1.5 * s, 0.4 * s, 3.3 * s]], cau: (s) => [[0.16, 0, 4.1 * s], [1.3 * s, 4.4 * s, 5.9 * s]],
+  banyan: () => [[2.3, 0, 5], [5.2, 5, 11.3]], 'fruit-tree': () => [[0.35, 0, 3.5], [2.05, 3.5, 6.7]], chuoi: (s) => [[1.5 * s, 0.4 * s, 3.3 * s]], cau: (s) => [[0.16, 0, 4.1 * s], [1.3 * s, 4.4 * s, 5.9 * s]],
   haystack: () => [[1.3, 0, 2.8]], kiln: () => [[1.9, 0, 3]], terrace: () => [[8, 0, 4.6]], well: () => [[1.2, 0, 2.6]], loa: () => [[0.15, 0, 6]],
 };
 const upright = (kind, x, z, s = 1) => UPRIGHT[kind](s).map(([r, y0, y1]) => ({ x, z, r, y0, y1 }));
