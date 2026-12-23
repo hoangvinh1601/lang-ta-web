@@ -22,7 +22,7 @@
    "langta.avatar": "{\"name\":\"Bạn\"}"
   },
   "click": "#enter",
-  "ready": "langtaPerf.pieces > 0",
+  "ready": "window.langtaOpen",
   "p95": 33,
   "worst": 100,
   "late": 3,

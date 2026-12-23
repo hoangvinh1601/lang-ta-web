@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "playwright": "^1.66.1",
+    "puppeteer-core": "^26.3.0",
     "three": "^0.170.0"
   }
 }
