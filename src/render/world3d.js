@@ -2,7 +2,9 @@
 // the lists in game/village.js, so what you see is what you bump into, and joined into a few big meshes per square.
 import { THREE, part, tpart, waterMat, ripples } from './models.js';
 import { ready, model, sizeOf, gather, piece, portion, Batch } from './kit.js';
-import { PROPS, ROADS, RIVER, RADIUS, LAND, PLOT, NATURE, WALLED, FLOOR_Y, isFree, distSeg, bedSide } from '../game/village.js';
+import { NPCS, PROPS, ROADS, RIVER, RADIUS, LAND, PLOT, NATURE, WALLED, FLOORS, isFree, distSeg, bedSide } from '../game/village.js';
+import { signAt } from '../game/camera.js';
+import { FURNITURE } from './furniture3d.js';
 import { YARD } from '../game/camera.js';
 import { SPOTS } from '../game/life.js';
 
@@ -17,16 +19,17 @@ export const at = (P, x, z) => { const c = Math.cos(P.rot || 0), s = Math.sin(P.
 // The room of a building, as a place of its own (game/door.js): everything but the roof, each outer wall by itself, so
 // the ones between you and the camera can be left out. Stands where the building stands; shown alone, in the dark.
 const WALLS = ['right', 'left', 'front', 'back'];
-export function buildRoom(P) {
-  const M = model(P.kind === 'house' ? (P.roof === 'thatch' ? 'vn/nha-tranh' : 'vn/nha-ngoi') : KIT[P.kind]), W = WALLED[P.kind], w = W.w / 2 - 0.3, d = W.d / 2 - 0.3, low = FLOOR_Y[P.kind] + 0.06, g = new THREE.Group();
-  const which = (x, y, z, roof) => (roof ? 'roof' : y < low ? 'floor' : z > d || (y < 2.6 && z > d - W.door && Math.abs(x) < W.door / 2 + 0.25) ? 'front' : z < -d ? 'back' : x > w ? 'right' : x < -w ? 'left' : 'floor');
-  for (const name of ['floor', ...WALLS]) { const o = piece(portion(M, (...a) => which(...a) === name), false); o.name = name; o.receiveShadow = false; g.add(o); }
+export function buildRoom(P, decor = null) { // decor: this one is yours, with what you put in it and nothing else
+  const M = model(P.kind === 'house' || P.kind === 'home' ? (P.roof === 'thatch' ? 'vn/nha-tranh' : 'vn/nha-ngoi') : KIT[P.kind]), W = WALLED[P.kind], w = W.w / 2 - 0.3, d = W.d / 2 - 0.3, floor = FLOORS[P.kind][0][4], low = floor + 0.06, g = new THREE.Group();
+  const which = (x, y, z, roof) => (roof ? 'roof' : y < low ? 'floor' : z > d || (y < 2.6 && z > d - W.door && Math.abs(x) < W.door / 2 + 0.25) ? 'front' : z < -d ? 'back' : x > w ? 'right' : x < -w ? 'left' : z < d ? 'things' : 'floor');
+  for (const name of ['floor', ...WALLS, ...(decor ? [] : ['things'])]) { const o = piece(portion(M, (...a) => which(...a) === name), false); o.name = name; o.receiveShadow = false; g.add(o); }
+  if (decor?.length) { const all = new THREE.Group(); for (const { item, x, y, z, turn } of decor) { const o = FURNITURE[item](); o.position.set(x, floor + y, z); o.rotation.y = turn; all.add(o); } g.add(piece(gather(all), false)); }
   g.applyMatrix4(place(P.x, 0, P.z, P.rot)); g.userData.walls = WALLS.map((n) => g.getObjectByName(n)); return g;
 }
 
 // Seen from outside, behind an open door or a window it is simply dark: the room is shown only to who is in it.
-const DIM = { house: 2.9, dinh: 3.85, school: 3.4 };
-const dim = (P, M, into) => { const W = WALLED[P.kind], h = DIM[P.kind], y = FLOOR_Y[P.kind]; into.add(gather(part(new THREE.BoxGeometry(W.w - 0.75, h - y, W.d - 0.75), 0x4a3021, 0, (h + y) / 2, 0)), M); };
+const DIM = { house: 2.9, home: 2.9, dinh: 3.85, school: 3.4 };
+const dim = (kind) => { const W = WALLED[kind], h = DIM[kind], y = FLOORS[kind][0][4]; return gather(part(new THREE.BoxGeometry(W.w - 0.75, h - y, W.d - 0.75), 0x4a3021, 0, (h + y) / 2, 0)); };
 
 // Flat shapes on the ground, as a model for the batch: list of [corner points going round, colour]
 function flat(list, y) {
@@ -98,6 +101,7 @@ const PROP = {
   bridge() {
     const g = new THREE.Group(), w = RIVER.x1 - RIVER.x0 + 3;
     g.add(tpart(new THREE.BoxGeometry(w, 0.25, RIVER.bridge * 2), 'planks', '#b7793f', 0, 0.35, 0));
+    for (const s of [-1, 1]) { const ramp = tpart(new THREE.BoxGeometry(1.2, 0.12, RIVER.bridge * 2), 'planks', '#a96c33', s * (w / 2 + 0.53), 0.17, 0); ramp.rotation.z = -s * 0.407; g.add(ramp); } // up from the bank
     for (const z of [-RIVER.bridge, RIVER.bridge]) { g.add(part(new THREE.BoxGeometry(w, 0.08, 0.08), 0x8cc63f, 0, 1.1, z)); for (let i = 0; i < 5; i++) g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 6), 0x8cc63f, -w / 2 + i * (w / 4), 0.7, z)); }
     return g;
   },
@@ -167,7 +171,7 @@ export function buildWorld(scene) {
   const S = sizeOf(model('rao-dam-but')), hedgeLen = S.hi[0] - S.lo[0] - 0.42;
   houses.forEach((P, i) => {
     big.add(model(P.roof === 'thatch' ? 'vn/nha-tranh' : 'vn/nha-ngoi'), place(P.x, 0, P.z, P.rot));
-    const M = place(P.x, 0, P.z, P.rot); dim(P, M, big); const tiles = [[[[-3.3, 3.5], [3.3, 3.5], [3.3, 7], [-3.3, 7]], 0xb9754f]];
+    const M = place(P.x, 0, P.z, P.rot); big.add(dim(P.kind), M); const tiles = [[[[-3.3, 3.5], [3.3, 3.5], [3.3, 7], [-3.3, 7]], 0xb9754f]];
     for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) { const x = -3.2 + c * 0.64, z = 3.6 + r * 0.67; tiles.push([[[x + 0.03, z], [x + 0.61, z], [x + 0.61, z + 0.62], [x + 0.03, z + 0.62]], [0xd68f66, 0xdd9a70, 0xcf875f][(r * 7 + c * 3 + i) % 3], 0.012]); }
     big.add(flat(tiles, 0.035), M);
     const hedge = i % 3 === 1 ? 'rao-xanh' : 'rao-dam-but', line = (x1, z1, x2, z2) => { const n = Math.max(1, Math.round(Math.hypot(x2 - x1, z2 - z1) / 2.8)), rot = Math.atan2(-(z2 - z1), x2 - x1); for (let k = 0; k < n; k++) { const [x, z] = at(P, x1 + (x2 - x1) * (k + 0.5) / n, z1 + (z2 - z1) * (k + 0.5) / n); plant(hedge, place(x, 0, z, (P.rot || 0) + rot + (k % 2) * Math.PI, 1, Math.hypot(x2 - x1, z2 - z1) / n / hedgeLen)); } };
@@ -185,7 +189,7 @@ export function buildWorld(scene) {
     if (P.kind === 'house' || P.kind === 'river') continue;
     if (P.kind === 'stall') big.add(model(`vn/sap-cho-${stalls++ % 4}`), M);
     else if (KIT[P.kind]) {
-      const K = model(KIT[P.kind]); big.add(K, M); if (WALLED[P.kind]) dim(P, M, big);
+      const K = model(KIT[P.kind]); big.add(K, M); if (WALLED[P.kind]) big.add(dim(P.kind), M);
       for (const k of ['seat', 'bell']) if (K.apart[k]) { const o = piece(model(`${KIT[P.kind]}:${k}`)), hold = new THREE.Group(); hold.applyMatrix4(M.clone().multiply(K.apart[k])); hold.add(o); scene.add(hold); live[k === 'seat' ? 'swings' : 'bells'].push({ P, [k]: o, a: 0, v: 0 }); }
       const T = { school: ['TRƯỜNG LÀNG', 3, 0, 3.4, 2.75], gate: ['LÀNG TA', 2.4, 0, 4.6, 0.72], stage: ['QUAN HỌ', 2.4, 0, 4.25, -2.2] }[P.kind]; if (T) add(signBoard(...T), M);
     } else if (P.kind === 'banyan') put('da', P.x, P.z, P.x);
@@ -201,7 +205,7 @@ export function buildWorld(scene) {
     } else if (P.kind === 'build-plot') { // bare land; scaffolding while building; your house when done
       const g = PROP[P.kind](P), sign = signPost('ĐẤT XÂY NHÀ · 60 XU', 3.2, 2.2), quads = []; add(g, M); sign.position.z = 4.2; sign.updateMatrixWorld(true);
       sign.traverse((b) => { if (b.userData.words) words.add(...b.userData.words, b.matrixWorld, quads); }); const board = new THREE.Group(); board.add(piece(gather(sign)), words.mesh(quads));
-      live.home = { building: piece(gather(g.userData.scaffold)), built: piece(model('vn/nha-ngoi')), none: board }; for (const k in live.home) { live.home[k].applyMatrix4(M); scene.add(live.home[k]); }
+      live.home = { building: piece(gather(g.userData.scaffold)), built: new Batch(Infinity).add(model('vn/nha-ngoi'), new THREE.Matrix4()).add(dim('home'), new THREE.Matrix4()).build()[0], none: board }; live.home.built.matrixAutoUpdate = true; for (const k in live.home) { live.home[k].applyMatrix4(M); scene.add(live.home[k]); }
     } else if (PROP[P.kind]) add(PROP[P.kind](P), M);
   }
   function pond(P, r, bank = 0.8) {
@@ -213,15 +217,20 @@ export function buildWorld(scene) {
   function field(P) { // paddies between earth banks (bờ ruộng), ripe gold to the north, young green to the south, a canal on the west
     const rows = Math.round(P.d / 6.5), step = P.d / rows, M = place(P.x, 0, P.z), bank = (w, h, d, x, z) => big.add(gather(part(new THREE.BoxGeometry(w, h, d), 0xa98555, 0, h / 2, 0)), place(P.x + x, 0, P.z + z));
     big.add(flat(Array.from({ length: rows }, (_, i) => { const z = -P.d / 2 + i * step; return [[[-P.w / 2, z], [P.w / 2, z], [P.w / 2, z + step], [-P.w / 2, z + step]], i < rows / 2 ? 0xd9bd55 : 0x8fcf9a]; }), 0.03), M);
+    const team = NPCS.find((n) => n.buffalo).move;
+    // two paddies are at work: bare earth in furrows where you plough, half planted where you transplant
+    const works = SPOTS.filter((s) => s.kind === 'plough' || s.kind === 'transplant').map((s) => ({ kind: s.kind, x: s.x - P.x, right: s.x > P.x, row: Math.floor((s.z - P.z + P.d / 2) / step) })), workAt = (x, z) => works.find((w) => w.right === x > 0 && w.row === Math.floor((z + P.d / 2) / step));
+    for (const w of works) if (w.kind === 'plough') { const x0 = w.right ? 0 : -P.w / 2, z0 = -P.d / 2 + w.row * step, strip = (a, b) => [[x0, z0 + a], [x0 + P.w / 2, z0 + a], [x0 + P.w / 2, z0 + b], [x0, z0 + b]]; big.add(flat([[strip(0, step), 0x9a7049, 0.006], ...Array.from({ length: 11 }, (_, k) => [strip(0.45 + k * 0.52, 0.7 + k * 0.52), 0x83603f, 0.012])], 0.03), M); }
     for (const x of [-P.w / 2, 0, P.w / 2]) for (let i = 0; i < rows; i++) bank(x ? 0.6 : 0.45, 0.28, step, x, -P.d / 2 + (i + 0.5) * step);
     for (let i = 0; i <= rows; i++) bank(P.w, 0.26, 0.5, 0, -P.d / 2 + i * step);
-    for (let x = -P.w / 2 + 0.8; x < P.w / 2 - 0.4; x += 1) for (let z = -P.d / 2 + 0.9; z < P.d / 2; z += 1.1) { const m = (z + P.d / 2) % step; if (m < 0.6 || step - m < 0.6 || Math.abs(x) < 0.5) continue; small.add(model(z < 0 ? 'lua-chin' : 'lua-non'), place(P.x + x, 0, P.z + z, x * 7 + z, 1.05)); }
+    for (let x = -P.w / 2 + 0.8; x < P.w / 2 - 0.4; x += 1) for (let z = -P.d / 2 + 0.9; z < P.d / 2; z += 1.1) { const m = (z + P.d / 2) % step; if (m < 0.6 || step - m < 0.6 || Math.abs(x) < 0.5) continue; const w = workAt(x, z); if (w && (w.kind === 'plough' || x > w.x + 0.4)) continue; if (Math.abs(P.x + x - team.ax) < 0.9 && P.z + z < team.bz + 1) continue; // Ông Bảy's own furrow
+      small.add(model(z < 0 ? 'lua-chin' : 'lua-non'), place(P.x + x, 0, P.z + z, x * 7 + z, 1.05)); }
     const cx = P.x - P.w / 2 - 1.8, canal = new THREE.Mesh(new THREE.PlaneGeometry(1.8, P.d + 2), waterMat(1, [0, -0.15])); canal.material.map.repeat.set(1, 12); canal.rotation.x = -Math.PI / 2; canal.position.set(cx, 0.05, P.z); scene.add(canal);
     for (const dx of [-1.15, 1.15]) big.add(gather(part(new THREE.BoxGeometry(0.5, 0.18, P.d + 2), 0xc9ab72, 0, 0.06, 0)), place(cx + dx, 0, P.z));
     big.add(gather(part(new THREE.BoxGeometry(2.8, 0.14, 1.4), 0xa36f3c, 0, 0.24, 0)), place(cx, 0, P.z));
   }
 
-  for (const p of SPOTS) if (JOB_SIGN[p.kind]) add(signPost(JOB_SIGN[p.kind], 2.6, 2.1), place(p.x + 1.4, 0, p.z));
+  for (const p of SPOTS) if (JOB_SIGN[p.kind]) { const [x, z] = signAt(p); add(signPost(JOB_SIGN[p.kind], 2.6, 2.1), place(x, 0, z)); }
   // trees, bushes, rocks and the bamboo ring: the same list the player bumps into
   const KIND = { dua: ['dua-1', 'dua-2'], tron: ['cay-tron'], bui: ['bui-1', 'bui-2', 'bui-3', 'bui-1'], mon: ['mon'], da: ['da-1', 'da-2', 'da-3'], tre: ['tre-xa'] };
   for (const n of NATURE) put(pick(KIND[n.kind]), n.x, n.z, n.rot, n.scale);
@@ -238,7 +247,7 @@ export function buildWorld(scene) {
   bunting.add(post(-4.7, 3.9, 0), post(4.7, 3.9, 0)); add(bunting, place(0, 0, 3.4));
   // soft hills far away, so the view ends in country
   const hills = new THREE.Group(); for (let i = 0; i < 26; i++) { const t = (i / 26) * 6.2832 + (i % 3) * 0.05, r = 132 + (i % 4) * 6, h = part(new THREE.SphereGeometry(1, 14, 8), i % 2 ? 0x9fcb78 : 0x8bbd6c, Math.cos(t) * r, -2, Math.sin(t) * r); h.scale.set(16 + (i % 5) * 5, 8 + (i % 3) * 4, 12); h.rotation.y = -t; hills.add(h); }
-  for (const m of new Batch(1e9).add(gather(hills), new THREE.Matrix4()).build(false)) { m.name = 'hills'; scene.add(m); }
+  for (const m of new Batch(Infinity).add(gather(hills), new THREE.Matrix4()).build(false)) { m.name = 'hills'; scene.add(m); }
   big.add(flat(ways, 0.02), new THREE.Matrix4().makeTranslation(1e-3, 0, 0));
   for (const m of big.build()) { m.name = 'big'; scene.add(m); }
   live.tall = rough.build(false).map((m) => { m.name = 'rough'; scene.add(m); return { m, cells: [] }; });

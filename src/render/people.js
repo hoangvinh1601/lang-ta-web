@@ -49,10 +49,13 @@ export function chibi(l = {}) {
   const mixer = new THREE.AnimationMixer(m), actions = {};
   for (const c of rig.clips) actions[c.name] = mixer.clipAction(c);
   actions.idle?.play();
-  g.userData = { arms: [bones.upperarmR, bones.upperarmL], legs: [bones.thighR, bones.thighL], head: bones.head, mixer, actions, cur: 'idle', last: null, mark };
+  g.userData = { arms: [bones.upperarmR, bones.upperarmL], legs: [bones.thighR, bones.thighL], head: bones.head, handR: bones.handR, handL: bones.handL, mixer, actions, cur: 'idle', last: null, mark };
   if (l.scale) g.scale.setScalar(l.scale);
   return g;
 }
+
+// Put a thing in a hand: it keeps its own size and stands along the fingers.
+export function inHand(bone, o) { bone.updateWorldMatrix(true, false); const k = 1 / new THREE.Vector3().setFromMatrixScale(bone.matrixWorld).x; o.scale.setScalar(k); o.position.set(0, 0.06 * k, 0); o.rotation.set(0, 0, 0); bone.add(o); }
 
 // Walk when moving, idle otherwise; act names another clip (sit, pick-up, interact-right, ...).
 // metres a second each stepping clip covers at 1x (measured in the Godot build's tests/_stride.gd)

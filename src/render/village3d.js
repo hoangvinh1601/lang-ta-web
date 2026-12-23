@@ -4,11 +4,13 @@ import { THREE, part, createStage, bicycle } from './models.js';
 import { model, gather, piece, Batch, WIND } from './kit.js';
 import { buildWorld, buildRoom } from './world3d.js';
 import { sound } from '../ui/sound.js';
-import { chibi, animateChibi, buffalo, dog, animateBuffalo, tickHerd } from './people.js';
-import { NPCS, groundY, groundLie, npcPos, activity, isMoving } from '../game/village.js';
-import { follow, openWalls, VIEW } from '../game/camera.js';
+import { chibi, animateChibi, inHand, buffalo, dog, animateBuffalo, tickHerd } from './people.js';
+import { ACTS, TUFT, pose, pace as along } from '../game/acts.js';
+import { hold } from './tools3d.js';
+import { NPCS, PROPS, settle as build, groundY, groundLie, npcPos, activity, isMoving } from '../game/village.js';
+import { follow, openWalls, VIEW, raise } from '../game/camera.js';
 import { newDoor, stepDoor, facing } from '../game/door.js';
-import { SPOTS, CROPS } from '../game/life.js';
+import { SPOTS, CROPS, placed } from '../game/life.js';
 
 const DARK = new THREE.Color(0x2b1d13);
 
@@ -33,7 +35,9 @@ export function createVillageView(canvas) {
     targets = list.map(({ x, z }) => { const m = part(new THREE.OctahedronGeometry(0.6), 0xffb300, x, 7, z); scene.add(m); return m; });
   }
   let home = 'none'; // 'none' | 'building' | 'built' for the build plot
-  function setHome(state) { if (state !== home) stage.redoShadows(); home = state; for (const k in live.home) live.home[k].visible = k === state; }
+  function setHome(state) { if (state !== home) stage.redoShadows(); home = state; for (const k in live.home) live.home[k].visible = k === state; if (state === 'built') { const P = PROPS.find((p) => p.kind === 'build-plot'); if (P) { build(P); raise(P); } } }
+  let mine = null; // your own house, with what you put in it: { P, decor }
+  function setDecor(P, decor) { mine = P && { P, decor: placed(decor) }; if (!rooms.has(P)) return; const old = rooms.get(P); rooms.delete(P); scene.remove(old); if (room !== old) return; rooms.set(P, room = buildRoom(P, mine.decor)); scene.add(room); }
   const cam = { yaw: Math.PI, face: 0 }, eye = {}; // what the screen shows, eased towards view and the player
   const ray = new THREE.Raycaster(), v = new THREE.Vector3();
   // Nothing is drawn until the village stands in its final form: a few big meshes, their shaders compiled in the background.
@@ -67,11 +71,28 @@ export function createVillageView(canvas) {
     sound('door', 0.25); if (!view.firstPerson) view.yaw = cam.yaw = facing(P || left);
     if (room) { room.visible = false; for (const o of outside) o.visible = true; scene.background = sky; room = null; }
     if (P) {
-      if (!rooms.has(P)) { rooms.set(P, buildRoom(P)); scene.add(rooms.get(P)); }
+      if (!rooms.has(P)) { rooms.set(P, buildRoom(P, P === mine?.P ? mine.decor : null)); scene.add(rooms.get(P)); }
       outside = scene.children.filter((o) => o.visible && !o.isLight && o !== player && o !== rooms.get(P)); for (const o of outside) o.visible = false;
       sky = scene.background; scene.background = DARK; room = rooms.get(P); room.visible = true;
     }
     stage.indoors(!!P);
+  }
+  // What you do at a place (game/acts.js): your body goes where the act has it, with what it holds in your hands.
+  let doing = null, tools = [], tufts = null; const held = new Map();
+  function act(s, dt) {
+    const a = s.act; if (a !== doing) {
+      for (const o of tools) o.removeFromParent(); tools = []; if (tufts) tufts.visible = false; doing = a;
+      const kind = a && ACTS[a.kind].hold; if (kind) {
+        if (!held.has(kind)) held.set(kind, hold(kind));
+        for (const [k, o] of Object.entries(held.get(kind))) { tools.push(o); if (k === 'body') player.add(o); else inHand(player.userData[k], o); }
+      }
+      if (a?.kind === 'transplant') { if (tufts) { tufts.removeFromParent(); tufts.geometry.dispose(); } const all = new Batch(Infinity); for (let k = 0; k < 9; k++) for (const w of [-0.3, 0.3]) { const q = pose(a.kind, a.at, k * TUFT), f = Math.sin(q.face), c = Math.cos(q.face); all.add(model('lua-non'), new THREE.Matrix4().makeScale(0.7, 0.7, 0.7).setPosition(q.x + f * 0.75 + c * w, 0, q.z + c * 0.75 - f * w)); } scene.add(tufts = all.build()[0]); }
+    }
+    if (!a) return;
+    const q = pose(a.kind, a.at, a.t), dx = q.x - s.player.x, dz = q.z - s.player.z, far = Math.hypot(dx, dz), k = Math.min(1, Math.max(3, ACTS[a.kind].speed || 0) * dt / (far || 1)); // the first step over to it is walked, not jumped
+    s.player.x += dx * k; s.player.z += dz * k; s.player.face = q.face; s.lift = q.up;
+    if (tufts?.visible) tufts.geometry.setDrawRange(0, Math.floor(a.t / TUFT) * 2 * tufts.geometry.index.count / 18);
+    if (a.kind === 'transplant') tufts.visible = true;
   }
   // the swing, the bell and the garden gate move; a seated player rides the swing
   function use(s, dt) {
@@ -88,7 +109,7 @@ export function createVillageView(canvas) {
     for (const g of live.gates) { const near = Math.hypot(s.player.x - g.x, s.player.z - g.z) < 2.4; g.a += ((near ? 1.6 : 0) - g.a) * Math.min(1, dt * 4); g.hinge.rotation.y = g.a; }
   }
   function draw(s, dt, covered = false) { // covered: a menu is over the village, drawn a few times a second only
-    const t = s.t, left = door.room, pace = s.moving && !s.seat ? s.vel : undefined;
+    const t = s.t, left = door.room, pace = s.act ? along(s.act.kind, s.act.at, s.act.t) : s.moving && !s.seat ? s.vel : undefined;
     if (!s.intro && open && stepDoor(door, s.player, pace || { x: 0, z: 0 }, dt)) goThrough(door.room, left);
     for (const n of NPCS) {
       if (room) break;
@@ -105,16 +126,17 @@ export function createVillageView(canvas) {
     for (const p of plots.values()) if (p.mark) { p.mark.rotation.y = t * 2; p.mark.position.y = 1.4 + Math.sin(t * 3) * 0.12; }
     cam.face += angleDiff(s.player.face, cam.face) * Math.min(1, dt * 12); // turn smoothly
     // swimming sits low in the water, riding sits on the buffalo, climbing lifts you up the trunk
-    use(s, dt);
+    use(s, dt); act(s, dt);
     const floor = groundY(s.player.x, s.player.z); feet += (floor - feet) * Math.min(1, dt * 10); // step up onto a plinth, not a jump
     const y = s.player.swim ? -0.95 + Math.sin(t * 4) * 0.06 : s.player.ride ? 0.95 : s.player.wade ? -0.45 : s.seatY ?? (s.lift || 0) + feet;
     if (s.seat?.face != null) cam.face = s.seat.face;
     player.position.set(s.player.x, y, s.player.z); player.rotation.y = cam.face;
-    const mark = player.userData.mark, lie = groundLie(s.player.x, s.player.z), up = Math.max(0, y); mark.visible = !s.player.swim; mark.position.y = s.seat || s.lift || s.player.ride || s.player.wade ? 0 : (lie.y - up) / player.scale.y;
+    const mark = player.userData.mark, lie = groundLie(s.player.x, s.player.z), up = Math.max(0, y); mark.visible = !s.player.swim && !s.lift; mark.position.y = s.seat || s.lift || s.player.ride || s.player.wade ? 0 : (lie.y - up) / player.scale.y;
     mark.quaternion.setFromUnitVectors(UP, slope.set(-lie.dx, 1, -lie.dz).normalize().applyAxisAngle(UP, -cam.face));
-    animateChibi(player, t, s.moving && !s.seat, s.working ? 'interact-right' : s.player.ride || s.seat ? 'sit' : null, s.speed || 0);
-    mount.visible = !!s.player.ride && !room; mount.position.set(s.player.x, 0, s.player.z); mount.rotation.y = cam.face;
-    animateBuffalo(mount, s.moving); tickHerd(t);
+    animateChibi(player, t, s.moving && !s.seat, s.act ? ACTS[s.act.kind].clip : s.player.ride || s.seat ? 'sit' : null, s.speed || 0);
+    const team = s.act?.kind === 'plough' && pose('plough', s.act.at, s.act.t + AHEAD / ACTS.plough.speed); // the buffalo at the plough is further along the same furrow
+    mount.visible = (!!s.player.ride || !!team) && !room; if (team) { mount.position.set(team.x, 0, team.z); mount.rotation.y = team.face; } else { mount.position.set(s.player.x, 0, s.player.z); mount.rotation.y = cam.face; }
+    animateBuffalo(mount, s.moving || !!team); tickHerd(t);
     for (const b of targets) { b.rotation.y = t * 2; b.position.y = 7 + Math.sin(t * 3) * 0.3; }
     if (s.intro) {
       const a = t * 0.1;
@@ -171,16 +193,16 @@ export function createVillageView(canvas) {
   // The angle the camera found by itself becomes yours: when you set off, or take the view in hand, nothing jumps.
   function settle() { const o = eye.off || 0; view.yaw += o; cam.yaw += o; if (eye.last !== undefined) { eye.last += o; eye.off = eye.offV = 0; eye.aim = [0, eye.aim[1], eye.aim[2]]; } }
 
-  return { opened, settle, draw, resize, dispose: stage.dispose, view, door, screenPos, pickNpc, setAvatar, updatePlots, setTargets, setHome, shake: (k) => { cam.shake = k; } };
+  return { opened, settle, draw, resize, dispose: stage.dispose, view, door, screenPos, pickNpc, setAvatar, updatePlots, setTargets, setHome, setDecor, shake: (k) => { cam.shake = k; } };
 }
 
+const AHEAD = 3.7; // the buffalo's middle, this far before the hands on the plough
 // Props that belong to a villager's activity. The returned function animates them; busy = working now.
 export function extras(n, g, c) {
   const { arms } = c.userData;
   if (n.buffalo) {
-    const b = buffalo(); b.position.z = 1.9; g.add(b);
-    g.add(part(new THREE.BoxGeometry(0.1, 0.1, 1.3), 0x7a4b1f, 0, 0.6, 1.0));
-    return (t, busy) => { animateBuffalo(b, busy); arms[0].rotation.x = arms[1].rotation.x = busy ? -0.9 : 0; };
+    const b = buffalo(); b.position.z = AHEAD; g.add(b, hold('plough').body);
+    return (t, busy) => animateBuffalo(b, busy);
   }
   if (n.jump) {
     const holders = [-1.7, 1.7].map((x) => { const h = chibi({ outfit: 'ba-lo', shirt: x < 0 ? 0x2f80ed : 0xffb02e, hat: 'none', scale: 0.85 }); h.position.x = x; h.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; g.add(h); return h; });
@@ -220,9 +242,8 @@ export function extras(n, g, c) {
     };
   }
   if (n.fishing) {
-    const rod = part(new THREE.CylinderGeometry(0.02, 0.03, 2.6, 6), 0x8a6a40, 0.3, 1.4, 1.2); rod.rotation.x = 1.0; g.add(rod);
-    const bob = part(new THREE.SphereGeometry(0.09, 8, 6), 0xeb4b3d, 0.3, -0.45, 2.8); g.add(bob);
-    return (t, busy) => { rod.visible = bob.visible = busy; bob.position.y = -0.45 + Math.sin(t * 2) * 0.05; arms[1].rotation.x = busy ? -1 : 0; };
+    const rod = hold('rod').body; g.add(rod);
+    return (t, busy) => { rod.visible = busy; rod.rotation.x = Math.sin(t * 2) * 0.01; };
   }
   if (n.carryPole) {
     const pole = part(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 6), 0xa0703c, 0, 1.25, 0); pole.rotation.z = Math.PI / 2; g.add(pole);
@@ -252,13 +273,14 @@ function buildSpots(scene) {
   for (const sp of SPOTS) {
     if (sp.kind === 'rent' || sp.kind === 'build') continue; // their signs stand in world3d.js
     const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z); scene.add(g);
+    g.position.y = sp.kind === 'fish' || sp.kind === 'plot' ? 0 : groundY(sp.x, sp.z);
     if (['plough', 'transplant', 'ride', 'paper', 'dance', 'catch'].includes(sp.kind)) { // a mark over each job (its signpost stands in world3d.js), a buffalo to ride
       const mark = part(new THREE.OctahedronGeometry(0.2), 0xffd54a, 0, 2.2, 0); g.add(mark); plots.set(sp.id, { mark });
       if (sp.kind === 'ride') { const b = buffalo(); b.position.set(-1.6, 0, 0); g.add(b); plots.get(sp.id).buffalo = b; }
       continue;
     }
     if (sp.kind === 'pile' || sp.kind === 'big') { // pebbles to pick for Ô ăn quan, with a little marker
-      const heap = new THREE.Group(), all = new Batch(1e9), M = new THREE.Matrix4(), q = new THREE.Quaternion(), k1 = (k) => new THREE.Vector3(k, k, k);
+      const heap = new THREE.Group(), all = new Batch(Infinity), M = new THREE.Matrix4(), q = new THREE.Quaternion(), k1 = (k) => new THREE.Vector3(k, k, k);
       if (sp.kind === 'big') all.add(model('da-2'), M.compose(new THREE.Vector3(), q, k1(0.85)));
       else for (let k = 0; k < 11; k++) { const top = k >= 7, r = top ? 0.12 : 0.18 + k * 0.05; all.add(model(`da-${1 + k % 3}`), M.compose(new THREE.Vector3(Math.cos(k * 2.4) * r, top ? 0.12 : 0, Math.sin(k * 2.4) * r), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), k), k1(0.17))); } // a small heap, not a flat patch
       heap.add(...all.build());
@@ -268,11 +290,11 @@ function buildSpots(scene) {
       continue;
     }
     if (sp.kind === 'fish') {
-      const pier = part(new THREE.BoxGeometry(1.6, 0.15, 1.2), 0xb98352, 0.6, 0.1, 0); g.add(pier);
+      const pier = part(new THREE.BoxGeometry(1.2, 0.15, 1.6), 0xb98352, 0, 0.1, 0.6); g.add(pier); g.rotation.y = sp.rot;
       continue;
     }
     const soil = new THREE.Group(); soil.add(part(new THREE.BoxGeometry(2, 0.22, 2), 0x8a5f42, 0, 0.1, 0)); for (let k = -1; k <= 1; k++) soil.add(part(new THREE.BoxGeometry(1.8, 0.1, 0.34), 0x9c7152, 0, 0.24, k * 0.6)); g.add(piece(gather(soil)));
-    const rows = (n, k, xs) => { const all = new Batch(1e9); for (let r = -1; r <= 1; r++) for (const x of xs) all.add(model(n), new THREE.Matrix4().makeScale(k, k, k).setPosition(x, 0.27, r * 0.6)); return all.build()[0]; };
+    const rows = (n, k, xs) => { const all = new Batch(Infinity); for (let r = -1; r <= 1; r++) for (const x of xs) all.add(model(n), new THREE.Matrix4().makeScale(k, k, k).setPosition(x, 0.27, r * 0.6)); return all.build()[0]; };
     const sprout = rows('co-2', 1, [-0.6, -0.2, 0.2, 0.6]), rau = rows('rau-1', 1.15, [-0.6, 0, 0.6]), pumpkins = new THREE.Group();
     for (const [x, z] of [[-0.45, -0.4], [0.45, 0.35]]) { for (let k = 0; k < 6; k++) { const b = part(new THREE.SphereGeometry(0.2, 8, 7), 0xf28a2e, x + Math.cos(k * 1.047) * 0.14, 0.45, z + Math.sin(k * 1.047) * 0.14); b.scale.set(1, 1.05, 1); pumpkins.add(b); } pumpkins.add(part(new THREE.CylinderGeometry(0.03, 0.045, 0.16, 5), 0x5f8a3a, x, 0.72, z)); }
     const bi = new THREE.Group(); bi.add(piece(gather(pumpkins)), rows('co-1', 0.8, [-0.7, 0.05, 0.75]));
@@ -286,7 +308,7 @@ function buildSpots(scene) {
 // What each villager's body does: the motion-capture moves (walk, carry a pole, fish, kneel at the wheel, chat…)
 export function npcMove(n, moving, busy) {
   if (n.bicycle) return 'sit';
-  if (moving) return n.carryPole ? 'carry' : (n.move?.speed || 1) > 2 ? 'run' : 'walk';
+  if (moving) return n.carryPole ? 'carry' : n.buffalo ? 'push' : (n.move?.speed || 1) > 2 ? 'run' : 'walk';
   if (n.paper) return 'sit';
   if (n.fishing || n.kite) return 'fish';
   if (n.craft) return busy ? (n.craft === 'pottery' ? 'kneel-work' : 'interact-right') : 'idle';

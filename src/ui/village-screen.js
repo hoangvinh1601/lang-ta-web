@@ -27,7 +27,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   // Village life: money, bag, garden, fishing, market, gifts (saved on this device).
   const life = loadLife(), clock = () => Date.now() / 1000; // wall clock: crops grow while you are away
   const actBtn = root.querySelector('#act'), xuChip = root.querySelector('#xu'), bagBox = root.querySelector('#bag');
-  let spot = null, extra = null, fishing = false, plotTimer = 0;
+  let spot = null, extra = null, plotTimer = 0;
   let xuWas = life.xu;
   const save = () => { saveLife(life); xuChip.textContent = `${life.xu} xu`; if (life.xu !== xuWas) sound('coin', 0.6); xuWas = life.xu; };
   // daily goals: count the action, say it and pay when one is done
@@ -39,7 +39,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   function spotLabel(sp) {
     if (jobs.handles(sp)) return jobs.labelFor(sp);
     if (sp.kind === 'pile' || sp.kind === 'big') { const w = stoneWait(life, sp, clock()); return w === Infinity ? 'Đã nhặt hòn này' : w > 0 ? `Sỏi mọc lại sau ${Math.ceil(w)} giây` : sp.kind === 'big' ? 'Nhặt đá quan' : 'Nhặt sỏi'; }
-    if (sp.kind === 'fish') return fishing ? 'Đang câu…' : 'Câu cá';
+    if (sp.kind === 'fish') return 'Câu cá';
     const st = plotState(life, sp.id, clock());
     if (st.stage === 'ripe') return 'Thu hoạch';
     if (st.stage === 'growing') return `Cây đang lớn (${Math.ceil(st.left)} giây)`;
@@ -48,24 +48,24 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   }
 
   actBtn.onclick = () => {
-    if (!spot && extra) return extra.run();
+    if (s.act) return; if (!spot && extra) return extra.run();
     if (spot && jobs.handles(spot)) return jobs.run(spot);
-    if (!spot || fishing) return;
+    if (!spot) return; const beside = { x: s.player.x, z: s.player.z, rot: Math.atan2(spot.x - s.player.x, spot.z - s.player.z) };
     if (spot.kind === 'pile' || spot.kind === 'big') {
       const had = hasOaqSet(life), r = pickStones(life, spot, clock());
-      if (r.ok && r.item === 'soi') goal('stones', r.n);
+      if (r.ok) jobs.act('pile', beside); if (r.ok && r.item === 'soi') goal('stones', r.n);
       if (r.ok && !had && hasOaqSet(life)) { reward(life, 10); setTimeout(() => say('me', 'Có bộ sỏi riêng rồi, được thưởng 10 xu!', 3), 3600); }
       say('me', r.ok ? `Nhặt được ${r.n} ${ITEMS[r.item].name.toLowerCase()}! (${need()})${hasOaqSet(life) ? ' Đủ bộ rồi, tới Bà Năm chơi Ô ăn quan!' : ''}` : r.reason, 3.5);
       save(); return;
     }
     if (spot.kind === 'fish') {
-      fishing = true; say('me', 'Thả câu… chờ cá cắn', 2.5);
-      setTimeout(() => { fishing = false; const r = fish(life); say('me', r.ok ? `Câu được ${ITEMS[r.item].name.toLowerCase()}!` : r.reason, 3); if (r.ok) goal('fish'); save(); }, 2500);
+      say('me', 'Thả câu… chờ cá cắn', 2.5);
+      jobs.act('fish', spot, 'Đang câu', () => { const r = fish(life); say('me', r.ok ? `Câu được ${ITEMS[r.item].name.toLowerCase()}!` : r.reason, 3); if (r.ok) goal('fish'); save(); });
       return;
     }
     const st = plotState(life, spot.id, clock());
-    if (st.stage === 'ripe') { const r = harvest(life, spot.id, clock()); if (r.ok) { say('me', `Thu được ${r.n} ${ITEMS[r.item].name.toLowerCase()}!`, 3); goal('harvest'); } }
-    else if (st.stage === 'empty') { const seed = ['hat-rau', 'hat-bi'].find((k) => life.bag[k]); const r = seed ? plant(life, spot.id, seed, clock()) : { ok: false, reason: 'Hết hạt rồi, ra chợ gặp Cô Lan mua nhé' }; say('me', r.ok ? 'Gieo hạt xong, chờ cây lớn nha!' : r.reason, 3); }
+    if (st.stage === 'ripe') { const r = harvest(life, spot.id, clock()); if (r.ok) { jobs.act('harvest', beside); say('me', `Thu được ${r.n} ${ITEMS[r.item].name.toLowerCase()}!`, 3); goal('harvest'); } }
+    else if (st.stage === 'empty') { const seed = ['hat-rau', 'hat-bi'].find((k) => life.bag[k]); const r = seed ? plant(life, spot.id, seed, clock()) : { ok: false, reason: 'Hết hạt rồi, ra chợ gặp Cô Lan mua nhé' }; if (r.ok) jobs.act('plot', beside); say('me', r.ok ? 'Gieo hạt xong, chờ cây lớn nha!' : r.reason, 3); }
     save();
   };
 
@@ -155,9 +155,10 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       if (s.keep && Math.hypot(raw[0] - s.keep.raw[0], raw[1] - s.keep.raw[1]) > 0.3) s.keep = null;
       let [mx, mz] = steer(view.view, stick, dt); s.yaw = s.keep ? s.keep.yaw : view.view.yaw; if (s.keep) [mx, mz] = steer({ yaw: s.keep.yaw }, stick, 0);
       const going = Math.hypot(mx, mz) > 0.05; if (going && !s.going && !s.keep) { view.settle(); [mx, mz] = steer(view.view, stick, 0); } s.going = going; // set off the way the picture shows; from then on your direction holds, whatever the camera does
+      if (s.act && going) jobs.drop();
       if (s.moving && !s.player.swim && !s.player.ride && (stepT -= dt) <= 0) { sound('step', 0.25); stepT = 0.36; }
       s.player.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
-      const step = walk(s.seat ? { ...s.player, vx: 0, vz: 0 } : s.player, s.seat ? 0 : mx, s.seat ? 0 : mz, dt, s.t); // seated: the action button gets you up
+      const still = s.seat || s.act, step = still ? { p: { ...s.player, vx: 0, vz: 0 } } : walk(s.player, mx, mz, dt, s.t); // seated: the action button gets you up
       s.player = step.p;
       const top = topSpeed(s.player); s.vel = { x: s.player.vx * top, z: s.player.vz * top }; s.speed = Math.hypot(s.vel.x, s.vel.z); s.moving = s.speed > 0.3; // m/s
       if (s.player.wade && s.moving && (splashT -= dt) <= 0) { sound('splash', 0.35); splashT = 0.5; }
@@ -172,7 +173,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     talkBtn.hidden = !near;
     spot = s.intro ? null : nearSpot();
     extra = s.intro || spot ? null : jobs.free();
-    actBtn.hidden = !spot && !extra; if (spot) actBtn.textContent = spotLabel(spot); else if (extra) actBtn.textContent = extra.label;
+    actBtn.hidden = !spot && !extra && !s.act; if (s.act) actBtn.textContent = `${s.act.label || 'Đang làm'}… ${Math.ceil(s.act.seconds - s.act.t)}s`; else if (spot) actBtn.textContent = spotLabel(spot); else if (extra) actBtn.textContent = extra.label;
     if (!s.intro) jobs.update(dt);
     if ((plotTimer -= dt) <= 0) { plotTimer = 1; jobs.refreshHome(); view.updatePlots((id) => { const sp = SPOTS.find((x) => x.id === id); return sp.kind === 'pile' || sp.kind === 'big' ? { stage: stoneWait(life, sp, clock()) ? 'gone' : 'ready' } : plotState(life, id, clock()); }); }
     if (near) {

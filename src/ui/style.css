@@ -93,7 +93,6 @@ summary { font-weight: 800; cursor: pointer; }
 .jobbox button.wrong { opacity: .55; }
 .jobbox .job { display: flex; flex-direction: column; padding: 6px 0; border-bottom: 1px dashed #e0cfa8; }
 .jobbox .job span { font-size: .9em; color: #6b5a3a; }
-.jobbox .room { width: 100%; height: min(46vh, 320px); border-radius: 12px; }
 .swing { position: relative; height: 34px; background: #f7e8c4; border-radius: 17px; border: 2px solid #3b2a1e; overflow: hidden; }
 .swing i { position: absolute; top: 0; bottom: 0; background: #9fe07c; }
 .swing b { position: absolute; top: 2px; bottom: 2px; width: 6px; margin-left: -3px; background: #eb4b3d; border-radius: 3px; }

@@ -10,8 +10,7 @@ const own = (P, x, z) => { const c = Math.cos(P.rot || 0), s = Math.sin(P.rot ||
 // the building whose threshold you will be over just before it is dark
 function ahead(D, p, vel) {
   const t = SHUT * 0.75, q = { x: p.x + vel.x * t, z: p.z + vel.z * t }, next = insideOf(q.x, q.z);
-  if (!D.room) { if (!next) return false; const [x, z] = own(next, p.x - next.x, p.z - next.z); return z > 0 && Math.abs(x) < WALLED[next.kind].door / 2 + 0.3; }
-  return next !== D.room;
+  const P = D.room || next; if (next === D.room) return false; const [x, z] = own(P, p.x - P.x, p.z - P.z); return z > 0 && Math.abs(x) < WALLED[P.kind].door / 2 + 0.3; // through its door, not up against a wall
 }
 // One step; true at the moment the two are swapped, when it is quite dark. In the room you are held on the threshold until then.
 export function stepDoor(D, p, vel, dt) {
