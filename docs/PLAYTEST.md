@@ -161,8 +161,11 @@ Máy người báo: Intel Iris Xe, 1920x1080 phóng 125%, 60 Hz, có thể đang
 | E3 | Máy chậm thì đi chậm | Mỗi khung hình chỉ tính tối đa 0,1 giây | Khung hình dài được đi thành nhiều bước ngắn | 4 hình/giây: 6,7 m trong 3 giây | 12,7 m | `village.test.js` |
 | E4 | Hai bản đi lại khác luật: Godot đi trên mặt sông, xuyên dân làng, không bị dây quất | Luật nằm trong phần vẽ | `scripts/game/walk.gd` theo luật web | | cùng 14 ca mẫu | `walk_cases.json` |
 | E5 | Mỗi bước thử cả 1.398 vật cản | Không chia ô | Chia ô | cả bộ kiểm web 160 giây | 21 giây | |
+| E6 | Dữ liệu guard cũ thiếu mức vẽ: mức thành NaN, không lên không xuống | Tin dữ liệu lưu mà không kiểm | Chỉ nhận 0, 1, 2, 3 | kẹt | mức 1, vẫn lên xuống | `guard.test.js` |
+| E7 | Mất card đồ họa rồi mở lại: vài giây sau tự leo lại mức vừa làm mất card | Chỉ nhớ mức, không nhớ là đã mất card | Nhớ tới khi người chơi chọn Đồ họa Cao | leo lại | ở mức 0 | `guard.test.js` |
+| E8 | Màn hình 120, 144 Hz vẽ gấp đôi | Bỏ nhịp chung khi viết lại guard | Một vòng lặp chung, bỏ đều các lần làm mới; khung hình đã lâu hơn một lần làm mới thì không bỏ thêm | 144 | 72 | `guard.test.js` |
 
-Đã gỡ khỏi `guard.js` (92 còn 36 dòng): nhịp khung hình riêng, khoá một thẻ, 15 hình/giây khi mất tiêu điểm, sổ ghi mức hỏng theo ngày. Giảm mức khi hơn 1/10 khung hình trễ; trước đây chịu tới khoảng 1/4 nên giật đều đều vẫn được coi là mượt.
+Đã gỡ khỏi `guard.js` (92 còn 52 dòng): khoá một thẻ, 15 hình/giây khi mất tiêu điểm, sổ ghi mức hỏng theo ngày. Giảm mức khi hơn 1/10 khung hình trễ; trước đây chịu tới khoảng 1/4 nên giật đều đều vẫn được coi là mượt.
 Chưa kiểm được: máy Iris Xe thật, UniKey thật trên Windows (mô phỏng theo cách nó gửi phím), bản Windows với bộ gõ. Chưa chứng minh E1 là nguyên nhân chớp đen.
 
 ## 2. Người chơi – góp ý (đối chiếu dữ liệu thị trường)
