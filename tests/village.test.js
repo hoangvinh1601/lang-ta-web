@@ -73,7 +73,7 @@ test('the river: walk over the bridge dry, or swim across slowly elsewhere', () 
 
 test('player cannot walk into any solid thing (props, gate, trees, bushes, rocks, furniture)', async () => {
   const { solidNear, COLLIDERS, stepPlayer, behindHedge } = await import('../src/game/village.js'); let tried = 0;
-  const inside = (p) => solidNear(p.x, p.z).filter((c) => Math.hypot(c.x - p.x, c.z - p.z) < c.r + (c.thin ? 0.35 : 0.95));
+  const inside = (p) => solidNear(p.x, p.z).filter((c) => Math.hypot(c.x - p.x, c.z - p.z) < c.r + (c.thin ? 0.35 : 0.95) && !(p.swim && c.kind === 'rail')); // the rail is over a swimmer's head
   for (const o of COLLIDERS) {
     for (let a = 0; a < 8; a++) {
       const dx = Math.cos(a * Math.PI / 4), dz = Math.sin(a * Math.PI / 4);

@@ -4,9 +4,9 @@ import { dailyGoals, GOAL_XU } from '../game/daily.js';
 // swing; your house (rent, build, go in, decorate); and the "Việc làng" list of everything to do.
 import { ITEMS, DECOR_SLOTS, SET_XU } from '../game/life.js';
 import * as J from '../game/jobs.js';
-import { ACTS } from '../game/acts.js';
+import { ACTS, pose } from '../game/acts.js';
 import { sound } from './sound.js';
-import { PROPS, NPCS, SPOTS, treeNear } from '../game/village.js';
+import { PROPS, NPCS, SPOTS, treeNear, placeAt } from '../game/village.js';
 import { climbed } from '../game/acts.js';
 import { USES } from '../game/react.js';
 import { live } from '../render/village3d.js';
@@ -16,7 +16,7 @@ const JOB_KINDS = new Set(['plough', 'transplant', 'dance', 'ride', 'paper', 'ca
 export function createJobs({ root, s, life, say, save, goal, view, clock }) {
   const box = document.createElement('div'); box.className = 'panel jobbox'; box.hidden = true; root.append(box);
   // Your body does what you do (game/acts.js): s.act = { kind, at, t, seconds, label, done }. Walking off leaves it undone.
-  const act = (kind, at, label = '', done = null, seconds = ACTS[kind].seconds) => { s.act = { kind, at, t: 0, seconds, label, done }; };
+  const act = (kind, at, label = '', done = null, seconds = ACTS[kind].seconds) => { if (s.player.swim) { const q = pose(kind, at, 0); s.player = placeAt(s.player, q.x, q.z); } s.act = { kind, at, t: 0, seconds, label, done }; };
   const drop = () => { const a = s.act; if (a?.at.tree) return down(); s.act = null; s.lift = 0; if (a?.done) say('me', 'Bỏ dở rồi, quay lại làm tiếp nha.', 2.5); };
   // Up a tree you stay until you let go: you slide down, or leap off and fall (from there on it is a jump like any other)
   const down = () => { if (s.act?.at.tree) s.act.at.off ??= s.act.t; }, leap = () => { const { at } = s.act; s.player = { ...s.player, air: s.lift, up: 3.2, kx: -Math.sin(at.rot) * 5, kz: -Math.cos(at.rot) * 5 }; s.act = null; s.lift = 0; };
@@ -25,6 +25,8 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
       top: () => { if (!fruit) return say('me', t.kind === 'dua' ? 'Trên này thấy cả làng luôn!' : 'Ngồi trên này mát ghê!', 3); const r = J.pickFruit(life, fruit, clock()); if (r.ok) save(); say('me', r.ok ? 'Hái được 2 trái xoài chín!' : r.reason, 3); } };
     s.happen('climb');
   }
+  // Off the bed, the boat or the swing you are where you sat down from
+  const stand = () => { const { from } = s.seat; s.player = placeAt(s.player, from.x, from.z, from.swim); s.seat = null; };
   let leave = null; // what the open panel has running, to stop when it closes
   const close = () => { leave?.(); leave = null; box.hidden = true; box.innerHTML = ''; box.onclick = null; };
   const open = (html) => { close(); box.innerHTML = html + '<div class="foot"><button class="big" data-close>Đóng</button></div>'; box.hidden = false; };
@@ -71,12 +73,12 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
   function free() {
     const p = s.player;
     if (homePlace() && view.door.room === homePlace()) return { label: 'Trang trí nhà', run: decorate };
-    if (s.seat) return { label: 'Đứng dậy', run: () => { s.seat = null; } };
+    if (s.seat) return { label: 'Đứng dậy', run: stand };
     if (p.ride) return { label: 'Xuống trâu', run: () => { s.player = { ...s.player, ride: false }; say('me', 'Xuống trâu rồi.', 3); } };
     for (const P of PROPS) {
       const use = USES[P.kind]; if (use && Math.hypot(P.x - p.x, P.z - p.z) < use.range) return { label: use.label, run: () => {
         if (use.sound) sound(use.sound, 0.6); if (use.say) say('me', use.say, 2); if (P.kind === 'bell') { const b = live.bells.find((x) => x.P === P); if (b) b.ring = true; }
-        if (use.act) act(use.act, { x: p.x, z: p.z, rot: Math.atan2(P.x - p.x, P.z - p.z) }); if (use.sit) { s.seat = { kind: use.sit, P, face: (P.rot || 0) + (use.sit === 'boat' ? 0 : Math.PI) }; if (use.sit !== 'swing') s.player = { ...p, x: P.x + Math.sin(P.rot || 0) * (use.at || 0) + Math.cos(P.rot || 0) * (use.side || 0), z: P.z + Math.cos(P.rot || 0) * (use.at || 0) - Math.sin(P.rot || 0) * (use.side || 0), on: null, swim: false, wade: false }; }
+        if (use.act) act(use.act, { x: p.x, z: p.z, rot: Math.atan2(P.x - p.x, P.z - p.z) }); if (use.sit) { s.seat = { from: p, kind: use.sit, P, face: (P.rot || 0) + (use.sit === 'boat' ? 0 : Math.PI) }; if (use.sit !== 'swing') Object.assign(s.player = { ...p }, { x: P.x + Math.sin(P.rot || 0) * (use.at || 0) + Math.cos(P.rot || 0) * (use.side || 0), z: P.z + Math.cos(P.rot || 0) * (use.at || 0) - Math.sin(P.rot || 0) * (use.side || 0), on: null, swim: false, wade: false }); }
       } };
     }
     if (life.route) for (const h of J.HOUSES) if (life.route.left.includes(h.id) && Math.hypot(h.x - p.x, h.z - p.z) < J.DOOR_RANGE) {
@@ -179,7 +181,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
 
   homeView(); targets(); let at = null; // your room gets your furniture, as soon as you have one
   return {
-    act, drop, leap, handles: (spot) => JOB_KINDS.has(spot.kind), labelFor, run, free, update, talk, list, close,
+    act, drop, leap, stand, home: homePlace, handles: (spot) => JOB_KINDS.has(spot.kind), labelFor, run, free, update, talk, list, close,
     marks: () => marks,
     refresh: () => { homeView(); targets(); if (homePlace() !== at) view.setDecor(at = homePlace(), life.home.decor); },
   };

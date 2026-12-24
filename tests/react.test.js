@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { ANSWERS, THINGS, USES, ANIMALS, KIND_OF, PONDS, PRINT, newReactions, answer, happened, tread, flatness, stepDuck, stepDog } from '../src/game/react.js';
+import { ANSWERS, THINGS, USES, ANIMALS, KIND_OF, PONDS, PRINT, chat, newReactions, answer, happened, tread, flatness, stepDuck, stepDog } from '../src/game/react.js';
 import { NPCS, PROPS, NATURE, PATCHES, PLANTED, SOIL, RIVER, RADIUS, soilAt, groundY, stepPlayer, walk, npcPos, topSpeed } from '../src/game/village.js';
 import { pieces } from '../src/game/dress.js';
+import { CHEERS } from '../src/game/yard.js';
+import * as V from '../src/game/village.js';
 
 const glb = readFileSync(new URL('../assets/models/rig/chibi.glb', import.meta.url)), clips = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12))).animations.map((a) => a.name);
 const sound = (s) => existsSync(new URL(`../assets/audio/sfx/${s}.mp3`, import.meta.url));
@@ -79,3 +81,26 @@ test('who scolds you does not wait for another to finish', () => {
   const R = newReactions(), bed = PATCHES.find((p) => p.kind === 'bed'); R.quiet = 99; assert.ok(answer(R, 'bed', { x: bed.x, z: bed.z, of: bed.of }, 1)[0].say);
   const lem = npcPos(NPCS.find((n) => n.id === 'ti-lem'), 1); assert.equal(answer(R, 'near', lem, 1, Math.random, 'ti-lem')[0].say, '');
 });
+
+// ---- round 3 ----
+const steps = (p, mx, mz, secs, t = 0) => { for (let i = 0; i < secs * 30; i++) p = walk(p, mx, mz, 1 / 30, t + i / 30).p; return p; };
+test('you swim under the bridge and out again, and its rail keeps you on it', () => {
+  let p = V.placeAt({ face: 0 }, 41, 5, true); assert.ok(p.swim); for (let i = 0; i < 300; i++) { p = walk(p, 0, -1, 1 / 30, 0).p; assert.ok(p.swim, `out of the water at z ${p.z}`); assert.ok(V.groundY(p.x, p.z, p.swim) < 0); } assert.ok(p.z < -4);
+  for (const x of [37.5, 39, 41, 43, 44.5]) for (const k of [-1, 1]) { const q = steps({ x, z: 0, face: 0, sprint: true }, 0, k, 2); assert.ok(!q.swim, `over the rail at ${x}`); }
+});
+test('the buffalo stays outside: no house, school, đình or stage lets it in', () => {
+  for (const P of V.PROPS.filter((q) => V.WALLED[q.kind] || q.kind === 'stage')) { const s = Math.sin(P.rot || 0), c = Math.cos(P.rot || 0); let p = { x: P.x + s * 8, z: P.z + c * 8, face: 0, ride: true }; p = steps(p, -s, -c, 3); assert.ok(V.groundY(p.x, p.z) < 0.3, `${P.kind} ${P.x}`); p = steps(p, s, c, 1); assert.ok(Math.hypot(p.x - P.x, p.z - P.z) > 4.5, 'it can turn back'); }
+});
+test('whoever is on their way waits for you, never pushes you along, and goes on when you leave', () => {
+  for (const n of V.NPCS.filter((q) => q.move.type !== 'still')) {
+    const t0 = 3, a = V.npcPos(n, t0), b = V.npcPos(n, t0 + 3 / (n.move.speed || 1)); let p = { x: b.x, z: b.z, face: 0 }; let told = 0, t = t0; if (V.groundY(b.x, b.z) < 0 || Math.hypot(a.x - b.x, a.z - b.z) < 1) continue;
+    p = steps(p, 0, 0, 0.1, t); const from = { ...p }; for (let i = 0; i < 600; i++) { t += 1 / 30; told += V.makeWay(p, t, 1 / 30).filter((id) => id === n.id).length; p = walk(p, 0, 0, 1 / 30, t).p; }
+    assert.ok(Math.hypot(p.x - from.x, p.z - from.z) < 0.8, `${n.id} pushed you ${Math.hypot(p.x - from.x, p.z - from.z)}`); assert.ok(told <= 2, `${n.id} ${told}`);
+    const q = V.npcPos(n, t); V.makeWay({ x: 0, z: 200 }, t, 1 / 30); assert.ok(!V.isMoving(n, t) || Math.hypot(V.npcPos(n, t + 1).x - q.x, V.npcPos(n, t + 1).z - q.z) > 0.2, `${n.id} goes on`);
+  }
+});
+test('a villager alone with you says no line twice in three minutes, and you get a rest', () => {
+  for (const n of V.NPCS) { const R = newReactions(), said = []; for (let t = 0; t < 180; t += 6) { const l = chat(R, n, t); if (l) said.push(l); } assert.equal(new Set(said).size, said.length, n.id); assert.ok(said.length >= 5 && said.length <= 14, `${n.id} ${said.length}`); }
+});
+test("the winners' friends say which side won, never 'our village'", () => { for (const c of CHEERS.filter((q) => q.on === 'won')) for (const l of c.say) assert.match(l, /\{đội\}/); });
+test('a long dress stays on in the water, whatever the figure', () => { for (const outfit of ['ao-dai', 'tu-than']) assert.ok(pieces({ body: 'nam', outfit, swim: true }).includes(`${outfit === 'ao-dai' ? 'ao-dai' : 'ao-tu-than'}`)); assert.ok(pieces({ body: 'nam', outfit: 'ba-ba', swim: true }).includes('quan-dui')); });

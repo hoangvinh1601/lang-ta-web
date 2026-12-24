@@ -146,6 +146,7 @@ export function createVillageView(place) {
     step(0, p.x, p.z, groundY(p.x, p.z), p.air == null && !p.swim && !s.lift ? 0.55 : 0); near.forEach(([q, k], i) => step(i + 1, q.x, q.z, q.y, k)); // the grass you stand in gives way and stands up behind you
     KNOCK.value.w = hit.far * Math.max(0, 1 - (t - hit.at) / 0.7);
   }
+  let sat = null; const leap = { t: 9 }; // the seat you had a moment ago, and the hop on or off it
   function draw(s, dt, covered = false) { // covered: a menu is over the village, drawn a few times a second only
     const t = s.t, left = door.room, pace = s.act ? along(s.act.kind, s.act.at, s.act.t) : s.moving && !s.seat ? s.vel : undefined;
     if (!s.intro && open && stepDoor(door, s.player, pace || { x: 0, z: 0 }, dt)) goThrough(door.room, left);
@@ -154,15 +155,16 @@ export function createVillageView(place) {
     cam.face += angleDiff(s.player.face, cam.face) * Math.min(1, dt * 12); // turn smoothly
     // swimming sits low in the water, riding sits on the buffalo, climbing lifts you up the trunk
     use(s, dt); act(s, dt);
-    const p = s.player, floor = groundY(p.x, p.z); feet = p.air ?? feet + (floor - feet) * Math.min(1, dt * 10); // step up onto a plinth, not a jump
-    if (p.swim !== wet && !s.intro) undress(p.swim); if (!p.swim && !p.wade && p.air == null && !room) { bank.x = p.x - Math.sin(p.face) * 0.5; bank.z = p.z - Math.cos(p.face) * 0.5; }
+    const p = s.player, floor = groundY(p.x, p.z, p.swim); feet = p.air ?? feet + (floor - feet) * Math.min(1, dt * 10); // step up onto a plinth, not a jump
+    if (p.swim !== wet && !s.intro) undress(p.swim); if (!p.swim && !p.wade && !s.seat && p.air == null && !room) { bank.x = p.x - Math.sin(p.face) * 0.5; bank.z = p.z - Math.cos(p.face) * 0.5; }
     const y = s.seatY ?? (s.lift || 0) + feet + (p.ride ? 0.95 : p.swim ? 0.16 + Math.sin(t * 3) * 0.05 : 0), wading = p.swim || p.wade;
     rings.tick(dt); if (wading && !s.seat && t > (rings.next || 0)) { rings.next = t + (s.moving ? 0.32 : 1.1); rings.from(p.x, p.z, s.moving ? 0.8 : 1.1); }
     if (s.seat?.face != null) cam.face = s.seat.face;
-    player.position.set(s.player.x, y, s.player.z); player.rotation.y = cam.face;
-    const mark = player.userData.mark, lie = groundLie(s.player.x, s.player.z); mark.visible = !wading && !s.lift && !s.seat; mark.position.y = p.ride ? 0 : (lie.y - y) / player.scale.y;
+    if (s.seat !== sat) { sat = s.seat; if (sat?.kind !== 'swing') Object.assign(leap, { t: 0, x: player.position.x, y: player.position.y, z: player.position.z }); } // up onto it and down from it is a hop, never a jerk
+    const k = Math.min(1, (leap.t += dt) / 0.4), up = k < 1; player.position.set(leap.x + (s.player.x - leap.x) * k, leap.y + (y - leap.y) * k + Math.sin(k * Math.PI) * 0.5, leap.z + (s.player.z - leap.z) * k); if (!up) player.position.set(s.player.x, y, s.player.z); player.rotation.y = cam.face;
+    const mark = player.userData.mark, lie = groundLie(s.player.x, s.player.z); mark.visible = !wading && !s.lift && !s.seat && !up; mark.position.y = p.ride ? 0 : (lie.y - y) / player.scale.y;
     mark.quaternion.setFromUnitVectors(UP, slope.set(-lie.dx, 1, -lie.dz).normalize().applyAxisAngle(UP, -cam.face));
-    animateChibi(player, t, s.moving && !s.seat, s.act ? ACTS[s.act.kind].clip : p.ride || s.seat ? 'sit' : p.air != null ? 'jump' : p.swim ? 'swim' : null, s.speed || 0);
+    animateChibi(player, t, s.moving && !s.seat, up ? 'jump' : s.act ? ACTS[s.act.kind].clip : p.ride || s.seat ? 'sit' : p.air != null ? 'jump' : p.swim ? 'swim' : null, s.speed || 0);
     const team = s.act?.kind === 'plough' && pose('plough', s.act.at, s.act.t + AHEAD / ACTS.plough.speed); // the buffalo at the plough is further along the same furrow
     mount.visible = (!!s.player.ride || !!team) && !room; if (team) { mount.position.set(team.x, 0, team.z); mount.rotation.y = team.face; } else { mount.position.set(p.x, feet, p.z); mount.rotation.y = cam.face; }
     animateBuffalo(mount, s.moving || !!team); tickHerd(t);

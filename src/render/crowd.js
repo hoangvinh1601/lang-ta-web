@@ -4,6 +4,7 @@ import { chibi, animateChibi, inHand } from './people.js';
 import { hold } from './tools3d.js';
 import { NPCS } from '../game/village.js';
 import { CHEERS } from '../game/yard.js';
+import { TEAMS } from '../core/modes.js';
 
 const REST = CHEERS.find((r) => r.on === 'rest');
 // scene: where they stand; ids: which villagers, the last one at the drum; stands: { seats, drum }; look: the point they watch
@@ -21,7 +22,7 @@ export function createCrowd(scene, ids, { seats, drum }, look = [0, 0]) {
     cheer(what, team) {
       const row = CHEERS.find((r) => r.on === what); if (!row || !fans.length) return null; strokes = Math.max(strokes, row.drum || 0); sound ??= row.sound;
       const them = fans.filter((f) => !f.beats && (row.side === 'all' || !team || f.team === team)); for (const f of them) { f.act = row.act; f.from = t + (f.i % 4) * 0.09; f.until = t + row.secs + (f.i % 3) * 0.2; }
-      const who = them[Math.floor(Math.random() * them.length)]; return who && row.say ? { text: row.say[Math.floor(Math.random() * row.say.length)], who: who.c } : null;
+      const who = them[Math.floor(Math.random() * them.length)]; return who && row.say ? { text: row.say[Math.floor(Math.random() * row.say.length)].replace('{đội}', TEAMS[team]?.name), who: who.c } : null;
     },
     hear(f) { play = f; }, // who plays the sounds they make: f(kind)
     // dt seconds on; most: how many the machine can show

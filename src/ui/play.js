@@ -63,7 +63,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
   // few times a second. Words that once took a second row keep it, or the picture would nod with every turn.
   function taken(r, dt) {
     if ((r.lookT = (r.lookT || 0) - dt) <= 0) {
-      r.lookT = 0.3; const low = (r.me ? [] : [$('#play .act-row'), $('#result')]).map((e) => e.getBoundingClientRect()).find((b) => b.height), right = low?.left >= innerWidth / 2;
+      r.lookT = 0.3; const low = (r.me ? [] : [$('#play .act-row'), $('#result')]).map((e) => e.getBoundingClientRect()).find((b) => b.height), right = low?.left >= innerWidth / 2; r.edge = right ? low.left : innerWidth; $('#play').style.setProperty('--low', `${low && !right ? innerHeight - low.top : 0}px`);
       r.want = [Math.max(r.want?.[0] || 0, $('#play .hud').getBoundingClientRect().bottom / innerHeight), low && !right ? 1 - low.top / innerHeight : 0, right ? 1 - low.left / innerWidth : 0]; r.now ||= r.want;
     }
     r.now = r.now.map((v, i) => v + (r.want[i] - v) * Math.min(1, dt * 6)); r.view.clear?.(...r.now);
@@ -85,7 +85,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
   function crowd(r, s, dt) {
     r.t += dt; if (!r.yard) return; if (!r.view.busy?.() && !r.intro) for (const [what, team] of watch(r.seen, s)) hear(r, r.yard.cheer(what, team), what === 'won');
     const at = r.said && r.t < r.said.until ? r.yard.words(r.said.who) : null; shout.hidden = !at?.visible; if (shout.hidden) return;
-    const half = shout.offsetWidth / 2 + 6, low = $('#play .hud').offsetHeight + shout.offsetHeight + 16; shout.style.transform = `translate(${Math.max(half, Math.min(innerWidth - half, at.x))}px, ${Math.max(low, at.y)}px) translate(-50%, -100%)`;
+    const half = shout.offsetWidth / 2 + 6, low = $('#play .hud').offsetHeight + shout.offsetHeight + 16; shout.style.transform = `translate(${Math.max(half, Math.min((r.edge ?? innerWidth) - half, at.x))}px, ${Math.max(low, at.y)}px) translate(-50%, -100%)`;
   }
 
   // How to play: a card before each real-time game. A local match waits for Bắt đầu; an online room can't be paused.

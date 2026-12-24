@@ -118,6 +118,7 @@ export function wallPosts(p) {
     postsAlong(p, -hw, -hd, hw, -hd, out); postsAlong(p, -hw, -hd, -hw, hd, out); postsAlong(p, hw, -hd, hw, hd, out);
     postsAlong(p, -hw, hd, -0.9, hd, out); postsAlong(p, 0.9, hd, hw, hd, out); return out;
   }
+  if (p.kind === 'bridge') { for (const k of [-1, 1]) postsAlong(p, -4.4, k * 2.1, 4.4, k * 2.1, out); return out.map((o) => ({ ...o, kind: 'rail' })); } // a rail on both sides
   if (p.kind === 'stage') { // up by the steps in front, and nowhere else over the edge
     postsAlong(p, -3.4, -2.4, 3.4, -2.4, out); for (const k of [-1, 1]) { postsAlong(p, k * 3.4, -2.4, k * 3.4, 2.4, out); postsAlong(p, k * 3.4, 2.4, k * 1.5, 2.4, out); }
     return out;
@@ -141,7 +142,7 @@ const row = (w, d) => { const r = Math.min(0.3, w, d), spread = (half, gap) => {
 export const FOOT = { 'ban-ghe': row(1.6, 0.55), 'chong-tre': row(1.1, 0.65), 'ban-tho': row(0.95, 0.4), 'binh-hoa': row(0.25, 0.25) };
 const FURNISHED = { house: [[row(1.25, 0.9), -1.75, -1.15], [row(1.2, 0.3), 1.75, -1.75], [row(0.6, 0.25), 2.3, 0.2]], dinh: [[row(1.8, 0.7), 0, -2.75], [row(0.55, 0.5), 3.9, -2]],
   school: [-3, 0, 3].flatMap((x) => [0.4, -0.8].map((z) => [row(0.6, 0.25), x, z])),
-  chong: [[row(1, 0.5), 0, 0]], bench: [[row(1, 0.5), 0, 0]], swing: [-1.2, 1.2].map((x) => [[-0.6, -0.3, 0, 0.3, 0.6].map((z) => [0, z, 0.12]), x, 0]) }; // and what stands outdoors on legs of its own
+  boat: [[[-1.4, -0.7, 0, 0.7, 1.4].map((z) => [0, z, 0.6]), 0, 0]], chong: [[row(1, 0.5), 0, 0]], bench: [[row(1, 0.5), 0, 0]], swing: [-1.2, 1.2].map((x) => [[-0.6, -0.3, 0, 0.3, 0.6].map((z) => [0, z, 0.12]), x, 0]) }; // and what stands outdoors on legs of its own
 const things = (p, list) => list.flatMap(([foot, x, z, turn = 0]) => foot.map(([a, b, r]) => ({ kind: WALLED[p.kind] ? 'thing' : p.kind, ...world(p, x + a * Math.cos(turn) + b * Math.sin(turn), z - a * Math.sin(turn) + b * Math.cos(turn)), r, thin: true, of: PROPS.indexOf(p) })));
 // Everything you can stand on, once, in its own frame: [x from, to, z from, to, height]. With two more, a slope: the height
 // at the far edge, and along which side it runs. You, the villagers and the ring at your feet all read it through groundY.
@@ -152,10 +153,11 @@ export const FLOORS = {
 };
 FLOORS.home = FLOORS.house;
 const stands = [...PROPS, ...SPOTS].filter((p) => FLOORS[p.kind]);
+// The floor over the ground at a point: { kind, y }, or null
 function floorAt(x, z) {
   for (const p of stands) {
     if (Math.abs(x - p.x) > 9 || Math.abs(z - p.z) > 9) continue; const q = local(p, x, z);
-    for (const [x0, x1, z0, z1, y, to, along] of FLOORS[p.kind]) if (q.x >= x0 && q.x <= x1 && q.z >= z0 && q.z <= z1) return along ? y + (to - y) * (along === 'x' ? (q.x - x0) / (x1 - x0) : (q.z - z0) / (z1 - z0)) : y;
+    for (const [x0, x1, z0, z1, y, to, along] of FLOORS[p.kind]) if (q.x >= x0 && q.x <= x1 && q.z >= z0 && q.z <= z1) return { kind: p.kind, y: along ? y + (to - y) * (along === 'x' ? (q.x - x0) / (x1 - x0) : (q.z - z0) / (z1 - z0)) : y };
   }
   return null;
 }
@@ -167,7 +169,7 @@ export const bedSide = (P) => (PROPS.filter((q) => q.kind === 'house').indexOf(P
 // y: how far your feet are from the ground's level there; pace: how fast you get on; soft: what grows there goes flat under you.
 export const SOIL = {
   plank: { y: 0.31 }, bank: { y: 0.26 }, // earth banks between the paddies and along the water
-  deep: { y: -0.45, pace: 0.55, water: true }, shallow: { y: -0.45, pace: 0.55, water: true }, // over your head: swim; up to the waist: wade
+  deep: { y: -0.45, pace: 0.55, water: true }, shallow: { y: -0.2, pace: 0.55, water: true }, // over your head: swim; up to the knees: wade
   bed: { y: 0.13, pace: 0.6, soft: true }, rice: { y: 0, pace: 0.65, soft: true }, mud: { y: 0, pace: 0.65 },
 };
 // Upright rectangles (hw, hd: half sizes, rot) and discs (r); the first one that holds a point has it. c: its colour, when it is a plain block.
@@ -198,9 +200,10 @@ export const PLANTED = PATCHES.flatMap((p) => {
   return out;
 });
 const patchAt = (x, z) => PATCHES.find((p) => { if (p.r) return Math.hypot(x - p.x, z - p.z) < p.r; const m = p.hw + p.hd; if (Math.abs(x - p.x) > m || Math.abs(z - p.z) > m) return false; const q = p.rot ? local(p, x, z) : { x: x - p.x, z: z - p.z }; return Math.abs(q.x) < p.hw && Math.abs(q.z) < p.hd; }) || null;
-export const soilAt = (x, z) => (floorAt(x, z) === null ? patchAt(x, z) : null); // the patch your feet are on, if any: not when a floor carries you over it
+// swim: you are in the water already, so what stands over it does not carry you: you go under the bridge, not up on it
+export const soilAt = (x, z, swim = false) => (swim || !floorAt(x, z) ? patchAt(x, z) : null); // the patch your feet are on, if any: not when a floor carries you over it
 const level = (p) => (p ? p.y ?? SOIL[p.kind].y : 0);
-export const groundY = (x, z) => floorAt(x, z) ?? level(patchAt(x, z)); // how high your feet are, everywhere
+export const groundY = (x, z, swim = false) => { const f = floorAt(x, z); return f && !swim ? f.y : level(patchAt(x, z)) - (f ? 0.4 : 0); }; // how high your feet are, everywhere; lower down when you dive under a floor
 // How the ground lies under a ring 1.4 m wide: its middle height and how steeply it rises along x and z, so on a flight of
 // steps the ring lies on them and does not cut into them
 export function groundLie(x, z) {
@@ -281,18 +284,33 @@ export const ANNOUNCEMENTS = [
   'Chợ phiên sáng mai có kẹo kéo, bánh ít, bà con nhớ ghé!',
 ];
 
+// Whoever is on their way stops for you when you stand in front of them, and goes on when the way is free: their day stands
+// still meanwhile. late: by how many seconds, waits: who waits just now.
+const late = new Map(), waits = new Set(), dayOf = (n, t) => Math.max(0, t - (late.get(n.id) || 0));
+export const inFront = (n) => BODY * 2 + 0.5 + (n.buffalo ? 3.9 : n.bicycle ? 0.9 : 0); // how far ahead they look: the buffalo and the front wheel go before them
+export function makeWay(p, t, dt) { // returns who has just stopped
+  const out = [];
+  for (const n of NPCS) {
+    if (n.move.type === 'still' || !activity(n, t).busy && n.activity) { waits.delete(n.id); continue; }
+    const q = npcPos(n, t), dx = p.x - q.x, dz = p.z - q.z, s = Math.sin(q.face), c = Math.cos(q.face), ahead = dx * s + dz * c, aside = Math.abs(dx * c - dz * s);
+    if (!(ahead > 0 && ahead < inFront(n) && aside < BODY * 2)) { waits.delete(n.id); continue; }
+    if (!waits.has(n.id)) out.push(n.id); waits.add(n.id); late.set(n.id, (late.get(n.id) || 0) + dt);
+  }
+  return out;
+}
+
 // Busy/free cycle. Returns { busy, left } where left is seconds until free.
 export function activity(npc, t) {
   const a = npc.activity;
   if (!a) return { busy: false, left: 0 };
-  const c = (t + (a.offset || 0)) % (a.busy + a.free);
+  const c = (dayOf(npc, t) + (a.offset || 0)) % (a.busy + a.free);
   return c < a.busy ? { busy: true, left: a.busy - c } : { busy: false, left: 0 };
 }
 
 // Moving villagers only move while busy; on their break they stop where they are.
 function workTime(npc, t) {
   const a = npc.activity;
-  if (!a) return t;
+  t = dayOf(npc, t); if (!a) return t;
   const cyc = a.busy + a.free, k = t + (a.offset || 0), n = Math.floor(k / cyc);
   return n * a.busy + Math.min(k - n * cyc, a.busy);
 }
@@ -310,7 +328,7 @@ export function npcPos(npc, t) {
   return { x: m.ax + (m.bx - m.ax) * k, z: m.az + (m.bz - m.az) * k, face: Math.atan2((m.bx - m.ax) * dir, (m.bz - m.az) * dir) };
 }
 
-export const isMoving = (npc, t) => npc.move.type !== 'still' && (!npc.activity || activity(npc, t).busy);
+export const isMoving = (npc, t) => !waits.has(npc.id) && npc.move.type !== 'still' && (!npc.activity || activity(npc, t).busy);
 
 const HAT = 1.0;
 const ROPE = 2.6; // radius of the turning rope around the jumper
@@ -404,6 +422,11 @@ export function furnish(P, decor) {
 }
 
 // How fast you can go now, m/s: slow in water and among crops, quick on the buffalo.
+// Somebody at another place, standing (or in the water) there and nothing else
+export const placeAt = (p, x, z, swim = false) => { const on = soilAt(x, z, swim)?.kind ?? null; return { ...p, x, z, vx: 0, vz: 0, kx: 0, kz: 0, air: null, up: null, on, swim: on === 'deep', wade: on === 'shallow' }; };
+// Where you cannot go for what you do: the buffalo not into the river nor under a roof, a swimmer not into the bank a bridge stands on
+const shut = (p, x, z) => (p.ride ? soilAt(x, z)?.kind === 'deep' || ROOFED.has(floorAt(x, z)?.kind) : !!p.swim && floorAt(x, z)?.kind === 'bridge' && soilAt(x, z, true)?.kind !== 'deep');
+const ROOFED = new Set([...Object.keys(WALLED), 'stage']);
 export const topSpeed = (p) => (p.sprint ? SPRINT : SPEED) * (SOIL[p.on]?.pace ?? 1) * (p.ride ? 1.5 : 1);
 
 // p.hop: jump now. While in the air p.air is how high your feet are and p.up how fast they rise. p.on: the ground under you
@@ -420,7 +443,7 @@ export function stepPlayer(p, mx, mz, dt, t = 0) {
   q.kx = (q.kx || 0) * Math.max(0, 1 - dt * 5); q.kz = (q.kz || 0) * Math.max(0, 1 - dt * 5);
   const d0 = Math.hypot(q.x, q.z);
   if (d0 > RADIUS) { q.x *= RADIUS / d0; q.z *= RADIUS / d0; } // the shore first, so the bamboo ring can still push you off it
-  for (const o of solidNear(q.x, q.z)) if (pushOut(q, o.x, o.z, o.r + (o.thin ? WALL_GAP : HAT))) into(o); // hat brim is ~1 wide, keep it clear of trunks; walls with doors only push the body
+  for (const o of solidNear(q.x, q.z)) if (!(p.swim && o.kind === 'rail') && pushOut(q, o.x, o.z, o.r + (o.thin ? WALL_GAP : HAT))) into(o); // hat brim is ~1 wide, keep it clear of trunks; walls with doors only push the body
   for (const n of NPCS) {
     const s = npcPos(n, t);
     if (n.jump && activity(n, t).busy && Math.hypot(q.x - s.x, q.z - s.z) < ROPE) {
@@ -434,9 +457,9 @@ export function stepPlayer(p, mx, mz, dt, t = 0) {
   }
   const d = Math.hypot(q.x, q.z);
   if (d > RADIUS) { q.x *= RADIUS / d; q.z *= RADIUS / d; }
+  if (shut(p, q.x, q.z)) { if (!shut(p, q.x, p.z)) q.z = p.z; else if (!shut(p, p.x, q.z)) q.x = p.x; else { q.x = p.x; q.z = p.z; } } // along it, where that is free
   if (q.air != null) { q.up -= JUMP.fall * dt; q.air += q.up * dt; if (q.up < 0 && q.air <= Math.max(0, groundY(q.x, q.z))) q.air = q.up = null; }
-  q.on = q.air == null ? soilAt(q.x, q.z)?.kind ?? null : null;
-  if (q.on === 'deep' && q.ride) { q.x = p.x; q.z = p.z; q.on = p.on; } // a buffalo will not go into the river
+  q.on = q.air == null ? (p.swim && soilAt(q.x, q.z, true)?.kind === 'deep' ? 'deep' : soilAt(q.x, q.z)?.kind ?? null) : null;
   q.swim = q.on === 'deep'; q.wade = q.on === 'shallow';
   return { p: q, event };
 }

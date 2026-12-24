@@ -3,7 +3,7 @@
 //   button  the one big button of a real-time game
 //   steps   the card before a real-time game starts
 // walking about the yard while the game goes on without you, and once you do
-export const ABOUT = { seat: 'Chờ bạn cờ đi thì đứng dậy dạo quanh sân một vòng cũng được', off: 'Rảnh tay thì đi một vòng quanh sân: kéo cần, hoặc <kbd>W A S D</kbd>', on: 'Dạo quanh sân, ghé bà con cổ vũ<kbd> · phím cách: nhảy · Enter: về chỗ</kbd>' };
+export const ABOUT = { seat: 'Chờ bạn cờ đi thì đứng dậy dạo quanh sân một vòng cũng được', off: 'Rảnh tay thì đi một vòng quanh sân: kéo cần<kbd> hoặc W A S D</kbd>', on: 'Dạo quanh sân, ghé bà con cổ vũ<kbd> · phím cách: nhảy · Enter: về chỗ</kbd>' };
 export const HOW_TO = {
   caro: { hint: 'Chạm ô trống để đặt quân' },
   'o-an-quan': { hint: 'Chạm một ô của bạn, rồi chọn Rải trái hoặc Rải phải', hint3d: 'Nhấn ô của bạn để bốc sỏi, đưa tay sang trái hoặc phải, rồi rải theo ô sáng' },

@@ -27,12 +27,25 @@ export const ANSWERS = [
   { on: 'bump', who: 'kid', within: 3, act: 'dodge', cool: 5, say: ['Ui da! Đụng trúng em rồi!', 'Chơi đuổi bắt hả?'] },
   { on: 'bump', who: 'old', within: 3, act: 'dodge', cool: 5, say: ['Đi đứng cẩn thận chút con.', 'Từ từ thôi cháu, ông bà già rồi!'] },
   { on: 'bump', who: 'any', within: 3, act: 'dodge', cool: 5, say: ['Ấy, đụng nhau rồi!', 'Xin lỗi nghen, để tui né qua.'] },
+  { on: 'block', who: 'chu-tu', within: 6, act: 'wave', cool: 12, say: ['Reng reng! Cho chú qua với con ơi!', 'Nhường đường cho chú đi giao báo chút nghen!'] }, // you stand in their way
+  { on: 'block', who: 'ong-bay', within: 8, act: 'wave', cool: 12, say: ['Tránh cho trâu nó qua con ơi!'] },
+  { on: 'block', who: 'any', within: 6, act: 'wave', cool: 12, say: ['Cho tui đi nhờ chút nghen!', 'Tránh giùm chút xíu nghen!'] },
   { on: 'near', who: 'kid', within: 4.5, act: 'wave', cool: 60, say: ['Anh chị ơi, chơi với tụi em đi!', 'A, tới rồi kìa!'] },
   { on: 'near', who: 'old', within: 4.5, act: 'yes', cool: 60, say: ['Khỏe hông cháu?', 'Cháu đi đâu đó?', 'Ghé chơi hả cháu?'] },
   { on: 'near', who: 'any', within: 4.5, act: 'wave', cool: 60, say: ['Đi đâu đó?', 'Ghé chơi nè!', 'Bữa nay rảnh hả?'] },
   { on: 'won', who: 'any', within: 40, act: 'cheer', cool: 1, crowd: 6, say: ['Thắng rồi! Giỏi quá!', 'Coi mà đã con mắt luôn!', 'Làng mình có cao thủ rồi!'] },
   { on: 'lost', who: 'any', within: 40, act: 'clap', cool: 1, crowd: 3, say: ['Thua keo này ta bày keo khác!', 'Chơi vậy là hay rồi, làm ván nữa đi!'] },
 ];
+// ---- what they say of their own accord ---- each line once in `again` seconds, whoever says it; a person waits `rest` seconds before the next
+export const TALK = { again: 180, rest: 14, pause: [5, 4],
+  kid: ['Chiều nay thả diều hông?', 'Má dặn về trước lúc nấu cơm.', 'Nãy em thấy con chuồn chuồn bự lắm!', 'Đố anh chị cây gì cao nhất làng?', 'Mai được nghỉ học, đã ghê!', 'Em mới tập bơi được một khúc rồi đó.', 'Ai chơi năm mười hông?', 'Trên đình có ổ chim sẻ kìa!'],
+  old: ['Trời này chắc chiều có mưa.', 'Hồi xưa cây đa này nhỏ xíu hà.', 'Đêm qua ếch kêu râm ran.', 'Sắp tới hội làng rồi đó con.', 'Uống miếng trà cho ấm bụng.', 'Tụi nhỏ bây giờ lanh ghê.', 'Lúa trổ đều vầy là được mùa.', 'Đi đâu cũng nhớ về ăn cơm nghen.'],
+  any: ['Bữa nay chợ đông dữ!', 'Nước sông bữa nay trong ghê.', 'Rau muống nhà tui lên xanh mướt.', 'Hôm nào rảnh ghé nhà chơi nghen!', 'Gió mát quá, muốn ngủ luôn.', 'Nghe nói tối nay có hát quan họ đó.', 'Cá dưới sông dạo này nhiều lắm.', 'Làm lẹ còn về nấu cơm nữa.'] };
+// Their own lines only when they have time for you; '' when everything has been said lately.
+export function chat(R, n, t, rand = Math.random) {
+  if (t < (R.spoke[n.id] || 0)) return ''; const fresh = [...(activity(n, t).busy ? [] : n.lines), ...TALK[KIND_OF[n.id]]].filter((l) => !(t < R.said[l])); if (!fresh.length) return '';
+  const line = fresh[Math.floor(rand() * fresh.length)]; R.said[line] = t + TALK.again; R.spoke[n.id] = t + TALK.rest; return line;
+}
 // ---- things you walk into ---- shake: how far it rocks; sound: ui/sound.js
 export const THINGS = {
   haystack: { shake: 0.5, sound: 'rustle' }, dua: { shake: 0.35, sound: 'rustle' }, tron: { shake: 0.5, sound: 'rustle' }, 'fruit-tree': { shake: 0.5, sound: 'rustle' }, banyan: { shake: 0.2, sound: 'rustle' }, bui: { shake: 1.6, sound: 'rustle' },
@@ -58,7 +71,7 @@ export const KIND_OF = Object.fromEntries(NPCS.map((n) => [n.id, kind(n)]));
 const order = (row, n) => (row.who === n.id ? 0 : row.who === KIND_OF[n.id] && row.who !== 'any' ? 1 : row.who === 'any' ? 2 : 9);
 
 // cool: who has just answered to what, until when; quiet: nobody speaks before then, so the village never talks all at once, but for who scolds you: that cannot wait
-export const newReactions = () => ({ cool: {}, quiet: 0, was: null, beside: {} });
+export const newReactions = () => ({ cool: {}, quiet: 0, was: null, beside: {}, said: {}, spoke: {} });
 // Something happened at p. Returns who answers: [{ id, say, act }], the first one speaks; or { house, say } for a voice from indoors.
 export function answer(R, on, p, t, rand = Math.random, only = null) {
   const near = NPCS.filter((n) => !only || n.id === only).map((n) => { const q = npcPos(n, t); return { n, d: Math.hypot(q.x - p.x, q.z - p.z) }; }).sort((a, b) => a.d - b.d), out = [];

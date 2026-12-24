@@ -1,7 +1,7 @@
 // The yard while a game is on: who stands round it and cheers, and where you may walk when the game leaves you free. The games'
 // own rules know nothing of this: it only reads what they show (a snapshot), so it can never spoil a match, here or online.
 // Places are metres from the yard's middle (village.js GREEN), you playing towards -z. The Godot build reads the same tables.
-import { NPCS, GREEN, npcPos, walk } from './village.js';
+import { NPCS, GREEN, BODY, npcPos, walk } from './village.js';
 import { MARGIN } from './arena.js';
 
 // ---- who cheers ---- seats: [x, z], the first half for team 1, the rest for team 2; drum: the big drum and whoever beats it stand there
@@ -29,7 +29,7 @@ export const CHEERS = [
   { on: 'slip', side: 'all', act: 'jump', secs: 0.8, say: ['Ui, trượt chân rồi!', 'Đứng dậy, kéo tiếp!'] },
   { on: 'out', side: 'all', act: 'jump', secs: 0.8, say: ['Vướng dây rồi!', 'Úi chà, mất một người!'] },
   { on: 'round', side: 'all', act: 'clap', secs: 1.5, drum: 2, say: ['Đều quá, đều quá!', 'Chưa ai chịu thua hết!'] },
-  { on: 'won', side: 'own', act: 'cheer', secs: 6, drum: 6, sound: 'cheer', say: ['Thắng rồi! Thắng rồi!', 'Làng mình giỏi quá!'] },
+  { on: 'won', side: 'own', act: 'cheer', secs: 6, drum: 6, sound: 'cheer', say: ['Đội {đội} thắng rồi!', 'Hoan hô đội {đội}!'] },
   { on: 'draw', side: 'all', act: 'clap', secs: 4, drum: 3, say: ['Hai bên ngang tài ngang sức!'] },
   { on: 'visit', side: 'one', act: 'wave', secs: 1.6, say: ['Chơi hay lắm!', 'Cố lên nghen!', 'Bà con coi từ nãy giờ đó!'] }, // you come by while the game goes on without you
   { on: 'rest', side: 'all', act: 'clap', secs: 1.4, every: 5 },
@@ -68,7 +68,7 @@ export const INWAY = {
 // One step about the yard: the village's own walking (village.js), kept near the game and out of what stands in it. p in village places.
 export function roam(p, mx, mz, dt, t, game) {
   const [gx, gz] = GREEN[game], { p: q } = walk(p, mx, mz, dt, t), St = STANDS[game], push = (x, z, r) => { const dx = q.x - gx - x, dz = q.z - gz - z, d = Math.hypot(dx, dz) || 1e-3; if (d < r) { q.x = gx + x + dx / d * r; q.z = gz + z + dz / d * r; } };
-  for (const [x, z, r] of INWAY[game]) push(x, z, r + 0.3); for (const [x, z] of [...St.seats, St.drum]) push(x, z, 0.8);
+  for (const [x, z, r] of INWAY[game]) push(x, z, r + 0.3); for (const [x, z] of [...St.seats, St.drum]) push(x, z, BODY * 2); // as clear of each other as in the village
   const x = q.x - gx, z = q.z - gz, d = Math.hypot(x, z); if (d > REACH) { q.x = gx + x / d * REACH; q.z = gz + z / d * REACH; } return q;
 }
 export const START = { 'keo-co': [0, 2.4], 'nem-con': null, 'nhay-day': null, 'o-an-quan': [1.4, 4.6], 'co-ganh': [1.4, 5.4] }; // where you get up from, when the game does not show you standing

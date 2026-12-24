@@ -2,7 +2,7 @@ import { openSettings } from './settings.js';
 import { progress } from '../game/daily.js';
 // First screen: walk around the village, talk to villagers, Tí Lém opens Caro.
 import { createVillageView } from '../render/village3d.js';
-import { NPCS, PROPS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, walk, topSpeed, nearestNpc, activity, SPOTS, SPOT_RANGE } from '../game/village.js';
+import { NPCS, PROPS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, walk, makeWay, topSpeed, nearestNpc, activity, SPOTS, SPOT_RANGE } from '../game/village.js';
 import { drawMinimap } from '../render/minimap.js';
 import { keys, onKey, makeStick, steer, dragToTurn } from './input.js';
 import { GAMES } from '../core/modes.js';
@@ -10,11 +10,9 @@ import { createJobs } from './village-jobs.js';
 import { nextStep } from '../game/jobs.js';
 import { ITEMS, SHOP, OAQ_SET, SET_XU, hasOaqSet, pickStones, stoneWait, loadLife, saveLife, buy, sell, plant, nextSeed, harvest, plotState, fish, gift, matchDone } from '../game/life.js';
 import { sound, nextTrack, trackLabel } from './sound.js';
-import { ANIMALS, THINGS, newReactions, happened, answer, tread, BUFFALO } from '../game/react.js';
+import { ANIMALS, THINGS, newReactions, happened, answer, tread, chat, TALK, BUFFALO } from '../game/react.js';
 
 const GAME_NAME = Object.fromEntries(Object.entries(GAMES).map(([k, v]) => [k, v.name]));
-
-const pickLine = (n) => n.lines[Math.floor(Math.random() * n.lines.length)];
 
 export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   const root = document.querySelector('#village'), place = root.querySelector('#village-view');
@@ -52,7 +50,9 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     return seed ? `Gieo ${ITEMS[seed].name.toLowerCase()}` : 'Hết hạt, ra chợ mua nhé';
   }
 
+  let due = false; // pressed in the middle of a jump: it is done when you have landed
   actBtn.onclick = () => {
+    if (s.player.air != null) { due = true; return; }
     if (s.act) return s.act.run?.(); if (!spot && extra) return extra.run();
     if (spot && jobs.handles(spot)) return jobs.run(spot);
     if (!spot) return; const beside = { x: s.player.x, z: s.player.z, rot: Math.atan2(spot.x - s.player.x, spot.z - s.player.z) };
@@ -120,7 +120,8 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
 
   // Something happened to you, or because of you: whoever answers (game/react.js) says so and does so.
   s.happen = (what, more, to = null) => {
-    const p = s.player; for (const a of answer(R, what, { x: p.x, z: p.z, of: more }, s.t, Math.random, to)) {
+    const p = s.player; if (what === 'bed' && PROPS[more] === jobs.home()) what = 'plot'; // the bed of the house you live in is your own
+    for (const a of answer(R, what, { x: p.x, z: p.z, of: more }, s.t, Math.random, to)) {
       if (a.id) view.gesture(a.id, a.act); if (!a.say) continue;
       const n = a.id && NPCS.find((q) => q.id === a.id), P = PROPS[a.house], from = n ? { ...npcPos(n, s.t), y: 2.9 } : { x: P.x + Math.sin(P.rot || 0) * 2.5, z: P.z + Math.cos(P.rot || 0) * 2.5, y: 2.6 };
       if (!view.screenPos(from.x, from.y, from.z).visible) say('goi', `${n ? n.name : 'Chủ nhà'}: ${a.say}`, 3, { ...from, call: true }); else if (n) say(a.id, a.say, 3); else say('nha', a.say, 3, from); // somebody behind you is heard all the same, and named
@@ -148,7 +149,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     goal('talk');
     if (jobs.talk(n)) return; // singers sing back and forth, Ông Đồ makes poems with you
     if (n.game === 'o-an-quan' && !hasOaqSet(life)) say(n.id, `Chưa có sỏi thì chơi tạm bộ của bà. Nhặt đủ bộ riêng ở mấy đống sỏi ven đường với bờ sông, bà thưởng ${SET_XU} xu!`, 5);
-    else say(n.id, pickLine(n), 5);
+    else say(n.id, n.lines[(n.told = (n.told ?? -1) + 1) % n.lines.length], 5);
     if (n.game) after('talk', 1.2, () => onGame(n.game));
     if (n.shop) after('talk', 0.6, () => openBag(n));
   }
@@ -165,7 +166,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   quick.onclick = () => { goIn(); onMenu(); };
   root.querySelector('#menu-btn').onclick = onMenu;
   // Run: held (Shift), or pressed on and off on a phone. Jump: Space or the button; up a tree it lets you leap off.
-  const runBtn = root.querySelector('#run-btn'), hop = () => { if (s.act?.at.tree && s.lift > 0.3) { jobs.leap(); s.happen('leap'); } else if (s.seat) s.seat = null; else if (!s.act) s.player = { ...s.player, hop: true }; };
+  const runBtn = root.querySelector('#run-btn'), hop = () => { if (s.act?.at.tree && s.lift > 0.3) { jobs.leap(); s.happen('leap'); } else if (s.seat) jobs.stand(); else if (!s.act) s.player = { ...s.player, hop: true }; };
   const race = (on) => { s.race = on; runBtn.setAttribute('aria-pressed', on); }; runBtn.onclick = () => race(!s.race); root.querySelector('#jump-btn').onpointerdown = (e) => { e.preventDefault(); hop(); };
   onKey((e) => { // Space: jump. Enter: talk to who is near, else what the place offers; F: the place, whoever stands by
     if (!running || !active || s.intro || e.repeat || !['Space', 'Enter', 'KeyF'].includes(e.code)) return;
@@ -188,13 +189,14 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       if (s.keep && Math.hypot(raw[0] - s.keep.raw[0], raw[1] - s.keep.raw[1]) > 0.3) s.keep = null;
       let [mx, mz] = steer(view.view, stick, dt); s.yaw = s.keep ? s.keep.yaw : view.view.yaw; if (s.keep) [mx, mz] = steer({ yaw: s.keep.yaw }, stick, 0);
       const going = Math.hypot(mx, mz) > 0.05; if (going && !s.going && !s.keep) { view.settle(); [mx, mz] = steer(view.view, stick, 0); } s.going = going; // set off the way the picture shows; from then on your direction holds, whatever the camera does
-      if (s.act && going) jobs.drop();
+      if (s.act && going) jobs.drop(); if (s.seat && going) jobs.stand(); // to walk is to get up first
       if (s.moving && !s.player.swim && !s.player.wade && !s.player.ride && s.player.air == null && (stepT -= dt) <= 0) { sound('step', 0.25); stepT = s.player.sprint ? 0.26 : 0.36; }
       s.player.sprint = s.race || keys.has('ShiftLeft') || keys.has('ShiftRight');
-      const still = s.seat || s.act, step = still ? { p: { ...s.player, vx: 0, vz: 0 } } : walk(s.player, mx, mz, dt, s.t); // seated: the action button gets you up
+      const still = s.seat || s.act, step = still ? { p: { ...s.player, vx: 0, vz: 0 } } : walk(s.player, mx, mz, dt, s.t);
       s.player = step.p;
       const top = topSpeed(s.player); s.vel = { x: s.player.vx * top, z: s.player.vz * top }; s.speed = Math.hypot(s.vel.x, s.vel.z); s.moving = s.speed > 0.3; // m/s
       if (!still && !view.door.room) live(s.player);
+      if (!view.door.room && !s.seat && !s.act) for (const id of makeWay(s.player, s.t, dt)) s.happen('block', null, id);
       if ((s.player.wade || s.player.swim) && s.moving && (splashT -= dt) <= 0) { sound('splash', 0.35); splashT = 0.5; }
       if (step.event?.type === 'rope') { say(step.event.npc, 'Ui da! Dây đang quay mà, đợi tụi em nghỉ đã!', 2.5); say('me', 'Bị dây quất văng ra!', 1.5); view.shake(0.35); }
     }
@@ -209,6 +211,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     spot = s.intro || s.player.ride ? null : nearSpot(); // on the buffalo's back there is one thing to do: get off
     extra = s.intro || spot ? null : jobs.free();
     actBtn.hidden = !spot && !extra && !s.act; if (s.act) actBtn.textContent = s.act.run ? s.act.label : `${s.act.label || 'Đang làm'}… ${Math.ceil(s.act.seconds - s.act.t)}s`; else if (spot) actBtn.textContent = spotLabel(spot); else if (extra) actBtn.textContent = extra.label;
+    if (due && s.player.air == null) { due = false; if (!actBtn.hidden) actBtn.onclick(); }
     if (!s.intro) jobs.update(dt);
     if ((plotTimer -= dt) <= 0) { plotTimer = 1; jobs.refresh(); hint.textContent = nextStep(life).text; look(); view.updatePlots((id) => { const sp = SPOTS.find((x) => x.id === id); return sp.kind === 'pile' || sp.kind === 'big' ? { stage: stoneWait(life, sp, clock()) ? 'gone' : 'ready' } : plotState(life, id, clock()); }); }
     if (near) {
@@ -226,9 +229,8 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     if (s.t > nextChat) {
       // someone near the player says something
       const near = NPCS.filter((n) => { const q = npcPos(n, s.t); return Math.hypot(q.x - s.player.x, q.z - s.player.z) < 30; });
-      const n = near[Math.floor(Math.random() * near.length)];
-      if (n) say(n.id, activity(n, s.t).busy ? `Đang ${n.activity.name}…` : pickLine(n), 3.5);
-      nextChat = s.t + 3 + Math.random() * 2;
+      const n = near[Math.floor(Math.random() * near.length)], line = n && chat(R, n, s.t); if (line) say(n.id, line, 3.5);
+      nextChat = s.t + TALK.pause[0] + Math.random() * TALK.pause[1];
     }
     if (s.t > nextLoa && Math.hypot(LOA.x - s.player.x, LOA.z - s.player.z) < 45) { say('loa', ANNOUNCEMENTS[Math.floor(Math.random() * ANNOUNCEMENTS.length)], 6); nextLoa = s.t + 22; }
   }

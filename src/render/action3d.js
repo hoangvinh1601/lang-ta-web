@@ -59,22 +59,23 @@ function tug(scene, want) {
   for (let i = 0; i < SEGS; i++) { const m = part(new THREE.CylinderGeometry(0.06, 0.06, 1, 6), 0xd9b05a, 0, 1, 0); scene.add(m); segs.push(m); }
   const ribbon = part(new THREE.BoxGeometry(0.18, 0.55, 0.18), 0xeb4b3d, 0, 0.75, 0); scene.add(ribbon);
   for (const x of [-3, 0, 3]) { const l = part(new THREE.BoxGeometry(0.14, 0.03, 3.4), x ? 0xffffff : 0xffd54a, x, 0.06, 0); scene.add(l); }
-  const up = new THREE.Vector3(0, 1, 0), dir3 = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0), dir3 = new THREE.Vector3(); let over = null;
   return {
     dist: 10.5, height: 4.2, look: 1.0, z: 2,
     update(s, me, t, person) {
+      if (s.over) over ??= t; const fall = over === null ? 0 : Math.min(1, (t - over) * 1.6) ** 2; // it is over: they let go, and the rope drops
       const S = s.s, ten = S.tension || 0, side = { 1: 0, 2: 0 }, hands = {};
       for (const p of s.players) {
         const k = side[p.team]++, dir = p.team === 1 ? -1 : 1, c = person(p, me), st = S.p?.[p.id] || {};
-        const lean = 0.12 + ten * 0.4 + (st.brace ? 0.25 : 0) + (st.slip > 0 ? 0.6 : 0);
-        want(c, S.rope + dir * (1.7 + k * 1.25), st.slip > 0 ? -0.25 : st.brace ? -0.08 : 0, 0, dir < 0 ? Math.PI / 2 : -Math.PI / 2, 'holding-both', null, lean);
+        const lean = fall ? 0 : 0.12 + ten * 0.4 + (st.brace ? 0.25 : 0) + (st.slip > 0 ? 0.6 : 0);
+        want(c, S.rope + dir * (1.7 + k * 1.25), fall ? 0 : st.slip > 0 ? -0.25 : st.brace ? -0.08 : 0, fall ? 0.45 : 0, dir < 0 ? Math.PI / 2 : -Math.PI / 2, fall ? null : 'holding-both', null, lean);
         if (k === 0) hands[p.team] = S.rope + dir * 1.35;
       }
       const a = hands[1] ?? S.rope - 1.4, b = hands[2] ?? S.rope + 1.4, sag = 0.45 + (0.04 - 0.45) * ten, pts = [];
       for (let i = 0; i <= SEGS; i++) {
         const x = a - 6 + (b - a + 12) * (i / SEGS); let y = 0.76;
         if (x > a && x < b) { const v = (x - a) / (b - a); y -= sag * 4 * v * (1 - v); }
-        pts.push(new THREE.Vector3(x, y, 0));
+        pts.push(new THREE.Vector3(x, y + (0.07 - y) * fall, Math.sin(i * 0.9) * 0.12 * fall));
       }
       for (let i = 0; i < SEGS; i++) {
         const p0 = pts[i], p1 = pts[i + 1], m = segs[i];
@@ -82,7 +83,7 @@ function tug(scene, want) {
         m.quaternion.setFromUnitVectors(up, dir3.copy(p1).sub(p0).normalize());
       }
       const v = Math.min(1, Math.max(0, (S.rope - a) / Math.max(0.01, b - a)));
-      ribbon.position.set(S.rope, 0.76 - sag * 4 * v * (1 - v) - 0.25, 0);
+      ribbon.position.set(S.rope, (0.76 - sag * 4 * v * (1 - v) - 0.25) * (1 - fall) + 0.1 * fall, 0); ribbon.rotation.z = fall * 1.5;
     },
   };
 }
