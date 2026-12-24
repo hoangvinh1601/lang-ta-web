@@ -62,3 +62,15 @@ test('a duck stays in its pond and off you; the dog runs with you and goes home'
   const dog = { x: 0, z: 0, face: 0 }, home = { x: 1, z: 0 }; assert.ok(stepDog(dog, home, { x: 2, z: 0, race: true }, 20, 1 / 60)); for (let i = 0; i < 240; i++) stepDog(dog, home, { x: 2 + i * 0.05, z: 0, race: true }, 20 + i / 60, 1 / 60); assert.ok(Math.hypot(dog.x - 14, dog.z) < 3.5);
   for (let i = 0; i < 1200; i++) stepDog(dog, home, { x: 14, z: 0 }, 30 + i / 60, 1 / 60); assert.ok(Math.hypot(dog.x - 1, dog.z) < 0.6);
 });
+
+test('you sit on a thing, not in it: its height is the model’s, its legs stand in your way, nothing grows through it, and whoever sits there leaves you room', async () => {
+  const { readFileSync } = await import('node:fs'), V = await import('../src/game/village.js'), { USES } = await import('../src/game/react.js');
+  const top = (n) => { const g = JSON.parse(readFileSync(new URL(`../assets/models/vn/${n}.gltf`, import.meta.url))); return Math.max(...g.meshes.flatMap((m) => m.primitives.map((p) => g.accessors[p.attributes.POSITION].max[1]))); };
+  for (const kind of ['chong', 'bench']) assert.ok(Math.abs(USES[kind].top - top('chong-tre')) < 0.02, `${kind}: ${USES[kind].top}, model ${top('chong-tre')}`);
+  for (const P of V.PROPS.filter((p) => USES[p.kind]?.sit && p.kind !== 'boat')) {
+    assert.ok(V.COLLIDERS.some((c) => c.kind === P.kind && Math.hypot(c.x - P.x, c.z - P.z) < 1.5), `${P.kind}: you walk through it`);
+    for (const n of V.NATURE) assert.ok(Math.hypot(n.x - P.x, n.z - P.z) > 1.3 + (n.r || 0), `${n.kind} grows through the ${P.kind}`);
+  }
+  const b = V.PROPS.find((p) => p.kind === 'bench'), n = V.NPCS.find((q) => q.paper), q = V.npcPos(n, 0), dx = q.x - b.x, dz = q.z - b.z, along = dx * Math.cos(b.rot) - dz * Math.sin(b.rot), across = dx * Math.sin(b.rot) + dz * Math.cos(b.rot);
+  assert.ok(Math.abs(across) < 0.1 && Math.abs(along) < 0.8 && Math.abs(along - USES.bench.side) > 0.9, `the reader sits at ${along}, ${across} of the bench, you at ${USES.bench.side}`);
+});
