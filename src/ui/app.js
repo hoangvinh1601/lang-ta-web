@@ -81,7 +81,8 @@ function seg(name, options) {
 function openSetup(pvp) {
   const g = GAMES[pick.game], styled = g.arena || pick.style === 'team', levels = pick.game === 'keo-co' ? ['Dễ', 'Vừa', 'Khó'] : ['Dễ', 'Khó'];
   $('#setup-title').textContent = `${g.name} · ${styled ? STYLES[pick.style].name : pvp ? 'PK 1-1' : 'Đấu với máy'}`;
-  $('#pk-field').hidden = !styled; $('#size-field').hidden = pick.style !== 'team'; $('#view-field').hidden = styled || !!g.action;
+  $('#pk-field').hidden = $('#size-field').hidden = pick.style !== 'team'; // alone on your side, it is all yours
+  $('#view-field').hidden = styled || !!g.action;
   $('#level-field').hidden = $('#vs-bot').hidden = pvp; $('#online').open = pvp; $('#online').hidden = !serverAsked();
   pick.level = Math.min(pick.level, levels.length);
   seg('pk', Object.entries(PK));

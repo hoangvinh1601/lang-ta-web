@@ -73,10 +73,11 @@ for (const [size, width, height, touch] of SIZES) {
     const tag = size ? `${id}@${size}` : id; info.screens[tag] = { ui: await offScreen(page), ...(await page.evaluate(() => { const i = __drawn.renderer.info.render; return { draws: i.calls, tris: i.triangles }; })) };
     writeFileSync(`${out}/man-${tag}.png`, await page.screenshot({ animations: 'disabled' }));
   };
+  const aside = async (q) => { if (await page.locator('#more-btn').isVisible()) await page.click('#more-btn'); await page.click(q); }; // where the row is short, four buttons are behind "Thêm"
   await built(page); await note('mo-dau');
   await page.click('#enter'); await run(60); await note('lang');
-  await page.click('#avatar-btn'); await page.waitForTimeout(300); await run(5); await note('tao-nhan-vat'); await page.click('#creator .done');
-  await run(5); await page.click('#set-btn'); await note('cai-dat'); await page.keyboard.press('Escape');
+  await aside('#avatar-btn'); await page.waitForTimeout(300); await run(5); await note('tao-nhan-vat'); await page.click('#creator .done');
+  await run(5); await aside('#set-btn'); await note('cai-dat'); await page.keyboard.press('Escape');
   await page[touch ? 'tap' : 'click']('#menu-btn'); await run(5); await note('chon-tro'); // a finger again, after Escape
   let at = 45; const play = async (id, card, mode) => { // every match starts from its own fixed moment, whatever loaded late before it
     await page.click(`#game-cards button:nth-child(${card})`); await page.click(`#modes button:nth-child(${mode})`); if (id === 'san-caro') await note('chon-che-do');

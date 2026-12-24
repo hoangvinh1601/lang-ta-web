@@ -30,7 +30,7 @@ export function createVillageView(place) {
   const view = { yaw: Math.PI, firstPerson: false };
   const mount = buffalo(); mount.visible = false; scene.add(mount); // the buffalo you ride
   let targets = []; const gems = new THREE.Group(), gem = part(new THREE.OctahedronGeometry(0.6), 0xffb300); scene.add(gems); // over where you are sent (village-jobs.js)
-  function setTargets(list) { targets = list; while (gems.children.length < list.length) gems.add(gem.clone()); gems.children.forEach((g, i) => { g.visible = i < list.length; }); }
+  function setTargets(list) { targets = list; while (gems.children.length < list.length) gems.add(gem.clone()); gems.children.forEach((g, i) => { g.visible = i < list.length; g.scale.setScalar(list[i]?.size || 1); }); }
   let home = 'none'; // 'none' | 'building' | 'built' for the build plot
   function setHome(state) { if (state !== home) stage.redoShadows(); home = state; for (const k in live.home) live.home[k].visible = k === state; if (state === 'built') { const P = PROPS.find((p) => p.kind === 'build-plot'); if (P) { build(P); raise(P); } } }
   let mine = null; // your own house, with what you put in it: { P, decor }
@@ -139,7 +139,7 @@ export function createVillageView(place) {
     const team = s.act?.kind === 'plough' && pose('plough', s.act.at, s.act.t + AHEAD / ACTS.plough.speed); // the buffalo at the plough is further along the same furrow
     mount.visible = (!!s.player.ride || !!team) && !room; if (team) { mount.position.set(team.x, 0, team.z); mount.rotation.y = team.face; } else { mount.position.set(s.player.x, 0, s.player.z); mount.rotation.y = cam.face; }
     animateBuffalo(mount, s.moving || !!team); tickHerd(t);
-    targets.forEach((m, i) => { const q = m.who ? npcPos(m.who, t) : m, g = gems.children[i]; g.position.set(q.x, m.y + Math.sin(t * 3) * 0.3, q.z); g.rotation.y = t * 2; });
+    targets.forEach((m, i) => { const q = m.who ? npcPos(m.who, t) : m, g = gems.children[i]; g.position.set(q.x, m.y + Math.sin(t * 3) * 0.15, q.z); g.rotation.y = t * 2; });
     if (s.intro) {
       const a = t * 0.1;
       camera.position.set(Math.cos(a) * 46, 26, 10 + Math.sin(a) * 46);

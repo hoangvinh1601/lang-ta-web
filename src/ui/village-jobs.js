@@ -18,7 +18,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
   const drop = () => { const a = s.act; s.act = null; s.lift = 0; if (a?.done) say('me', 'Bỏ dở rồi, quay lại làm tiếp nha.', 2.5); };
   let leave = null; // what the open panel has running, to stop when it closes
   const close = () => { leave?.(); leave = null; box.hidden = true; box.innerHTML = ''; box.onclick = null; };
-  const open = (html) => { close(); box.innerHTML = html + '<button class="big" data-close>Đóng</button>'; box.hidden = false; };
+  const open = (html) => { close(); box.innerHTML = html + '<div class="foot"><button class="big" data-close>Đóng</button></div>'; box.hidden = false; };
   box.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) close(); });
 
   // ---- the action button ----
@@ -86,9 +86,9 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
     if ((a.t += dt) >= a.seconds) { s.act = null; s.lift = 0; if (a.done) { a.done(); save(); } }
   }
   // A gem stands over every place you are sent to, and on the map: the houses on your paper round, and what the line at the top
-  // says to do next. A place is { x, z, y }, y being how high the gem hangs; or { who, y }, over somebody's head.
+  // says to do next. A place is { x, z, y }, y being how high the gem hangs; or { who, y, size }, over somebody's head.
   let marks = [];
-  const find = (id) => { const who = NPCS.find((n) => n.id === id), p = id === 'home' ? homePlace() : SPOTS.find((q) => q.id === id); return who ? { who, y: 3.1 } : p && { x: p.x, z: p.z, y: id === 'home' ? 7 : 3.4 }; };
+  const find = (id) => { const who = NPCS.find((n) => n.id === id), p = id === 'home' ? homePlace() : SPOTS.find((q) => q.id === id); return who ? { who, y: 2.75, size: 0.7 } : p && { x: p.x, z: p.z, y: id === 'home' ? 7 : 3.4 }; };
   const targets = () => view.setTargets(marks = [...(life.route?.left || []).map((id) => ({ ...J.HOUSES.find((h) => h.id === id), y: 7 })), find(J.nextStep(life).at)].filter(Boolean));
   const homePlace = () => { const rent = life.home?.kind === 'rent'; return life.home && J.houseAt(life, rent ? 'rent' : 'build', clock()) === 'yours' ? PROPS.find((P) => (rent ? P.rent : P.kind === 'home')) : null; };
   const homeView = () => view.setHome({ building: 'building', yours: 'built' }[J.houseAt(life, 'build', clock())] || 'none');

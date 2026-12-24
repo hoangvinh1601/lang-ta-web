@@ -42,7 +42,7 @@ export function openSettings(box) {
     <textarea data-bug rows="3" placeholder="Bạn gặp lỗi gì? Đang làm gì thì bị?"></textarea>
     <div class="row"><button data-copy>Chép thông tin lỗi</button><button data-send>Gửi lên GitHub</button></div>
     <p class="hint-small">Báo lỗi trên GitHub thì ai cũng đọc được, đừng ghi tên thật hay số điện thoại. Gửi kèm: phiên bản, trình duyệt, ${errors.length} lỗi gần nhất, không có dữ liệu chơi của bạn.</p>
-    <div class="row"><button data-wipe>Xoá dữ liệu trên máy này</button><button class="big" data-close>Đóng</button></div>`;
+    <button data-wipe>Xoá dữ liệu trên máy này</button><div class="foot"><button class="big" data-close>Đóng</button></div>`;
   box.querySelector('select').value = guard.light ? 'thap' : settings.quality; // after lost graphics: choosing Cao tries again
   box.oninput = (e) => {
     const k = e.target.dataset.k; if (!k) return;

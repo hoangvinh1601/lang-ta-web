@@ -69,7 +69,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
     const { steps } = HOW_TO[game];
     howto.hidden = !steps;
     if (!steps) return;
-    howto.innerHTML = `<h3>Cách chơi ${GAMES[game].name}</h3><ol>${steps.map((x) => `<li>${x}</li>`).join('')}</ol><button class="big">Bắt đầu</button>`;
+    howto.innerHTML = `<h3>Cách chơi ${GAMES[game].name}</h3><ol>${steps.map((x) => `<li>${x}</li>`).join('')}</ol><div class="foot"><button class="big">Bắt đầu</button></div>`;
     howto.querySelector('button').onclick = begin;
   }
   function begin() { howto.hidden = true; if (run) run.intro = false; }
@@ -146,7 +146,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
   function result(r, s, me) {
     const box = $('#result');
     onDone(!!me && s.winner === me.team);
-    box.innerHTML = `${resultHtml(s, me)}<div class="row"><button class="big" id="again">Chơi lại</button><button id="home-btn">Về làng</button></div>`;
+    box.innerHTML = `${resultHtml(s, me)}<div class="foot"><button class="big" id="again">Chơi lại</button><button id="home-btn">Về làng</button></div>`;
     box.hidden = false;
     $('#again').onclick = r.again || stop;
     $('#home-btn').onclick = stop;

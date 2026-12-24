@@ -83,7 +83,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
         + (friend ? `<button data-gift="${k}">Tặng ${friend.name}</button>` : '') + '</div>').join('') : '<p>Túi đang trống.</p>')
       + (atMarket ? `<h3>Chợ của Cô Lan</h3>${SHOP.map((k) => `<div class="row item"><span>${ITEMS[k].name}</span><button data-buy="${k}">Mua ${ITEMS[k].price} xu</button></div>`).join('')}` : '')
       + (!atMarket && !friend ? '<p class="hint-small">Lại gần Cô Lan ở chợ để mua bán, lại gần dân làng để tặng quà.</p>' : '')
-      + '<button class="big" data-close>Đóng</button>';
+      + '<div class="foot"><button class="big" data-close>Đóng</button></div>';
     bagBox.hidden = false;
   }
   bagBox.onclick = (e) => {
@@ -99,17 +99,17 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   // one panel at a time: any top button or Escape closes the open ones first
   const closePanels = () => { root.querySelectorAll('#bag, #settings').forEach((el) => { el.hidden = true; }); jobs.close(); };
   root.querySelector('.row').addEventListener('click', closePanels, true);
-  onKey((e) => { if (e.code === 'Escape') closePanels(); });
+  onKey((e) => { if (e.code === 'Escape') { closePanels(); aside(false); } });
   root.querySelector('#bag-btn').onclick = () => openBag(near);
   root.querySelector('#set-btn').onclick = () => openSettings(root.querySelector('#settings'));
   const jobs = createJobs({ root, s, life, say, save, goal, view, clock });
-  if (at) window.langta = { s, life, jobs, save, view }; // test hook, only with ?at=x,z
+  if (at) window.langta = { s, life, jobs, save, say, view }; // test hook, only with ?at=x,z
   root.querySelector('#jobs-btn').onclick = () => jobs.list();
   // camera: third person (default) or first person; V on the keyboard does the same
   const camBtn = root.querySelector('#cam-btn');
   const toggleCam = () => { view.view.firstPerson = !view.view.firstPerson; camBtn.textContent = `Góc nhìn: ${view.view.firstPerson ? 'thứ 1' : 'thứ 3'}`; };
   camBtn.onclick = toggleCam;
-  const musicBtn = root.querySelector('#music-btn'); musicBtn.textContent = trackLabel(); musicBtn.onclick = () => { musicBtn.textContent = nextTrack(); };
+  const musicBtn = root.querySelector('#music-btn'); musicBtn.textContent = trackLabel(); musicBtn.onclick = () => { musicBtn.textContent = nextTrack(); fit(); };
   onKey((e) => { if (running && active && !s.intro && e.code === 'KeyV') toggleCam(); });
   // minimap: tap to open the big map, tap again to close
   const mini = root.querySelector('#minimap');
@@ -137,9 +137,13 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   talkBtn.onclick = () => near && interact(near);
   const enter = root.querySelector('#enter'), quick = root.querySelector('#quick');
   view.opened.then(() => { enter.disabled = quick.disabled = false; enter.textContent = 'Vào làng'; });
-  enter.onclick = () => { s.intro = false; root.classList.remove('intro'); onEnter(); };
+  const goIn = () => { s.intro = false; root.classList.remove('intro'); fit(); };
+  enter.onclick = () => { goIn(); onEnter(); };
+  // the four at the side: in the row where it fits, else behind "Thêm"
+  const row = root.querySelector('.vhud .row'), side = root.querySelector('#side'), aside = (on) => side.classList.toggle('open', on);
+  root.querySelector('#more-btn').onclick = () => aside(true); side.onclick = (e) => { if (!e.target.closest('#cam-btn, #music-btn')) aside(false); };
   root.querySelector('#avatar-btn').onclick = onAvatar;
-  quick.onclick = () => { s.intro = false; root.classList.remove('intro'); onMenu(); };
+  quick.onclick = () => { goIn(); onMenu(); };
   root.querySelector('#menu-btn').onclick = onMenu;
   onKey((e) => { // Space, Enter: talk to who is near, else what the place offers; F: the place, whoever stands by
     if (!running || !active || s.intro || e.repeat || !['Space', 'Enter', 'KeyF'].includes(e.code)) return;
@@ -183,7 +187,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     extra = s.intro || spot ? null : jobs.free();
     actBtn.hidden = !spot && !extra && !s.act; if (s.act) actBtn.textContent = `${s.act.label || 'Đang làm'}… ${Math.ceil(s.act.seconds - s.act.t)}s`; else if (spot) actBtn.textContent = spotLabel(spot); else if (extra) actBtn.textContent = extra.label;
     if (!s.intro) jobs.update(dt);
-    if ((plotTimer -= dt) <= 0) { plotTimer = 1; jobs.refresh(); hint.textContent = nextStep(life).text; view.updatePlots((id) => { const sp = SPOTS.find((x) => x.id === id); return sp.kind === 'pile' || sp.kind === 'big' ? { stage: stoneWait(life, sp, clock()) ? 'gone' : 'ready' } : plotState(life, id, clock()); }); }
+    if ((plotTimer -= dt) <= 0) { plotTimer = 1; jobs.refresh(); hint.textContent = nextStep(life).text; look(); view.updatePlots((id) => { const sp = SPOTS.find((x) => x.id === id); return sp.kind === 'pile' || sp.kind === 'big' ? { stage: stoneWait(life, sp, clock()) ? 'gone' : 'ready' } : plotState(life, id, clock()); }); }
     if (near) {
       const a = activity(near, s.t);
       talkBtn.classList.toggle('waiting', a.busy);
@@ -222,7 +226,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       const text = a.busy ? `Đang ${n.activity.name} · ${Math.ceil(a.left)}s` : `${n.name} rảnh`;
       if (el.textContent !== text) { el.textContent = text; el.half = el.offsetWidth / 2; }
       // a name shows only whole: clear of the window's edges, the top buttons and the map
-      if (p.y < 96 || p.x < el.half + 4 || p.x > innerWidth - el.half - 4 || (p.y < mini.offsetTop + mini.offsetHeight + 24 && p.x + el.half > innerWidth - mini.offsetWidth - 16)) { el.hidden = true; continue; }
+      if (p.x < el.half + 4 || p.x > innerWidth - el.half - 4 || over.some((r) => p.y - 26 < r.bottom && p.y > r.top && p.x + el.half > r.left && p.x - el.half < r.right)) { el.hidden = true; continue; }
       for (const q of placed) if (Math.abs(q.x - p.x) < q.half + el.half + 4 && Math.abs(q.y - p.y) < 26) p.y = q.y - 26; // two side by side: one above the other
       placed.push({ x: p.x, y: p.y, half: el.half });
       el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
@@ -236,17 +240,20 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       const n = NPCS.find((x) => x.id === id), q = id === 'me' ? s.player : n ? npcPos(n, s.t) : LOA;
       const p = view.screenPos(q.x, id === 'me' ? 2.9 : n ? (n.bicycle ? 3.4 : 2.9) : 6.6, q.z);
       b.el.hidden = !p.visible;
-      const y = Math.max(p.y, 64 + b.el.offsetHeight), half = b.el.offsetWidth / 2 + 6, x = Math.max(half, Math.min(innerWidth - half, p.x)); // slides below the buttons at the top, and back in at the sides
+      const half = b.el.offsetWidth / 2 + 6, x = Math.max(half, Math.min(innerWidth - half, p.x)), y = Math.max(p.y, b.el.offsetHeight + 8 + Math.max(0, ...over.filter((r) => x + half > r.left && x - half < r.right).map((r) => r.bottom))); // slides below what is at the top, and back in at the sides
       b.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
     }
   }
 
-  const resize = () => view.resize(innerWidth, innerHeight);
+  let over = []; // what lies on the picture at the top: words over people keep clear of it
+  const look = () => { over = [row, hint, mini].map((e) => e.getBoundingClientRect()).filter((r) => r.width); };
+  const fit = () => { row.classList.remove('fold'); row.classList.toggle('fold', row.offsetHeight > row.firstChild.offsetHeight * 1.5); look(); };
+  const resize = () => { view.resize(innerWidth, innerHeight); fit(); };
   addEventListener('resize', resize);
   resize();
 
   return {
-    resume() { if (running) return; running = true; root.hidden = false; keys.clear(); last = 0; frame = requestAnimationFrame(tick); },
+    resume() { if (running) return; running = true; root.hidden = false; fit(); keys.clear(); last = 0; frame = requestAnimationFrame(tick); },
     pause() { running = false; cancelAnimationFrame(frame); root.hidden = true; },
     // false while a menu covers the village: it keeps living but ignores the player's keys
     setActive(on) { active = on; if (!on) { s.moving = false; soon.clear(); jobs.drop(); } },

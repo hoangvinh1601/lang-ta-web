@@ -48,7 +48,7 @@ check('gõ chữ vào ô báo lỗi thì chỉ là gõ chữ', {}, async (g) => 
 // ---------- where to go ----------
 check('người mới: có dấu trên đầu người được chỉ và trên bản đồ, cầm dọc đi thẳng từ cổng là gặp', { life: {}, where: [0, 46], size: [390, 844], touch: true }, async (g) => {
   const marks = () => g.page.evaluate(() => langta.jobs.marks().map((m) => m.who?.id || [m.x, m.z, m.y])), gems = () => g.page.evaluate(() => langta.view.gems.children.filter((g) => g.visible).map((g) => g.position.toArray())); await g.run(1.2);
-  is(await marks(), ['ti-lem'], 'đi tới'); const at = LEM.move, [[x, y, z]] = await gems(); is([x, z, y > 2.7 && y < 3.5], [at.x, at.z, true], 'dấu trên đầu');
+  is(await marks(), ['ti-lem'], 'đi tới'); const at = LEM.move, [[x, y, z]] = await gems(); is([x, z, y > 2.5 && y < 3], [at.x, at.z, true], 'dấu trên đầu');
   is(await g.page.evaluate(([x, z, R]) => { const c = document.querySelector('#minimap'), k = c.width / 2, s = c.width / (R * 2 + 8); return [...c.getContext('2d').getImageData(Math.round(k + x * s), Math.round(k + z * s), 1, 1).data].slice(0, 3); }, [at.x, at.z, RADIUS]), [255, 179, 0], 'dấu trên bản đồ');
   await g.page.keyboard.down('w'); let met = false; for (let i = 0; i < 80 && !met; i++) { await g.run(0.25); met = await g.shown('#talk') && /với Tí Lém/.test(await g.text('#talk')); } await g.page.keyboard.up('w'); is(met, true, 'đi thẳng thì có nút chơi với Tí Lém');
   const go = async (f) => { await g.page.evaluate(f); await g.run(1.2); return marks(); }; const spot = (id) => { const s = SPOTS.find((q) => q.id === id); return [[s.x, s.z, 3.4]]; };
@@ -197,6 +197,34 @@ for (const [name, size] of [['cầm dọc', [390, 844]], ['cầm ngang', [844, 3
     wrong.push(...bad); await g.press('#quit'); await g.press('#menu-btn');
   }
   if (wrong.length) throw new Error(wrong.join('; '));
+});
+// ---------- buttons a finger can hit, and see ----------
+for (const size of [[390, 844], [320, 568], [844, 390], [667, 375], [1280, 600]]) check(`màn ${size[0]}x${size[1]}: nút nào cũng đủ cao, nút chính luôn trong màn mà không phải cuộn, không che lời nói`, { life: { bag: { 'banh-bo': 1 } }, size, touch: true }, async (g) => {
+  const wrong = [], look = async (where, ...main) => {
+    await g.run(0.1); const { low, out } = await g.page.evaluate((main) => {
+      const seen = (e) => { const r = e.getBoundingClientRect(); if (!r.width) return null; const x = r.left + r.width / 2, hit = (y) => { const h = document.elementFromPoint(x, y); return h === e || e.contains(h); }; return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && hit(r.top + 6) && hit(r.bottom - 6); };
+      return { low: [...document.querySelectorAll('button')].filter((b) => b.offsetWidth && !b.closest('.tug-mini') && (b.offsetHeight < 44 || b.offsetWidth < 44)).map((b) => `${b.textContent || b.className} ${b.offsetWidth}x${b.offsetHeight}`), out: main.filter((q) => { const all = [...document.querySelectorAll(q)].filter((e) => e.offsetWidth); return !all.length || !all.every(seen); }) };
+    }, main); if (low.length || out.length) wrong.push(`${where}: nhỏ ${low.slice(0, 3)}, không thấy ${out}`);
+  };
+  const tap = async (q) => { await g.page.locator(q).first().scrollIntoViewIfNeeded(); await g.press(q); }, aside = async (q) => { if (await g.shown('#more-btn')) await g.press('#more-btn'); await g.press(q); };
+  await g.run(1.2); await look('làng', '.vhud .row > button', '#more-btn, #set-btn');
+  await g.page.evaluate(() => { langta.say('me', 'Một câu nói dài hai dòng ở ngay trên đầu người chơi.'); langta.view.view.yaw = Math.PI; }); await g.run(0.2);
+  const hid = await g.page.evaluate(() => { const b = [...document.querySelectorAll('.bubble')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()), over = [...document.querySelectorAll('.vhud .row > *, .vhud .hint, #minimap')].map((e) => e.getBoundingClientRect()); return b.filter((r) => over.some((o) => r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top)).length; }); if (hid) wrong.push('lời nói nằm sau nút');
+  if (await g.shown('#more-btn')) { await g.press('#more-btn'); await look('Thêm', '#side button'); await g.press('#less-btn'); }
+  await g.press('#bag-btn'); await look('túi', '#bag [data-close]'); await g.press('#jobs-btn'); await look('việc làng', '.jobbox [data-close]'); await g.press('.jobbox [data-close]'); await aside('#set-btn'); await look('cài đặt', '#settings [data-close]'); await g.page.keyboard.press('Escape');
+  await aside('#avatar-btn'); await look('nhân vật', '#creator .done'); await g.press('#creator .done');
+  await g.press('#menu-btn'); await look('trò chơi', '#game-cards button'); const n = await g.page.locator('#game-cards button').count();
+  for (let i = 0; i < n; i++) {
+    await tap(`#game-cards button:nth-child(${i + 1})`); await look(`cách chơi ${i}`, '#modes button'); await g.press('#modes button:not(.ghost) >> nth=-1'); await look(`chọn ${i}`, '#vs-bot'); if (i < n - 1) { await g.press('#setup .back'); await g.press('#home .back'); await g.press('#menu-btn'); }
+  }
+  await g.press('#setup .back'); await g.press('#home .back'); await g.press('#menu-btn'); await tap('#game-cards button:has-text("Kéo co")'); await g.press('#modes button:not(.ghost) >> nth=-1'); await tap('[data-name="teamSize"] button:has-text("4")'); await g.press('#vs-bot');
+  await g.until(() => !document.querySelector('#howto').hidden); await look('hướng dẫn', '#howto button'); await g.press('#howto button');
+  for (let i = 0; i < 120 && !(await g.shown('#result')); i++) await g.run(2); await look('kết quả 4 chọi 4', '#again', '#home-btn');
+  if (wrong.length) throw new Error(wrong.join(' | '));
+});
+check('chơi một mình một bên thì không hỏi ai hưởng điểm', {}, async (g) => {
+  await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Caro")'); const got = [];
+  for (const i of [1, 2, 3]) { await g.press(`#modes button:nth-child(${i})`); got.push(await g.shown('#pk-field')); await g.press('#setup .back'); } is(got, [false, false, true], 'đơn, đối kháng, đội');
 });
 check('bàn 3D: đầu ngón tay ở đúng chỗ đang trỏ', {}, async (g) => {
   await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Cờ gánh")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.until(() => document.querySelector('#turn').innerText);
