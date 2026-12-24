@@ -93,9 +93,9 @@ test('the buffalo stays outside: no house, school, đình or stage lets it in', 
 });
 test('whoever is on their way waits for you, never pushes you along, and goes on when you leave', () => {
   for (const n of V.NPCS.filter((q) => q.move.type !== 'still')) {
-    const t0 = 3, a = V.npcPos(n, t0), b = V.npcPos(n, t0 + 3 / (n.move.speed || 1)); let p = { x: b.x, z: b.z, face: 0 }; let told = 0, t = t0; if (V.groundY(b.x, b.z) < 0 || Math.hypot(a.x - b.x, a.z - b.z) < 1) continue;
-    p = steps(p, 0, 0, 0.1, t); const from = { ...p }; for (let i = 0; i < 600; i++) { t += 1 / 30; told += V.makeWay(p, t, 1 / 30).filter((id) => id === n.id).length; p = walk(p, 0, 0, 1 / 30, t).p; }
-    assert.ok(Math.hypot(p.x - from.x, p.z - from.z) < 0.8, `${n.id} pushed you ${Math.hypot(p.x - from.x, p.z - from.z)}`); assert.ok(told <= 2, `${n.id} ${told}`);
+    const t0 = 3, a = V.npcPos(n, t0), b = V.npcPos(n, t0 + 3 / (n.move.speed || 1)); let p = { x: b.x, z: b.z, face: 0 }; let t = t0; if (V.groundY(b.x, b.z) < 0 || Math.hypot(a.x - b.x, a.z - b.z) < 1) continue;
+    p = steps(p, 0, 0, 0.1, t); const from = { ...p }; for (let i = 0; i < 600; i++) { t += 1 / 30; V.makeWay(p, t, 1 / 30); p = walk(p, 0, 0, 1 / 30, t).p; }
+    assert.ok(Math.hypot(p.x - from.x, p.z - from.z) < 0.8, `${n.id} pushed you ${Math.hypot(p.x - from.x, p.z - from.z)}`);
     const q = V.npcPos(n, t); V.makeWay({ x: 0, z: 200 }, t, 1 / 30); assert.ok(!V.isMoving(n, t) || Math.hypot(V.npcPos(n, t + 1).x - q.x, V.npcPos(n, t + 1).z - q.z) > 0.2, `${n.id} goes on`);
   }
 });

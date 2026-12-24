@@ -169,7 +169,7 @@ export const bedSide = (P) => (PROPS.filter((q) => q.kind === 'house').indexOf(P
 // y: how far your feet are from the ground's level there; pace: how fast you get on; soft: what grows there goes flat under you.
 export const SOIL = {
   plank: { y: 0.31 }, bank: { y: 0.26 }, // earth banks between the paddies and along the water
-  deep: { y: -0.45, pace: 0.55, water: true }, shallow: { y: -0.2, pace: 0.55, water: true }, // over your head: swim; up to the knees: wade
+  deep: { y: -0.45, pace: 0.55, water: true }, shallow: { y: -0.1, pace: 0.55, water: true }, // over your head: swim; up to the knees: wade
   bed: { y: 0.13, pace: 0.6, soft: true }, rice: { y: 0, pace: 0.65, soft: true }, mud: { y: 0, pace: 0.65 },
 };
 // Upright rectangles (hw, hd: half sizes, rot) and discs (r); the first one that holds a point has it. c: its colour, when it is a plain block.
@@ -203,7 +203,7 @@ const patchAt = (x, z) => PATCHES.find((p) => { if (p.r) return Math.hypot(x - p
 // swim: you are in the water already, so what stands over it does not carry you: you go under the bridge, not up on it
 export const soilAt = (x, z, swim = false) => (swim || !floorAt(x, z) ? patchAt(x, z) : null); // the patch your feet are on, if any: not when a floor carries you over it
 const level = (p) => (p ? p.y ?? SOIL[p.kind].y : 0);
-export const groundY = (x, z, swim = false) => { const f = floorAt(x, z); return f && !swim ? f.y : level(patchAt(x, z)) - (f ? 0.4 : 0); }; // how high your feet are, everywhere; lower down when you dive under a floor
+export const groundY = (x, z, swim = false) => { const f = floorAt(x, z); return f && !swim ? f.y : level(patchAt(x, z)) - (f ? 0.75 : 0); }; // how high your feet are, everywhere; lower down when you dive under a floor
 // How the ground lies under a ring 1.4 m wide: its middle height and how steeply it rises along x and z, so on a flight of
 // steps the ring lies on them and does not cut into them
 export function groundLie(x, z) {
@@ -288,13 +288,13 @@ export const ANNOUNCEMENTS = [
 // still meanwhile. late: by how many seconds, waits: who waits just now.
 const late = new Map(), waits = new Set(), dayOf = (n, t) => Math.max(0, t - (late.get(n.id) || 0));
 export const inFront = (n) => BODY * 2 + 0.5 + (n.buffalo ? 3.9 : n.bicycle ? 0.9 : 0); // how far ahead they look: the buffalo and the front wheel go before them
-export function makeWay(p, t, dt) { // returns who has just stopped
+export function makeWay(p, t, dt) { // returns who is waiting
   const out = [];
   for (const n of NPCS) {
     if (n.move.type === 'still' || !activity(n, t).busy && n.activity) { waits.delete(n.id); continue; }
     const q = npcPos(n, t), dx = p.x - q.x, dz = p.z - q.z, s = Math.sin(q.face), c = Math.cos(q.face), ahead = dx * s + dz * c, aside = Math.abs(dx * c - dz * s);
     if (!(ahead > 0 && ahead < inFront(n) && aside < BODY * 2)) { waits.delete(n.id); continue; }
-    if (!waits.has(n.id)) out.push(n.id); waits.add(n.id); late.set(n.id, (late.get(n.id) || 0) + dt);
+    out.push(n.id); waits.add(n.id); late.set(n.id, (late.get(n.id) || 0) + dt);
   }
   return out;
 }
