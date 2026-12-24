@@ -1,0 +1,33 @@
+name: vong-3
+on: { push: { branches: [vong-3-soi] } }
+jobs:
+  shoot:
+    runs-on: ubuntu-24.04
+    strategy: { fail-fast: false, matrix: { run: ["map 0/4", "map 1/4", "map 2/4", "map 3/4", "games 0/3", "games 1/3", "games 2/3", "phones 0/2", "phones 1/2", "screens 0/1", "chains 0/1"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install --only-shell chromium
+      - run: |
+          node tests/visual/round3.mjs "$PWD/anh" ${{ matrix.run }}
+        timeout-minutes: 25
+      - id: name
+        if: ${{ !cancelled() }}
+        run: echo "n=$(echo '${{ matrix.run }}' | tr ' /' '--')" >> "$GITHUB_OUTPUT"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: "anh-${{ steps.name.outputs.n }}", path: anh, retention-days: 2 }
+  join:
+    needs: shoot
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "anh-*", path: anh }
+      - run: |
+          pip install -q pillow && ls anh && python3 tests/visual/round3.py anh tam web
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout -q --orphan soi && git rm -rqf --cached . && git add -f tam && git commit -qm "Round 3 pictures of ${GITHUB_SHA::7}" && git push -qf origin soi
