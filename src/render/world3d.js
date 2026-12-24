@@ -2,7 +2,7 @@
 // the lists in game/village.js, so what you see is what you bump into, and joined into a few big meshes per square.
 import { THREE, part, tpart, waterMat, ripples } from './models.js';
 import { ready, model, sizeOf, gather, piece, portion, Batch } from './kit.js';
-import { NPCS, PROPS, ROADS, RIVER, RADIUS, LAND, PLOT, NATURE, WALLED, FLOORS, isFree, distSeg, bedSide, SPOTS } from '../game/village.js';
+import { PROPS, ROADS, RIVER, RADIUS, LAND, PLOT, NATURE, WALLED, FLOORS, SOIL, PATCHES, PLANTED, isFree, distSeg, bedSide, SPOTS } from '../game/village.js';
 import { signAt } from '../game/camera.js';
 import { FURNITURE } from './furniture3d.js';
 import { YARD } from '../game/camera.js';
@@ -75,8 +75,8 @@ const post = (x, h, z) => part(new THREE.CylinderGeometry(0.06, 0.07, h, 7), 0x8
 export const signPost = (text, w, y) => { const g = new THREE.Group(); g.add(signBoard(text, w, 0, y, 0.06), post(0, y + 0.2, -0.06)); return g; };
 
 // ---- small things drawn by code ----
-function duck(x, z, rot) { // vịt: white body, yellow beak, bobbing with the water's ripples
-  const d = new THREE.Group(); d.position.set(x, 0.12, z); d.rotation.y = rot;
+function duck() { // vịt: white body, yellow beak, its water line at 0
+  const d = new THREE.Group(); d.position.y = 0.07;
   const body = part(new THREE.SphereGeometry(0.26, 12, 8), 0xffffff, 0, 0, 0); body.scale.set(0.8, 0.6, 1.2); d.add(body);
   d.add(part(new THREE.SphereGeometry(0.14, 10, 8), 0xffffff, 0, 0.22, 0.26));
   d.add(part(new THREE.ConeGeometry(0.06, 0.16, 6), 0xffb02e, 0, 0.2, 0.42)).children;
@@ -94,7 +94,7 @@ const PROP = {
     return g;
   },
   'oaq-board'() { const g = new THREE.Group(); g.add(tpart(new THREE.BoxGeometry(1.8, 0.1, 0.7), 'planks', '#b7793f', 0, 0.1, 0)); for (let i = 0; i < 5; i++) for (const z of [-0.15, 0.15]) g.add(part(new THREE.SphereGeometry(0.05, 6, 4), 0x777777, -0.6 + i * 0.3, 0.18, z)); return g; },
-  loa() { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.1, 0.12, 6, 8), 0x8a8a8a, 0, 3, 0)); for (const r of [0.6, -0.6]) { const h = part(new THREE.ConeGeometry(0.35, 0.8, 12, 1, true), 0xdddddd, r * 0.5, 5.8, 0); h.rotation.z = r * 2.2; g.add(h); } return g; },
+  loa() { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.1, 0.12, 6, 8), 0x8a8a8a, 0, 3, 0)); for (const r of [0.6, -0.6]) { const h = part(new THREE.ConeGeometry(0.35, 0.8, 12, 1, true), 0xdddddd, r * 0.5, 5.8, 0), mouth = part(new THREE.CircleGeometry(0.33, 12), 0x5d6066, 0, -0.36, 0); mouth.rotation.x = Math.PI / 2; h.add(mouth); h.rotation.z = r * 2.2; g.add(h); } return g; },
   stove() { const g = new THREE.Group(); for (const x of [-0.3, 0.3]) g.add(tpart(new THREE.BoxGeometry(0.2, 0.4, 0.5), 'stone', '#a89f90', x, 0.2, 0)); return g; },
   flag() { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 6, 6), 0xdddddd, 0, 3, 0)); const f = part(new THREE.BoxGeometry(1.4, 0.9, 0.03), 0xda251d, 0.72, 5.4, 0); g.add(f); const st = part(new THREE.OctahedronGeometry(0.2, 0), 0xffde00, 0.72, 5.4, 0.03); st.scale.z = 0.1; g.add(st); return g; },
   bridge() {
@@ -133,17 +133,20 @@ const PROP = {
   },
   'hat-rack'() { const g = new THREE.Group(); for (let i = 0; i < 6; i++) { const h = tpart(new THREE.ConeGeometry(0.45, 0.28, 20), 'straw', '#f3d27a', -1 + (i % 3) * 1, 0.6 + Math.floor(i / 3) * 0.6, 0); h.rotation.x = -0.8; g.add(h); } g.add(part(new THREE.BoxGeometry(3, 0.08, 0.08), 0x7a4b1f, 0, 1.2, -0.2)); return g; },
   'painting-stall'() { const g = new THREE.Group(); const cols = ['#eb4b3d', '#3fae4f', '#ffd54a']; for (let i = 0; i < 3; i++) g.add(signBoard(['Gà', 'Lợn', 'Chuột'][i], 0.8, -1 + i, 1.2, 0, 1.1, cols[i], '#1d1d1d')); g.add(part(new THREE.BoxGeometry(3, 0.08, 0.08), 0x7a4b1f, 0, 1.85, 0)); return g; },
-  boat() { const g = new THREE.Group(); const b = tpart(new THREE.SphereGeometry(1.6, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 'planks', '#2f6f9e', 0, 0.6, 0); b.scale.set(0.6, 0.5, 1.6); g.add(b); g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), 0x7a4b1f, 0, 1.6, 0)); return g; },
+  boat() { const g = new THREE.Group(); const b = tpart(new THREE.SphereGeometry(1.6, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 'planks', '#2f6f9e', 0, 0.6, 0); b.scale.set(0.6, 0.5, 1.6); g.add(b);
+    const inside = part(new THREE.LatheGeometry([[1.6, 0], [1.44, 0], [1.34, -0.5], [1.02, -0.9], [0, -1.02]].map(([x, y]) => new THREE.Vector2(x, y)), 14, Math.PI / 2), 0x9a6a3c, 0, 0.6, 0); inside.scale.copy(b.scale); g.add(inside); // an empty half ball has no inside when you look into it
+    for (const z of [-1.2, 1.1]) g.add(part(new THREE.BoxGeometry(1.36, 0.06, 0.34), 0xb98352, 0, 0.42, z));
+    g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), 0x7a4b1f, 0, 1.6, 0)); return g; },
 };
 
 export const readyWorld = () => ready(VN); // its models, before buildWorld
 export function buildWorld(scene) {
   words.start();
-  const big = new Batch(), small = new Batch(24), live = { swings: [], bells: [], gates: [], home: null, rent: null, small: [], tall: [] };
+  const big = new Batch(), small = new Batch(24), live = { ducks: [], swings: [], bells: [], gates: [], home: null, rent: null, small: [], tall: [] };
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), pick = (list) => list[Math.floor(rnd() * list.length)];
   // whatever is tall or bushy is planted three times, square by square: full where you are, light further off, rough far away (kit: name, name~, name~~)
   const near = new Batch(16), far = new Batch(16), rough = new Batch(48), plant = (n, m) => { // the light one also makes the shadow of both; stones are the same at any distance, low leaves only there from near
-    if (!model(n + '~~')) { (n.startsWith('da-') ? big : small).add(model(n), m); return; }
+    if (!model(n + '~~')) { if (n.startsWith('da-')) big.add(model(n), m); else small.add(model(n), m, 0.5); return; }
     near.add(model(n), m); far.add(model(n + '~') || model(n + '~~'), m, 1); rough.add(model(n + '~~'), m); };
   const put = (n, x, z, rot = 0, k = 1) => plant(n, place(x, 0, z, rot, k));
   const loose = (o, m) => { const quads = []; o.updateMatrixWorld(true); o.traverse((b) => { if (b.userData.words) words.add(...b.userData.words, m.clone().multiply(b.matrixWorld), quads); }); return words.mesh(quads); }; // words that change or go away
@@ -164,8 +167,14 @@ export function buildWorld(scene) {
     for (const [x1, z1, x2, z2] of ROADS) { const dx = x2 - x1, dz = z2 - z1, k = Math.max(0, Math.min(1, ((fx - x1) * dx + (fz - z1) * dz) / (dx * dx + dz * dz))), px = x1 + dx * k, pz = z1 + dz * k, d = Math.hypot(px - fx, pz - fz); if (!best || d < best.d) best = { px, pz, d }; }
     if (best.d < 26) road(fx, fz, best.px, best.pz, 1.5, ways, i + 9);
   });
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(RIVER.x1 - RIVER.x0, R * 2.1), waterMat(1, [0, -0.25])); water.material.map.repeat.set(1, 30); water.rotation.x = -Math.PI / 2; water.position.set((RIVER.x0 + RIVER.x1) / 2, 0.05, 0); scene.add(water);
-  for (const x of [RIVER.x0 - 0.4, RIVER.x1 + 0.4]) for (let z = -R; z < R; z += 24) big.add(gather(part(new THREE.BoxGeometry(0.9, 0.16, 24), 0xd9c08a, 0, 0.03, 12)), place(x, 0, z));
+  // water, banks, garden beds, paddies and their crops, all from the one list you walk by (village.js PATCHES)
+  for (const p of PATCHES) {
+    if (p.c != null) { const h = p.y ?? SOIL[p.kind].y, n = Math.ceil(p.hd / 12), d = 2 * p.hd / n; for (let i = 0; i < n; i++) { const [x, z] = at(p, 0, (i + 0.5) * d - p.hd); big.add(gather(part(new THREE.BoxGeometry(p.hw * 2, h, d), p.c, 0, h / 2, 0)), place(x, 0, z, p.rot)); } } // long ones in lengths, so only what is near is drawn
+    if (SOIL[p.kind].water) { if (p.r) pond(p, p.r, p.rim); else { const w = new THREE.Mesh(new THREE.PlaneGeometry(p.hw * 2, p.hd * 2), waterMat(1, [0, p.kind === 'deep' ? -0.25 : -0.15])); w.material.map.repeat.set(1, p.hd / (p.hw + 0.5)); w.rotation.x = -Math.PI / 2; w.position.set(p.x, 0.05, p.z); scene.add(w); } }
+    if (p.ripe !== undefined) { const strip = (x, z, d) => [[x - p.hw, z - d / 2], [x + p.hw, z - d / 2], [x + p.hw, z + d / 2], [x - p.hw, z + d / 2]], ploughed = p.job === 'plough'; // the paddy you plough is bare earth in furrows
+      big.add(flat([[strip(0, 0, p.hd * 2), ploughed ? 0x9a7049 : p.ripe ? 0xd9bd55 : 0x8fcf9a], ...(ploughed ? Array.from({ length: 11 }, (_, k) => [strip(0, 0.575 + k * 0.52 - p.hd, 0.25), 0x83603f, 0.012]) : [])], 0.03), place(p.x, 0, p.z)); }
+  }
+  for (const [n, x, y, z, rot, k] of PLANTED) small.add(model(n), place(x, y, z, rot, k), 0.5);
 
   // each house on its plot: brick yard, vegetable bed, hedge of hibiscus round the back, bananas and areca palms behind
   const S = sizeOf(model('rao-dam-but')), hedgeLen = S.hi[0] - S.lo[0] - 0.42;
@@ -177,16 +186,15 @@ export function buildWorld(scene) {
     const hedge = i % 3 === 1 ? 'rao-xanh' : 'rao-dam-but', line = (x1, z1, x2, z2) => { const n = Math.max(1, Math.round(Math.hypot(x2 - x1, z2 - z1) / 2.8)), rot = Math.atan2(-(z2 - z1), x2 - x1); for (let k = 0; k < n; k++) { const [x, z] = at(P, x1 + (x2 - x1) * (k + 0.5) / n, z1 + (z2 - z1) * (k + 0.5) / n); plant(hedge, place(x, 0, z, (P.rot || 0) + rot + (k % 2) * Math.PI, 1, Math.hypot(x2 - x1, z2 - z1) / n / hedgeLen)); } };
     const { hw, back, side } = PLOT; line(-hw, back, hw, back); for (const k of [-1, 1]) { line(k * hw, back, k * hw, side); line(k * hw, side, k * 3.7, side); }
     for (const [kind, x, z, k] of YARD) { const [wx, wz] = at(P, x, z); put(kind === 'cau' ? pick(['cau-1', 'cau-2']) : pick(['chuoi-1', 'chuoi-2']), wx, wz, rnd() * 6.28, k); }
-    // the bed in front, on one side; a flowering bush on the other
-    const s = bedSide(P), bed = at(P, s * 4.8, 4.9); big.add(gather(part(new THREE.BoxGeometry(2.3, 0.16, 3.2), 0x8f6242, 0, 0.05, 0)), place(bed[0], 0, bed[1], P.rot));
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) { const [x, z] = at(P, s * 4.8 - 0.75 + r * 0.75, 4.9 - 1.3 + c * 0.65); small.add(model(r === 1 ? 'rau-2' : 'rau-1'), place(x, 0.1, z, c * 1.3 + r, 1.05)); }
-    const [bx, bz] = at(P, -s * 5.2, 3.9); put(pick(['bui-2', 'bui-3']), bx, bz, rnd() * 6, 0.95); const [mx, mz] = at(P, -s * 4.6, 6.4); if (!P.rent) small.add(model('mon'), place(mx, 0, mz, rnd() * 6, 0.8));
+    // a flowering bush across the yard from the vegetable bed
+    const s = bedSide(P);
+    const [bx, bz] = at(P, -s * 5.2, 3.9); put(pick(['bui-2', 'bui-3']), bx, bz, rnd() * 6, 0.95); const [mx, mz] = at(P, -s * 4.6, 6.4); if (!P.rent) small.add(model('mon'), place(mx, 0, mz, rnd() * 6, 0.8), 0.5);
     if (P.rent) { const [x, z] = at(P, -s * 4.8, 7.3), M = place(x, 0, z, P.rot), sign = (text) => signPost(text, 2.6, 1.5); big.add(gather(sign('')), M); live.rent = { free: loose(sign('CHO THUÊ · 20 XU'), M), yours: loose(sign('NHÀ CỦA BẠN'), M) }; scene.add(...Object.values(live.rent)); }
   });
   let stalls = 0;
   for (const P of PROPS) {
     const M = place(P.x, 0, P.z, P.rot);
-    if (P.kind === 'house' || P.kind === 'river') continue;
+    if (['house', 'river', 'field'].includes(P.kind)) continue;
     if (P.kind === 'stall') big.add(model(`vn/sap-cho-${stalls++ % 4}`), M);
     else if (KIT[P.kind]) {
       const K = model(KIT[P.kind]); big.add(K, M); if (WALLED[P.kind]) big.add(dim(P.kind), M);
@@ -194,10 +202,9 @@ export function buildWorld(scene) {
       const T = { school: ['TRƯỜNG LÀNG', 3, 0, 3.72, 3.9], gate: ['LÀNG TA', 2.4, 0, 4.6, 0.72], stage: ['QUAN HỌ', 2.4, 0, 4.25, -2.2] }[P.kind]; if (T) add(signBoard(...T), M);
     } else if (P.kind === 'banyan') put('da', P.x, P.z, P.x);
     else if (P.kind === 'fruit-tree') put('xoai', P.x, P.z, P.x);
-    else if (P.kind === 'chua') { big.add(model('vn/chua'), M); pond(P, 4.6, 0.9); }
-    else if (P.kind === 'pond') { pond(P, 5.5); for (const [x, z, r] of [[-2.2, 1.4, 0.5], [-1.4, 2.4, 1.3], [2.6, -1.8, 2.8]]) add(duck(x, z, r), M); for (const [x, z] of [[1.6, 2.6], [-3.2, -1.8], [3.3, 0.6], [0.2, -3.4]]) big.add(model('sen'), place(P.x + x, 0.05, P.z + z, x, 1.25)); }
+    else if (P.kind === 'chua') big.add(model('vn/chua'), M);
+    else if (P.kind === 'pond') { for (let i = 0; i < 3; i++) { const o = piece(gather(duck()), false); scene.add(o); live.ducks.push({ o, a: { i, x: P.x, z: P.z, face: i } }); } for (const [x, z] of [[1.6, 2.6], [-3.2, -1.8], [3.3, 0.6], [0.2, -3.4]]) big.add(model('sen'), place(P.x + x, 0.05, P.z + z, x, 1.25)); }
     else if (P.kind === 'yard') { const t = [[disc(P.x, P.z, P.size, 48), 0xcfae7d], [disc(P.x, P.z, P.size - 0.35, 48), 0xe9d2a4, 0.006], [disc(P.x, P.z, 3.4, 36), 0xd9b988, 0.012], [disc(P.x, P.z, 3.1, 36), 0xf0dcb2, 0.018]]; big.add(flat(t, 0.036), new THREE.Matrix4()); }
-    else if (P.kind === 'field') field(P);
     else if (P.kind === 'fence') { // bamboo fence round the garden, its gate opens as you come near
       const hw = P.w / 2, hd = P.d / 2;
       for (const [x, z, rot, len] of [[0, -hd, 0, P.w], [-hw, 0, Math.PI / 2, P.d], [hw, 0, Math.PI / 2, P.d], [-(hw + 0.9) / 2, hd, 0, hw - 0.9], [(hw + 0.9) / 2, hd, 0, hw - 0.9]]) big.add(model('vn/hang-rao'), place(P.x + x, 0, P.z + z, rot, 1, len / 4));
@@ -207,38 +214,23 @@ export function buildWorld(scene) {
       live.home = { building: piece(gather(g.userData.scaffold)), built: new Batch(Infinity).add(model('vn/nha-ngoi'), new THREE.Matrix4()).add(dim('home'), new THREE.Matrix4()).build()[0], none: board }; live.home.built.matrixAutoUpdate = true; for (const k in live.home) { live.home[k].applyMatrix4(M); scene.add(live.home[k]); }
     } else if (PROP[P.kind]) add(PROP[P.kind](P), M);
   }
-  function pond(P, r, bank = 0.8) {
+  function pond(P, r, bank) {
     const w = new THREE.Mesh(new THREE.CircleGeometry(r, 40), waterMat(3, [0.01, 0.006])), g = ripples(r); w.rotation.x = -Math.PI / 2; w.position.set(P.x, 0.06, P.z); g.position.set(P.x, 0.01, P.z); scene.add(w, g);
     big.add(flat([[disc(0, 0, r + bank, 40), 0xd9c08a]], 0.03), place(P.x, 0, P.z));
     for (let i = 0; i < 16; i++) { const t = i * 0.3927 + (i % 2) * 0.1; put(['da-1', 'da-2', 'da-3'][i % 3], P.x + Math.cos(t) * (r + 0.25), P.z + Math.sin(t) * (r + 0.25), i, 0.22 + (i % 3) * 0.07); }
     for (let i = 0; i < 7; i++) { const t = i * 0.9 + 0.4; put('mon', P.x + Math.cos(t) * (r + bank + 0.3), P.z + Math.sin(t) * (r + bank + 0.3), i, 0.9); }
   }
-  function field(P) { // paddies between earth banks (bờ ruộng), ripe gold to the north, young green to the south, a canal on the west
-    const rows = Math.round(P.d / 6.5), step = P.d / rows, M = place(P.x, 0, P.z), bank = (w, h, d, x, z) => big.add(gather(part(new THREE.BoxGeometry(w, h, d), 0xa98555, 0, h / 2, 0)), place(P.x + x, 0, P.z + z));
-    big.add(flat(Array.from({ length: rows }, (_, i) => { const z = -P.d / 2 + i * step; return [[[-P.w / 2, z], [P.w / 2, z], [P.w / 2, z + step], [-P.w / 2, z + step]], i < rows / 2 ? 0xd9bd55 : 0x8fcf9a]; }), 0.03), M);
-    const team = NPCS.find((n) => n.buffalo).move;
-    // two paddies are at work: bare earth in furrows where you plough, half planted where you transplant
-    const works = SPOTS.filter((s) => s.kind === 'plough' || s.kind === 'transplant').map((s) => ({ kind: s.kind, x: s.x - P.x, right: s.x > P.x, row: Math.floor((s.z - P.z + P.d / 2) / step) })), workAt = (x, z) => works.find((w) => w.right === x > 0 && w.row === Math.floor((z + P.d / 2) / step));
-    for (const w of works) if (w.kind === 'plough') { const x0 = w.right ? 0 : -P.w / 2, z0 = -P.d / 2 + w.row * step, strip = (a, b) => [[x0, z0 + a], [x0 + P.w / 2, z0 + a], [x0 + P.w / 2, z0 + b], [x0, z0 + b]]; big.add(flat([[strip(0, step), 0x9a7049, 0.006], ...Array.from({ length: 11 }, (_, k) => [strip(0.45 + k * 0.52, 0.7 + k * 0.52), 0x83603f, 0.012])], 0.03), M); }
-    for (const x of [-P.w / 2, 0, P.w / 2]) for (let i = 0; i < rows; i++) bank(x ? 0.6 : 0.45, 0.28, step, x, -P.d / 2 + (i + 0.5) * step);
-    for (let i = 0; i <= rows; i++) bank(P.w, 0.26, 0.5, 0, -P.d / 2 + i * step);
-    for (let x = -P.w / 2 + 0.8; x < P.w / 2 - 0.4; x += 1) for (let z = -P.d / 2 + 0.9; z < P.d / 2; z += 1.1) { const m = (z + P.d / 2) % step; if (m < 0.6 || step - m < 0.6 || Math.abs(x) < 0.5) continue; const w = workAt(x, z); if (w && (w.kind === 'plough' || x > w.x + 0.4)) continue; if (Math.abs(P.x + x - team.ax) < 0.9 && P.z + z < team.bz + 1) continue; // Ông Bảy's own furrow
-      small.add(model(z < 0 ? 'lua-chin' : 'lua-non'), place(P.x + x, 0, P.z + z, x * 7 + z, 1.05)); }
-    const cx = P.x - P.w / 2 - 1.8, canal = new THREE.Mesh(new THREE.PlaneGeometry(1.8, P.d + 2), waterMat(1, [0, -0.15])); canal.material.map.repeat.set(1, 12); canal.rotation.x = -Math.PI / 2; canal.position.set(cx, 0.05, P.z); scene.add(canal);
-    for (const dx of [-1.15, 1.15]) big.add(gather(part(new THREE.BoxGeometry(0.5, 0.18, P.d + 2), 0xc9ab72, 0, 0.06, 0)), place(cx + dx, 0, P.z));
-    big.add(gather(part(new THREE.BoxGeometry(2.8, 0.14, 1.4), 0xa36f3c, 0, 0.24, 0)), place(cx, 0, P.z));
-  }
 
   for (const p of SPOTS) if (JOB_SIGN[p.kind]) { const [x, z] = signAt(p); add(signPost(JOB_SIGN[p.kind], 2.6, 2.1), place(x, 0, z)); }
   // trees, bushes, rocks and the bamboo ring: the same list the player bumps into
-  const KIND = { dua: ['dua-1', 'dua-2'], tron: ['cay-tron'], bui: ['bui-1', 'bui-2', 'bui-3', 'bui-1'], mon: ['mon'], da: ['da-1', 'da-2', 'da-3'], tre: ['tre-xa'] };
-  for (const n of NATURE) put(pick(KIND[n.kind]), n.x, n.z, n.rot, n.scale);
+  const KIND = { tron: ['cay-tron'], bui: ['bui-1', 'bui-2', 'bui-3', 'bui-1'], mon: ['mon'], da: ['da-1', 'da-2', 'da-3'], tre: ['tre-xa'] };
+  for (const n of NATURE) put(n.look || pick(KIND[n.kind]), n.x, n.z, n.rot, n.scale);
   // grass and flowers grow in little groups, more of them beside hedges and roads
   const clear = (x, z) => isFree(x, z) || (ROADS.every(([x1, z1, x2, z2, w]) => distSeg(x, z, x1, z1, x2, z2) > w / 2 + 0.35) && !PROPS.some((p) => Math.hypot(p.x - x, p.z - z) < (p.kind === 'house' ? 9.2 : p.kind === 'field' ? 34 : (p.r || p.water || p.size || 1) + 1.2)) && !(x > RIVER.x0 - 1.2 && x < RIVER.x1 + 1.2));
   for (let i = 0; i < 900; i++) {
     const t = rnd() * 6.283, r = 6 + Math.sqrt(rnd()) * (RADIUS + 4), x = Math.cos(t) * r, z = Math.sin(t) * r; if (!clear(x, z)) continue;
     const kind = pick(['co-1', 'co-1', 'co-2', 'co-1', 'hoa-vang', 'hoa-hong', 'hoa-trang']), m = 4 + Math.floor(rnd() * 5);
-    for (let k = 0; k < m; k++) { const w = 0.25 + k * 0.17, t2 = k * 2.4 + i, gx = x + Math.cos(t2) * w, gz = z + Math.sin(t2) * w; if (clear(gx, gz)) small.add(model(k ? kind : 'co-1'), place(gx, 0, gz, rnd() * 6.28, 1.0 + rnd() * 0.6)); }
+    for (let k = 0; k < m; k++) { const w = 0.25 + k * 0.17, t2 = k * 2.4 + i, gx = x + Math.cos(t2) * w, gz = z + Math.sin(t2) * w; if (clear(gx, gz)) small.add(model(k ? kind : 'co-1'), place(gx, 0, gz, rnd() * 6.28, 1.0 + rnd() * 0.6), 0.5); }
   }
   for (let i = 0; i < 13; i++) { const f = i / 12, M = flat([[disc(0, 0, 0.42 + (i % 2) * 0.08, 9), 0xbdb3a2]], 0.05); big.add(M, place(6 + f * 13 + Math.sin(i * 1.7) * 0.3, 0, -20 - f * 14, i)); } // stepping stones to the pagoda
   // festival bunting over the main road

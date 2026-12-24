@@ -37,17 +37,25 @@ export async function ready(names) { // names under assets/models, without the e
 export const model = (n) => models.get(n);
 export function sizeOf(M) { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; M.p.forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); }); return { lo, hi }; }
 
-// ---- the one material: colours in the points, wind in the leaves ----
-export const WIND = { value: 0 };
+// ---- the one material: colours in the points, wind in the leaves, what grows low goes flat under your feet, what you bump into rocks ----
+export const WIND = { value: 0 }, STEPS = { value: 0 }, KNOCK = { value: new THREE.Vector4() }; // KNOCK: x, z, how wide, how far
+const MOST = 25, FEET = { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }; // FEET: x, z, height of the ground, how flat
+export function step(i, x, z, y, flat) { FEET.value[i].set(x, z, y, flat); }
 const inject = (wind) => (sh) => {
-  Object.assign(sh.uniforms, { WIND: wind });
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aux; uniform float WIND;') // aux: how far the wind moves it; whether its shadow is a hair slimmer
+  Object.assign(sh.uniforms, { WIND: wind, STEPS, KNOCK, FEET });
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 aux; uniform float WIND; uniform int STEPS; uniform vec4 KNOCK; uniform vec4 FEET[${MOST}];`) // aux: how far the wind moves it; 1: its shadow is a hair slimmer, a half: it is low and soft
     .replace('#include <begin_vertex>', `#include <begin_vertex>
-transformed.xz += aux.x * .17 * vec2(sin(WIND * 1.5 + position.x * .31 + position.z * .17), cos(WIND * 1.2 + position.z * .29));`);
+transformed.xz += aux.x * .17 * vec2(sin(WIND * 1.5 + position.x * .31 + position.z * .17), cos(WIND * 1.2 + position.z * .29));
+vec2 here = (modelMatrix * vec4(position, 1.)).xz;
+if (KNOCK.w > 0. && distance(here, KNOCK.xy) < KNOCK.z) transformed.xz += KNOCK.w * .07 * min(position.y, 3.) * vec2(sin(WIND * 31.), cos(WIND * 27.));
+if (STEPS > 0 && aux.y > .3 && aux.y < .7 && distance(here, FEET[0].xy) < 14.) for (int i = 0; i < STEPS; i++) {
+  vec4 f = FEET[i]; vec2 d = here - f.xy; float k = f.w * smoothstep(.62, .3, length(d)) * step(f.z, position.y);
+  transformed.y = mix(transformed.y, f.z + .03, k * .86); transformed.xz += normalize(d + 1e-4) * k * .16; vColor.rgb *= 1. - .3 * k;
+}`);
 };
 const mat = clay({ vertexColors: true }, inject(WIND));
 const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); depth.onBeforeCompile = (sh) => { // shadows stand still, and are a hair slimmer than the thing, so a light stand-in never spots the full plant
-  inject({ value: 0 })(sh); sh.vertexShader = sh.vertexShader.replace('transformed.xz +=', 'if (aux.y > 0.) transformed -= normal * .14;\ntransformed.xz +=');
+  inject({ value: 0 })(sh); sh.vertexShader = sh.vertexShader.replace('transformed.xz +=', 'if (aux.y > .7) transformed -= normal * .14;\ntransformed.xz +=').replace(/vec2 here[^]*?\n}/, '');
 };
 export function mesh(p, n, c, aux, index, shadow) {
   const g = new THREE.BufferGeometry();
@@ -66,7 +74,7 @@ export function portion(M, which) {
 const CELL = 36;
 export class Batch { // things that never move, joined square by square
   constructor(cell = CELL) { this.cell = cell; this.cells = new Map(); }
-  add(M, at, slim = 0) { // M: a gathered model; at: Matrix4; slim: its shadow is drawn a hair slimmer
+  add(M, at, slim = 0) { // M: a gathered model; at: Matrix4; slim: 1, its shadow is drawn a hair slimmer; 0.5, it goes flat under your feet
     const e = at.elements, k = `${Math.floor(e[12] / this.cell)},${Math.floor(e[14] / this.cell)}`;
     (this.cells.get(k) || this.cells.set(k, []).get(k)).push([M, at.clone(), slim]); return this;
   }

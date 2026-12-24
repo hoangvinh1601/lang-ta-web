@@ -77,12 +77,40 @@ check('leo cây rồi bỏ đi thì không có xoài', { life: {}, where: [FRUIT
   is(await g.text('#act'), 'Leo cây hái xoài', 'nút'); await g.press('#act'); await g.run(0.4); await g.page.keyboard.down('KeyS'); await g.run(0.5); await g.page.keyboard.up('KeyS'); await g.run(4); is((await g.life()).bag, {}, 'túi');
   await g.stand(FRUIT_TREES[1].x + 1.6, FRUIT_TREES[1].z); await g.press('#act'); await g.run(4); is((await g.life()).bag, { 'trai-xoai': 2 }, 'túi khi leo xong');
 });
+// ---------- what you do to the village, and what it does back ----------
+const YOU = () => { const p = langta.s.player; return { x: p.x, z: p.z, swim: !!p.swim, wade: !!p.wade, on: p.on, air: p.air ?? 0, lift: langta.s.lift || 0, speed: langta.s.speed || 0 }; }, SAID = () => [...document.querySelectorAll('#village .bubble')].filter((e) => !e.hidden).map((e) => e.textContent);
+const heard = async (g, what, secs = 3) => { for (let i = 0; i < secs * 5; i++) { const s = (await g.page.evaluate(SAID)).find((t) => what.test(t)); if (s) return s; await g.run(0.2); } throw new Error(`không ai nói ${what}`); };
+check('ra sông thì bơi, áo nón để lại trên bờ, lên bờ mặc lại', { life: {}, where: [35.5, 22] }, async (g) => {
+  await g.page.evaluate(() => { langta.view.view.yaw = Math.PI / 2; }); const pile = () => g.page.evaluate(() => { __step(1, 1); return __drawn.scene.children.some((o) => o.isGroup && o.visible && o.children.length >= 2 && o.children.every((m) => m.isMesh) && Math.hypot(o.position.x - 37, o.position.z - 22) < 3 && o.children.some((m) => m.geometry.type === 'BoxGeometry')); });
+  await g.page.keyboard.down('KeyW'); let wet = null; for (let i = 0; i < 30 && !wet; i++) { await g.run(0.2); const y = await g.page.evaluate(YOU); if (y.swim) wet = y; } if (!wet) throw new Error('không thấy bơi'); await g.run(0.3); is(await pile(), true, 'áo nón trên bờ');
+  for (let i = 0; i < 40 && (await g.page.evaluate(YOU)).swim; i++) await g.run(0.2); await g.run(0.5); await g.page.keyboard.up('KeyW'); const y = await g.page.evaluate(YOU); is([y.x > 44, y.swim, await pile()], [true, false, false], 'sang tới bờ kia');
+});
+check('giẫm luống rau: rau rạp, có người la', { life: {}, where: [-13.6, -1] }, async (g) => {
+  await g.page.evaluate(() => { langta.view.view.yaw = Math.PI; }); await g.page.keyboard.down('KeyW'); await g.run(0.8); await g.page.keyboard.up('KeyW'); is((await g.page.evaluate(YOU)).on, 'bed', 'đang đứng'); await heard(g, /rau/i); if (!(await g.page.evaluate(() => langta.s.prints.length))) throw new Error('rau không rạp');
+});
+check('chạy, nhảy: phím và nút trên điện thoại', { life: {}, where: [0, 30], touch: true, size: [390, 844] }, async (g) => {
+  await g.page.keyboard.press('Space'); await g.run(0.25); let y = await g.page.evaluate(YOU); if (!(y.air > 0.5)) throw new Error(`phím cách: cao ${y.air}`); await g.run(1); is((await g.page.evaluate(YOU)).air, 0, 'xuống đất');
+  await g.page.evaluate(() => document.querySelector('#jump-btn').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))); await g.run(0.25); if (!((await g.page.evaluate(YOU)).air > 0.5)) throw new Error('nút Nhảy không nhảy'); await g.run(1);
+  await g.page.keyboard.down('KeyW'); await g.run(0.8); const slow = (await g.page.evaluate(YOU)).speed; await g.press('#run-btn'); await g.run(0.6); const quick = (await g.page.evaluate(YOU)).speed; await g.page.keyboard.up('KeyW'); if (!(quick > slow * 1.3)) throw new Error(`đi ${slow}, chạy ${quick}`);
+});
+check('leo cây dừa, ở trên đó tới khi nhảy xuống', { life: {}, where: [46.0, 17.4] }, async (g) => {
+  is(await g.text('#act'), 'Leo cây', 'nút'); await g.press('#act'); await g.run(6); const y = await g.page.evaluate(YOU); if (!(y.lift > 3)) throw new Error(`mới lên ${y.lift}`); is(await g.text('#act'), 'Tụt xuống', 'nút trên cây'); await g.page.keyboard.press('Space'); await g.run(2.5); is((await g.page.evaluate(YOU)).lift, 0, 'đã xuống');
+});
+check('đụng người thì họ nói, tới gần thì chào', { life: {}, where: [-53, 41] }, async (g) => {
+  await g.page.evaluate(() => { langta.view.view.yaw = 0; }); await heard(g, /cháu|đó|chơi/i, 4); await g.run(3); await g.page.keyboard.down('KeyW'); await g.run(1.5); await g.page.keyboard.up('KeyW'); await heard(g, /cẩn thận|Từ từ/, 2);
+});
+for (const [game, size] of [['Ném còn', [1280, 720]], ['Ô ăn quan', [390, 844]], ['Cờ gánh', [844, 390]]]) check(`${game}: có người cổ vũ, đi một vòng quanh sân rồi về chỗ`, { size, touch: size[0] < 1000 }, async (g) => {
+  await g.press('#menu-btn'); await g.press(`#game-cards button:has-text("${game}")`); await g.press('#modes button'); await g.press('#vs-bot'); await g.until(() => document.querySelector('#turn').innerText || document.querySelector('#howto button')?.offsetParent); if (await g.shown('#howto button')) await g.press('#howto button'); await g.run(1);
+  const crowd = () => g.page.evaluate(() => { __step(1, 1); let c = null; __drawn.scene.traverse((o) => { if (o.name === 'crowd') c = o; }); return c?.children.filter((o) => o.visible).length || 0; }); if (await crowd() < 4) throw new Error(`mới có ${await crowd()} người cổ vũ`);
+  if (game === 'Ném còn') { await g.press('#act-btn'); for (let i = 0; i < 20 && !(await g.shown('#play .stick')); i++) await g.run(0.2); } else { is(await g.shown('#play .stick'), false, 'cần đi lúc đang ngồi (đè lên bàn cờ)'); await g.press('#stroll-btn'); await g.run(0.2); } is(await g.shown('#play .stick'), true, 'cần đi'); const eye = () => g.page.evaluate(() => { __step(1, 1); return __drawn.camera.getWorldPosition(new __drawn.camera.position.constructor()).toArray(); }), was = await eye();
+  await g.page.keyboard.down('KeyD'); await g.run(0.6); await g.page.keyboard.up('KeyD'); const now = await eye(); if (Math.hypot(now[0] - was[0], now[1] - was[1], now[2] - was[2]) < 0.5) throw new Error('góc nhìn không theo người đi'); await g.fits('#seat-btn'); await g.press('#seat-btn'); await g.run(0.3); is(await g.shown('#seat-btn'), false, 'đã về chỗ');
+});
 check('cưỡi trâu: xuống được ở bất cứ đâu', { life: {}, where: at('buffalo') }, async (g) => {
   await g.press('#act'); await g.stand(0, 30); is(await g.text('#act'), 'Xuống trâu', 'nút giữa đường'); await g.stand(...at('pile-0')); await g.press('#act'); is(await g.page.evaluate(() => langta.s.player.ride), false, 'còn cưỡi');
 });
 check('việc làng bấm được bằng phím', { life: { bag: { soi: 0 } }, where: at('pile-0') }, async (g) => {
   const pile = async (key) => { await g.page.keyboard.press(key); await g.run(0.1); return (await g.life()).bag.soi || 0; };
-  is(await pile('Space'), 5, 'phím cách, sỏi'); await g.run(1); await g.stand(...at('pile-1')); is(await pile('KeyF'), 10, 'phím F, sỏi');
+  is(await pile('Enter'), 5, 'phím Enter, sỏi'); await g.run(1); await g.stand(...at('pile-1')); is(await pile('KeyF'), 10, 'phím F, sỏi');
 });
 check('dòng gợi ý theo việc tiếp theo', { life: { xu: 10 } }, async (g) => {
   const hint = async () => { await g.run(1.2); return g.text('.vhud .hint'); };
@@ -154,18 +182,18 @@ for (const size of [[390, 844], [844, 390], [1280, 720]]) check(`múa quạt ${s
 });
 // ---------- where the games are played, and what may lie over them ----------
 // Seen on the last picture drawn: everyone in the match (feet to hat), the còn ring, your hand on the board.
-const seen = (g) => g.page.evaluate(() => {
+const seen = async (g) => (await g.until(() => { __step(1, 1); return !!globalThis.__drawn; }), g.page.evaluate(() => {
   __step(2, 2); const { scene, camera } = __drawn, match = camera.parent || scene, V = camera.position.constructor, px = (x, y, z) => { const p = new V(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
   const at = (o, up = 0) => { const p = o.getWorldPosition(new V()); return px(p.x, p.y + up, p.z); }, skinned = (o) => { let y = false; o.traverse((m) => { y ||= m.isSkinnedMesh; }); return y; }, big = []; let hand = null, ring = null;
   scene.traverse((o) => { if (o.name === 'big') big.push(o); if (o.fingers && !hand) hand = o; if (o.parent === match && o.geometry?.type === 'TorusGeometry' && o.geometry.parameters.radius < 1) ring = o; });
   const row = document.querySelector('#play .act-row').getBoundingClientRect(), tip = hand && hand.localToWorld(new V(0, 0, -0.75));
-  return { village: big.length > 0, people: match.children.filter((o) => o.visible && skinned(o)).map((o) => [...at(o, 1.9), ...at(o)].map(Math.round)), ring: ring && at(ring, 0.6).map(Math.round), tip: tip && px(tip.x, tip.y, tip.z).map(Math.round),
+  return { village: big.length > 0, people: match.children.filter((o) => o.visible && o.name !== 'crowd' && skinned(o)).map((o) => [...at(o, 1.9), ...at(o)].map(Math.round)), ring: ring && at(ring, 0.6).map(Math.round), tip: tip && px(tip.x, tip.y, tip.z).map(Math.round),
     top: Math.round(document.querySelector('#play .hud').getBoundingClientRect().bottom), low: row.height && row.left < innerWidth / 2 ? Math.round(row.top) : innerHeight, wide: innerWidth, words: document.querySelector('#play').innerText };
-});
+}));
 // The whole body of everyone the game has put on the green, as drawn: every joint and hat, however they lean, and those who turn the rope.
 const bodies = (g, who = null) => g.page.evaluate((who) => {
   const { scene, camera } = __drawn, match = camera.parent || scene, V = camera.position.constructor, v = new V(), low = document.querySelector('#play .act-row').getBoundingClientRect(), W = innerWidth, H = innerHeight, right = low.left >= W / 2;
-  return { free: [0, document.querySelector('#play .hud').getBoundingClientRect().bottom, right ? low.left : W, low.height && !right ? low.top : H].map(Math.round), all: match.children.filter((o) => o.visible && (!who || who.some(([x, z]) => Math.hypot(o.position.x - x, o.position.z - z) < 0.2))).flatMap((o) => {
+  return { free: [0, document.querySelector('#play .hud').getBoundingClientRect().bottom, right ? low.left : W, low.height && !right ? low.top : H].map(Math.round), all: match.children.filter((o) => o.visible && o.name !== 'crowd' && (!who || who.some(([x, z]) => Math.hypot(o.position.x - x, o.position.z - z) < 0.2))).flatMap((o) => {
     const b = [1e9, 1e9, -1e9, -1e9]; let skin = false; o.traverse((m) => { skin ||= m.isSkinnedMesh; });
     if (skin) o.traverseVisible((m) => { if (!m.isMesh || /Ring|Circle|Torus/.test(m.geometry.type)) return; for (let i = 0; i < m.geometry.attributes.position.count; i += 5) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).project(camera); const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } });
     return skin ? [b.map(Math.round)] : []; }) };

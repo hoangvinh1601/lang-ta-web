@@ -9,7 +9,7 @@ export const TRACKS = [
 const SFX = {
   step: ['footstep00', 'footstep02', 'footstep04', 'footstep06'], coin: ['handleCoins', 'handleCoins2'],
   page: ['bookFlip1'], door: ['doorOpen_1'], drop: ['dropLeather'],
-  bell: ['bell'], splash: ['splash'], // made from sums of sines and filtered noise (lang-ta-godot)
+  bell: ['bell'], splash: ['splash'], ...Object.fromEntries(['rustle', 'quack', 'bark', 'moo', 'knock', 'clink', 'drum', 'cheer'].map((k) => [k, [k]])), // ours: tools/sounds.py
 };
 const music = new Audio(); music.loop = true; music.volume = 0.35;
 let sfxVol = 1;

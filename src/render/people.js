@@ -1,7 +1,7 @@
 // Animated villagers: sculpted chibis dressed from their look, with motion-capture clips.
 // readyPeople() fetches them all; the game waits for it before it builds anything (ui/app.js).
-import { THREE, blob, clay } from './models.js';
-import { pieces, colours, FACE, ON_HEAD } from '../game/dress.js';
+import { THREE, blob, clay, part } from './models.js';
+import { pieces, colours, left, FACE, ON_HEAD } from '../game/dress.js';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 import { clone as cloneRig } from '../../vendor/three/utils/SkeletonUtils.js';
 
@@ -14,8 +14,8 @@ const CHIBI_H = 1.72;                     // a head shorter than a door (the hat
 let rig = null; const dressed = new Map();
 const ROUND = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 1.2); // a person in any move, hat and all, in the model's own size: who is out of the picture is not drawn
 const matte = clay({ vertexColors: true });
-function dress(l) {
-  const names = pieces(l), col = colours(l), key = JSON.stringify([names, col, l.face]);
+function dress(l, names = pieces(l)) {
+  const col = colours(l), key = JSON.stringify([names, col, l.face]);
   if (dressed.has(key)) return dressed.get(key);
   const parts = names.flatMap((n) => Object.entries(rig.pieces[n]).map(([slot, g]) => ({ n, slot, g }))), c = new THREE.Color();
   const out = new THREE.BufferGeometry(), count = parts.reduce((s, p) => s + p.g.attributes.position.count, 0), colour = new Float32Array(count * 3);
@@ -36,6 +36,14 @@ function dress(l) {
   }
   out.setAttribute('color', new THREE.BufferAttribute(colour, 3)); out.setIndex(index);
   dressed.set(key, out); return out;
+}
+// The same person in other clothes (dress.js: in the river)
+export function wear(c, l) { c.traverse((o) => { if (o.isSkinnedMesh) o.geometry = dress(l); }); }
+// Hat on the folded shirt, on the bank while their owner swims. The hat is always made, seen or not, so it is ready to draw before play starts
+export function clothes(l) {
+  const { hat, shirt } = left(l), g = new THREE.Group(), o = new THREE.Mesh(dress(l, [hat || 'non-la']), matte);
+  if (shirt) for (const [w, h, d, x, y] of [[0.46, 0.09, 0.36, 0, 0.045], [0.4, 0.07, 0.3, 0.02, 0.125]]) g.add(part(new THREE.BoxGeometry(w, h, d), colours(l).shirt, x, y, 0));
+  o.visible = !!hat; o.geometry.computeBoundingBox(); o.scale.setScalar(CHIBI_H); o.position.set(0.12, (shirt ? 0.16 : 0) - o.geometry.boundingBox.min.y * CHIBI_H, 0.1); g.add(o); return g;
 }
 export function chibi(l = {}) {
   const g = new THREE.Group(), m = cloneRig(rig.scene), tall = { thap: 0.9, cao: 1.1 }[l.height] || 1, wide = { gay: 0.88, tron: 1.15 }[l.build] || 1, bones = {};
@@ -59,12 +67,13 @@ export function inHand(bone, o) { bone.updateWorldMatrix(true, false); const k =
 
 // Walk when moving, idle otherwise; act names another clip (sit, pick-up, interact-right, ...).
 // metres a second each stepping clip covers at 1x (measured in the Godot build's tests/_stride.gd)
-const CLIP_SPEED = { run: 2.0, walk: 0.5, carry: 0.56, sprint: 2.5 };
+const CLIP_SPEED = { run: 2.0, walk: 0.5, carry: 0.56, sprint: 2.5 }, RACE = 5; // from here on a run is a sprint
 export function animateChibi(c, t, moving, act, speed = 0) {
   const u = c.userData, dt = u.last === null ? 0 : Math.min(0.1, Math.max(0, t - u.last)); u.last = t;
-  const want = u.actions[act] ? act : moving ? 'run' : 'idle';
-  if (want !== u.cur) { u.actions[want].reset().fadeIn(0.15).play(); u.actions[u.cur].fadeOut(0.15); u.cur = want; }
-  u.actions[want].timeScale = speed > 0 && CLIP_SPEED[want] ? Math.min(3, Math.max(0.7, speed / CLIP_SPEED[want])) : 1; // feet keep pace with the ground
+  const want = u.actions[act] ? act : moving ? (speed > RACE ? 'sprint' : 'run') : 'idle';
+  if (want !== u.cur) { const a = u.actions[want].reset().fadeIn(want === 'jump' ? 0.06 : 0.15).play(); if (want === 'jump') { a.time = 0.24; a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } // off the ground at once, then the legs stay as they are
+    u.actions[u.cur].fadeOut(0.15); u.cur = want; }
+  u.actions[want].timeScale = speed > 0 && CLIP_SPEED[want] ? Math.min(3, Math.max(0.7, speed / CLIP_SPEED[want])) : want === 'swim' ? 0.5 + speed * 0.35 : 1; // feet keep pace with the ground, strokes with the water
   u.mixer.update(dt);
 }
 

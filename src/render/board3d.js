@@ -60,7 +60,7 @@ export function createBoard3D(yard, place, game, opts = {}) {
   let t = 0;
   return {
     busy: () => g.busy(),
-    draw(s, myTeam, dt) {
+    draw(s, myTeam, dt, about = null) { // about: you have got up and walk round the yard (game/yard.js)
       t += dt;
       ctx.s = s; ctx.myTeam = myTeam; ctx.t = t;
       g.update(s, dt, ctx);
@@ -69,10 +69,11 @@ export function createBoard3D(yard, place, game, opts = {}) {
       me.shoulder.set(1.4, TOP + 1.9, sd * (oaq ? 5.2 : 5.9)); foe.shoulder.copy(foeShoulder(sd)); reach(me, 0.6); reach(foe);
       // seated at the table on your side, looking down at the board like a real player
       const side = myTeam === 2 ? -1 : 1, sx = shake.k > 0 ? Math.sin(t * 70) * shake.k * 0.2 : 0; shake.k = Math.max(0, shake.k - dt * 2);
-      yard.aim(from.set(sx, TOP + (oaq ? 4.2 : 4.6), side * (oaq ? 5.6 : 6.2)), to.set(0, TOP, side * (oaq ? 0.4 : 0.6)), corners, true);
+      for (const o of [me, me.arm, me.shade]) o.visible = !about; if (about) yard.stroll(about, dt);
+      else yard.aim(from.set(sx, TOP + (oaq ? 4.2 : 4.6), side * (oaq ? 5.6 : 6.2)), to.set(0, TOP, side * (oaq ? 0.4 : 0.6)), corners, true);
       yard.follow(0, 0, dt); yard.render();
     },
-    clear: yard.clear, resize: yard.resize, dispose: yard.dispose,
+    back: yard.back, clear: yard.clear, resize: yard.resize, dispose: yard.dispose,
   };
 }
 

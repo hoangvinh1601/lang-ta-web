@@ -102,3 +102,10 @@ Trạng thái: **Xong** (đã kiểm) · **Một phần** · **Chưa**
 | H3 | Cây cối xấu (23/12) | Góc mẫu đã duyệt, cả làng chờ duyệt ảnh | Bộ cây tự làm, ba mức chi tiết, dùng chung hai bản |
 | H4 | Bản Godot giật và không đi được (23/12) | Xong, chưa đo trên máy thật | Màn hình phóng 125% dựng lại khung vẽ hai lần mỗi khung; bộ gõ Telex biến W thành ư; khung chậm làm mất quãng đường. Có bài kiểm cho từng lỗi |
 | H5 | Vá chồng lên vá, game nặng dần (23/12) | Xong, chờ các nhóm soát | Rà từng file, sửa từ gốc, bỏ lớp cũ trong cùng lần sửa; mã game web 6.277 còn khoảng 5.550 dòng |
+| I1 | Đi được trên mặt sông, mương (24/12) | Xong, chờ anh thử | Hình và luật đi mỗi bên giữ một danh sách nước riêng nên lệch nhau; nay chung một danh sách (`PATCHES`). Xuống sông thì để nón áo trên bờ rồi bơi, lên bờ mặc lại; mương thì lội hoặc chạy nhảy qua |
+| I2 | Đi lên luống rau, ruộng không có cảm giác gì (24/12) | Xong, chờ anh thử | Rau, lúa rạp dưới chân, có tiếng, chân chậm lại, có người la; 40 giây sau cây đứng lên |
+| I3 | Chưa có chạy, nhảy, vừa chạy vừa nhảy (24/12) | Xong, chờ anh thử | Shift hoặc nút Chạy; phím cách hoặc nút Nhảy |
+| I4 | Chưa leo được cây bất kỳ (24/12) | Xong, chờ anh thử | Mọi cây đủ lớn: dừa, đa, cây tròn, xoài. Ở trên đó tới khi tụt hoặc nhảy xuống |
+| I5 | Chơi trò dân gian thiếu đội cổ vũ, không đi lại được (24/12) | Xong, chờ anh thử | 8 người cổ vũ và trống hội ở cả sáu trò; lúc trò không cần tới mình thì đi một vòng quanh sân |
+| I6 | Dân làng, đồ vật, con vật cũng phải phản ứng (24/12) | Xong, chờ anh thử | Một bảng phản ứng chung (`game/react.js`): chào, tránh, la, vỗ tay; đồ rung và kêu; vịt dạt ra, chó chạy theo |
+| I7 | Nồi cơm như lưỡi liềm lơ lửng (24/12) | Xong, chờ anh thử | Nồi là nửa quả cầu rỗng, nhìn từ trên thì mất mặt trong. Nồi, thuyền, loa nay đều khép kín |

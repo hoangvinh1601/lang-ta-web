@@ -6,7 +6,9 @@ import { ITEMS, DECOR_SLOTS, SET_XU } from '../game/life.js';
 import * as J from '../game/jobs.js';
 import { ACTS } from '../game/acts.js';
 import { sound } from './sound.js';
-import { PROPS, NPCS, SPOTS } from '../game/village.js';
+import { PROPS, NPCS, SPOTS, treeNear } from '../game/village.js';
+import { climbed } from '../game/acts.js';
+import { USES } from '../game/react.js';
 import { live } from '../render/village3d.js';
 
 const JOB_KINDS = new Set(['plough', 'transplant', 'dance', 'ride', 'paper', 'catch', 'rent', 'build']);
@@ -15,7 +17,14 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
   const box = document.createElement('div'); box.className = 'panel jobbox'; box.hidden = true; root.append(box);
   // Your body does what you do (game/acts.js): s.act = { kind, at, t, seconds, label, done }. Walking off leaves it undone.
   const act = (kind, at, label = '', done = null, seconds = ACTS[kind].seconds) => { s.act = { kind, at, t: 0, seconds, label, done }; };
-  const drop = () => { const a = s.act; s.act = null; s.lift = 0; if (a?.done) say('me', 'Bỏ dở rồi, quay lại làm tiếp nha.', 2.5); };
+  const drop = () => { const a = s.act; if (a?.at.tree) return down(); s.act = null; s.lift = 0; if (a?.done) say('me', 'Bỏ dở rồi, quay lại làm tiếp nha.', 2.5); };
+  // Up a tree you stay until you let go: you slide down, or leap off and fall (from there on it is a jump like any other)
+  const down = () => { if (s.act?.at.tree) s.act.at.off ??= s.act.t; }, leap = () => { const { at } = s.act; s.player = { ...s.player, air: s.lift, up: 3.2, kx: -Math.sin(at.rot) * 5, kz: -Math.cos(at.rot) * 5 }; s.act = null; s.lift = 0; };
+  function climb(t, p) {
+    const fruit = J.FRUIT_TREES.find((f) => f.x === t.x && f.z === t.z); s.act = { kind: 'climb', at: { tree: t, x: t.x, z: t.z, rot: Math.atan2(t.x - p.x, t.z - p.z) }, t: 0, seconds: Infinity, label: 'Tụt xuống', run: down,
+      top: () => { if (!fruit) return say('me', t.kind === 'dua' ? 'Trên này thấy cả làng luôn!' : 'Ngồi trên này mát ghê!', 3); const r = J.pickFruit(life, fruit, clock()); if (r.ok) save(); say('me', r.ok ? 'Hái được 2 trái xoài chín!' : r.reason, 3); } };
+    s.happen('climb');
+  }
   let leave = null; // what the open panel has running, to stop when it closes
   const close = () => { leave?.(); leave = null; box.hidden = true; box.innerHTML = ''; box.onclick = null; };
   const open = (html) => { close(); box.innerHTML = html + '<div class="foot"><button class="big" data-close>Đóng</button></div>'; box.hidden = false; };
@@ -65,24 +74,22 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
     if (s.seat) return { label: 'Đứng dậy', run: () => { s.seat = null; } };
     if (p.ride) return { label: 'Xuống trâu', run: () => { s.player = { ...s.player, ride: false }; say('me', 'Xuống trâu rồi.', 3); } };
     for (const P of PROPS) {
-      const d = Math.hypot(P.x - p.x, P.z - p.z);
-      if (P.kind === 'bell' && d < 2.6) return { label: 'Đánh chuông', run: () => { const b = live.bells.find((x) => x.P === P); if (b) b.ring = true; sound('bell', 0.6); say('me', 'Boong… boong…', 2); } };
-      if (P.kind === 'swing' && d < 2) return { label: 'Đánh đu', run: () => { s.seat = { kind: 'swing', P, face: (P.rot || 0) + Math.PI }; say('me', 'Đu cao nào!', 2); } };
-      if ((P.kind === 'chong' || P.kind === 'bench') && d < 1.9) return { label: 'Ngồi nghỉ', run: () => { const r = P.rot || 0; s.seat = { kind: 'bed', P, face: r + Math.PI }; s.player = { ...p, x: P.x, z: P.z }; } };
+      const use = USES[P.kind]; if (use && Math.hypot(P.x - p.x, P.z - p.z) < use.range) return { label: use.label, run: () => {
+        if (use.sound) sound(use.sound, 0.6); if (use.say) say('me', use.say, 2); if (P.kind === 'bell') { const b = live.bells.find((x) => x.P === P); if (b) b.ring = true; }
+        if (use.act) act(use.act, { x: p.x, z: p.z, rot: Math.atan2(P.x - p.x, P.z - p.z) }); if (use.sit) { s.seat = { kind: use.sit, P, face: (P.rot || 0) + (use.sit === 'boat' ? 0 : Math.PI) }; if (use.sit !== 'swing') s.player = { ...p, x: P.x + Math.sin(P.rot || 0) * (use.at || 0), z: P.z + Math.cos(P.rot || 0) * (use.at || 0), on: null, swim: false, wade: false }; }
+      } };
     }
     if (life.route) for (const h of J.HOUSES) if (life.route.left.includes(h.id) && Math.hypot(h.x - p.x, h.z - p.z) < J.DOOR_RANGE) {
       return { label: 'Bỏ báo vào nhà này', run: () => { const r = J.deliver(life, h.id); save(); targets(); say('me', r.finished ? `Giao xong cả 3 tờ! Được thêm ${r.xu} xu.` : `Giao rồi, +${r.xu} xu. Còn ${life.route.left.length} nhà.`, 3); } };
     }
-    for (const t of J.FRUIT_TREES) if (Math.hypot(t.x - p.x, t.z - p.z) < J.CLIMB_RANGE) {
-      const w = J.climbWait(life, t, clock());
-      return { label: w ? `Hết xoài chín · ${Math.ceil(w)}s` : 'Leo cây hái xoài', run: () => { if (!w) act('climb', { x: t.x, z: t.z, rot: Math.atan2(t.x - p.x, t.z - p.z) }, 'Đang leo', () => { const r = J.pickFruit(life, t, clock()); say('me', r.ok ? 'Hái được 2 trái xoài chín!' : r.reason, 3); }); } };
-    }
+    const t = treeNear(p); if (t && !p.swim && !p.wade) { const f = J.FRUIT_TREES.find((q) => q.x === t.x && q.z === t.z), w = f ? J.climbWait(life, f, clock()) : 1; return { label: !f ? 'Leo cây' : w ? `Leo cây · xoài chín sau ${Math.ceil(w)}s` : 'Leo cây hái xoài', run: () => climb(t, p) }; }
     return null;
   }
 
   // ---- every frame ----
   function update(dt) {
     const a = s.act; if (!a) return;
+    if (a.at.tree) { a.t += dt; const { tree, off } = a.at; if (a.top && climbed(a.at, a.t) >= tree.top) { a.top(); a.top = null; } if (off != null && !climbed(a.at, a.t)) { s.act = null; s.lift = 0; } return; }
     if ((a.t += dt) >= a.seconds) { s.act = null; s.lift = 0; if (a.done) { a.done(); save(); } }
   }
   // A gem stands over every place you are sent to, and on the map: the houses on your paper round, and what the line at the top
@@ -153,10 +160,12 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
       ['Nhặt sỏi, đá quan', `Các đống sỏi có dấu vàng gần Bà Năm và bờ sông. Đủ bộ riêng được thưởng ${SET_XU} xu.`],
       ['Trồng rau, thu hoạch', 'Vườn rau cạnh nhà Bà Ba. Hạt giống mua ở chợ Cô Lan.'],
       ['Câu cá, bắt cá bằng tay', 'Bến câu bên sông và bờ ao chùa; bắt cá ở bờ ao phía tây.'],
-      ['Bơi', 'Đi thẳng xuống sông là bơi. Qua cầu thì khỏi ướt.'],
-      ['Leo cây hái xoài', 'Đứng sát cây ăn trái (vườn bên kia sông, Làng Bên).'],
+      ['Chạy, nhảy', 'Chạy: nút Chạy, hoặc giữ phím Shift. Nhảy: nút Nhảy, hoặc phím cách. Vừa chạy vừa nhảy thì qua được mương.'],
+      ['Bơi', 'Đi thẳng xuống sông là bơi, nón áo để lại trên bờ. Qua cầu thì khỏi ướt.'],
+      ['Leo cây', 'Đứng sát gốc dừa, gốc đa hay cây nào cũng leo được. Cây xoài thì có trái mà hái (bên kia sông, Làng Bên).'],
       ['Cày ruộng, cấy lúa', 'Bảng "Cày ruộng", "Cấy lúa" ở cánh đồng phía tây.'],
       ['Cưỡi trâu', 'Con trâu nghỉ cạnh cánh đồng.'],
+      ['Đi giữa ruộng, vườn', 'Đi trên bờ ruộng thôi: giẫm lúa, giẫm rau là hư và bị la đó.'],
       ['Giao báo', 'Bảng "Nhận báo đi giao" cạnh cổng làng.'],
       ['Múa', 'Sân khấu quan họ bên Đường làng nghề.'],
       ['Hát quan họ, hát đối', 'Nói chuyện với Liền anh, Liền chị khi họ nghỉ.'],
@@ -170,7 +179,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
 
   homeView(); targets(); let at = null; // your room gets your furniture, as soon as you have one
   return {
-    act, drop, handles: (spot) => JOB_KINDS.has(spot.kind), labelFor, run, free, update, talk, list, close,
+    act, drop, leap, handles: (spot) => JOB_KINDS.has(spot.kind), labelFor, run, free, update, talk, list, close,
     marks: () => marks,
     refresh: () => { homeView(); targets(); if (homePlace() !== at) view.setDecor(at = homePlace(), life.home.decor); },
   };

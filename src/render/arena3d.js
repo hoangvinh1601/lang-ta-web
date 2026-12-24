@@ -5,11 +5,13 @@ import { place as put, dim } from './world3d.js';
 import { chibi, animateChibi } from './people.js';
 import { inTeam } from '../game/dress.js';
 import { MARGIN, around } from '../game/arena.js';
+import { createCrowd } from './crowd.js';
+import { fansFor, fieldStands } from '../game/yard.js';
 
 export function createArenaView(place, n, avatar = null) {
   const stage = createStage(place, { shadowSpan: 24, warm: true, still: true });
   const { scene, camera } = stage;
-  buildWorld(scene, n);
+  buildWorld(scene, n); const crowd = createCrowd(scene, fansFor('caro'), fieldStands(n), [n / 2, n / 2]), v = new THREE.Vector3();
 
   const pieces = new Map(), items = new Map(), people = new Map();
   const cursor = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.05, 0.96), new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.75 }));
@@ -37,7 +39,7 @@ export function createArenaView(place, n, avatar = null) {
     }
     for (const [id, m] of items) if (!seen.has(id)) { scene.remove(m); items.delete(id); }
 
-    let mine = null;
+    let mine = null; crowd.update(dt, [3, 5, 7, 9][stage.level()]);
     for (const p of s.players) {
       if (!people.has(p.id)) {
         const c = p.id === me && avatar ? chibi({ ...inTeam(avatar, TEAM[p.team]), ring: TEAM[p.team] }) : chibi({ shirt: TEAM[p.team], ring: TEAM[p.team], hat: p.bot ? 'la' : 'coi' });
@@ -77,7 +79,8 @@ export function createArenaView(place, n, avatar = null) {
     }
   }
 
-  return { draw, clear: stage.clear, resize: stage.resize, dispose: stage.dispose, view };
+  const size = [1, 1], resize = (w, h) => { size[0] = w; size[1] = h; stage.resize(w, h); }, words = (who) => { v.copy(crowd.place(who)).project(camera); return { x: (v.x + 1) / 2 * size[0], y: (1 - v.y) / 2 * size[1], visible: v.z < 1 && Math.abs(v.x) < 1 }; };
+  return { draw, cheer: crowd.cheer, hear: crowd.hear, words, clear: stage.clear, resize, dispose: stage.dispose, view };
 }
 
 // the wooden frame round the board, the corner lanterns, the festival bunting: also made into one model for the Godot build

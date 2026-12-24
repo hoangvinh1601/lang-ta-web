@@ -60,7 +60,7 @@ async function held() {
 await page.evaluate(() => { const hid = [], all = langtaPerf.scene; all.traverse((o) => { hid.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); __drawn.renderer.render(all, __drawn.camera); for (const [o, v, f] of hid) { o.visible = v; o.frustumCulled = f; } });
 await games(false); const one = await held(); await games(false); const two = await held(), more = (k) => two[k] - one[k];
 const stays = more('kB') > 400 || more('nodes') > 20 || more('listeners') > 5 || more('buffers') > 4 || two.pictures > 2; if (stays) why.push('ván cũ còn trong bộ nhớ');
-console.log(`${stays ? 'HỎNG' : 'ok  '} chơi thêm một lượt mọi trò: bộ nhớ ${one.kB} → ${two.kB} KB (thêm tối đa 400), phần tử ${one.nodes} → ${two.nodes} (thêm tối đa 20: mỗi người làng có một ô lời nói từ lần đầu lên tiếng), bộ nghe ${one.listeners} → ${two.listeners} (thêm tối đa 5), bộ đệm trên card ${one.buffers} → ${two.buffers} (thêm tối đa 4), đã tạo ${two.pictures} khung hình 3D trong cả buổi (tối đa 2)`);
+console.log(`${stays ? 'HỎNG' : 'ok  '} chơi thêm một lượt mọi trò: bộ nhớ ${one.kB} → ${two.kB} KB (thêm tối đa 400), phần tử ${one.nodes} → ${two.nodes} (thêm tối đa 20: lời nói xong thì gỡ), bộ nghe ${one.listeners} → ${two.listeners} (thêm tối đa 5), bộ đệm trên card ${one.buffers} → ${two.buffers} (thêm tối đa 4), đã tạo ${two.pictures} khung hình 3D trong cả buổi (tối đa 2)`);
 await browser.close(); site.close();
 why.push(...errors); for (const e of errors) console.log('HỎNG', e);
 process.exit(why.length ? 1 : 0);
