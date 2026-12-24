@@ -62,7 +62,7 @@ check('rời làng thì lời mời chơi hết hiệu lực', {}, async (g) => 
 });
 check('ô xem nhân vật chỉ đặt lại khung vẽ khi cửa sổ đổi cỡ', {}, async (g) => {
   await g.press('#avatar-btn'); const n = [];
-  for (const [w, h] of [[1280, 720], [1366, 768], [1111, 697], [900, 611]]) { await g.page.setViewportSize({ width: w, height: h }); await g.page.waitForTimeout(150); await g.run(1); n.push(await g.page.evaluate(() => { const P = HTMLCanvasElement.prototype, d = Object.getOwnPropertyDescriptor(P, 'width'); let n = 0; Object.defineProperty(P, 'width', { ...d, set(v) { n++; d.set.call(this, v); } }); __step(30, 0); Object.defineProperty(P, 'width', d); return n; })); }
+  for (const [w, h] of [[1280, 720], [1366, 768], [1111, 697], [900, 611]]) { if (w !== 1280) { await g.page.evaluate(() => { window.told = new Promise((ok) => addEventListener('resize', ok, { once: true })); }); await g.page.setViewportSize({ width: w, height: h }); await g.page.evaluate(() => window.told); } await g.run(1); n.push(await g.page.evaluate(() => { const P = HTMLCanvasElement.prototype, d = Object.getOwnPropertyDescriptor(P, 'width'); let n = 0; Object.defineProperty(P, 'width', { ...d, set(v) { n++; d.set.call(this, v); } }); __step(30, 0); Object.defineProperty(P, 'width', d); return n; })); }
   is(n, [0, 0, 0, 0], 'số lần đặt lại');
 });
 check('nói chuyện hai lần vẫn chỉ mời một lần', {}, async (g) => {
