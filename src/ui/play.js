@@ -54,7 +54,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
     cancelAnimationFrame(run.frame);
     run.session.close(); run.view?.dispose(); run.tug?.dispose();
     const fresh = place.cloneNode(); place.replaceWith(fresh); place = fresh; // what the match listened to goes with it
-    run = null;
+    run = null; for (const q of ['#turn', '#carry', '#result']) $(q).replaceChildren(); $('#result').hidden = true;
     onStop();
   }
 
