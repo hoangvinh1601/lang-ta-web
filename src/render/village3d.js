@@ -7,7 +7,7 @@ import { sound } from '../ui/sound.js';
 import { chibi, animateChibi, inHand, buffalo, dog, animateBuffalo, tickHerd } from './people.js';
 import { ACTS, TUFT, pose, pace as along } from '../game/acts.js';
 import { hold } from './tools3d.js';
-import { NPCS, PROPS, settle as build, furnish, groundY, groundLie, npcPos, activity, isMoving, SPOTS } from '../game/village.js';
+import { NPCS, PROPS, settle as build, furnish, groundY, groundLie, npcPos, activity, isMoving, SPOTS, TALK_RANGE } from '../game/village.js';
 import { follow, openWalls, VIEW, raise } from '../game/camera.js';
 import { newDoor, stepDoor, facing } from '../game/door.js';
 import { CROPS, placed } from '../game/life.js';
@@ -139,7 +139,7 @@ export function createVillageView(place) {
     const team = s.act?.kind === 'plough' && pose('plough', s.act.at, s.act.t + AHEAD / ACTS.plough.speed); // the buffalo at the plough is further along the same furrow
     mount.visible = (!!s.player.ride || !!team) && !room; if (team) { mount.position.set(team.x, 0, team.z); mount.rotation.y = team.face; } else { mount.position.set(s.player.x, 0, s.player.z); mount.rotation.y = cam.face; }
     animateBuffalo(mount, s.moving || !!team); tickHerd(t);
-    targets.forEach((m, i) => { const q = m.who ? npcPos(m.who, t) : m, g = gems.children[i]; g.position.set(q.x, m.y + Math.sin(t * 3) * 0.15, q.z); g.rotation.y = t * 2; });
+    targets.forEach((m, i) => { const q = m.who ? npcPos(m.who, t) : m, g = gems.children[i]; g.visible = Math.hypot(q.x - s.player.x, q.z - s.player.z) > TALK_RANGE; g.position.set(q.x, m.y + Math.sin(t * 3) * 0.15, q.z); g.rotation.y = t * 2; });
     if (s.intro) {
       const a = t * 0.1;
       camera.position.set(Math.cos(a) * 46, 26, 10 + Math.sin(a) * 46);
