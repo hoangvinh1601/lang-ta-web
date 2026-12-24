@@ -28,3 +28,4 @@ Mỗi vòng một câu, khi mọi nhóm đã Đạt: ảnh kết quả ở cả 
 | 23/12 | Mọi việc sửa đi theo 11 bước ở `docs/QUY_TRINH.md`: tìm lỗi gốc, sửa từ gốc, không vá chồng | vá nhiều lần làm game nặng thêm, lỗi cũ còn, lỗi mới sinh ra | chủ dự án |
 | 24/12 | Kiểm ba lượt chỉ cho việc lớn hoặc mới, một lần ở cuối; việc nhỏ chỉ kiểm phần của nó | việc nào cũng chạy đủ thì tốn mà không bắt thêm lỗi | chủ dự án |
 | 24/12 | Mã game web dài thêm khoảng 430 dòng cho vòng tương tác, mức nặng giữ nguyên: chỗ nặng nhất 133 lệnh vẽ, 281 nghìn tam giác (trần 230 và 360) | đây là tính năng mới, không phải sửa lỗi; phần thêm là bảng dữ liệu và ba file dùng chung cho mọi trò, mọi người làng | đội |
+| 24/12 | Hết trận thì gỡ sạch chữ và bảng kết quả khỏi trang; lời nói xong thì gỡ ô | số phần tử trên trang lên xuống theo việc trận trước có kịp xong hay không, nên lượt kiểm lúc xanh lúc đỏ | dev, vòng tương tác |
