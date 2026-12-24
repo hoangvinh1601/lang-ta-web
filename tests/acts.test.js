@@ -17,10 +17,10 @@ test('what you stand on holds you: along the whole bridge, on the stage, the pie
 test('up any tree the camera sees you, at every kind of tree and from every side, and you hold on to the trunk however it leans', () => {
   let hidden = 0, longest = 0, frames = 0; const some = TREES.filter((t, i) => ['fruit-tree', 'banyan'].includes(t.kind) || i % 3 === 0); assert.ok(TREES.length > 30 && some.some((t) => t.kind === 'dua') && some.some((t) => t.kind === 'tron'));
   for (const t of some) for (let a = 0.2; a < 6.2; a += 1.571) for (const turn of [0, 1.2]) {
-    const at = { tree: t, x: t.x, z: t.z, rot: a, off: t.top * t.k / ACTS.climb.rise + 0.5 }, c = {}, start = { x: t.x - Math.sin(a) * (t.r + 1), y: 0, z: t.z - Math.cos(a) * (t.r + 1) }; let gone = 0, me = start, s = 0;
+    const at = { tree: t, x: t.x, z: t.z, rot: a, off: t.top / ACTS.climb.rise + 0.5 }, c = {}, start = { x: t.x - Math.sin(a) * (t.r + 1), y: 0, z: t.z - Math.cos(a) * (t.r + 1) }; let gone = 0, me = start, s = 0;
     for (let i = 0; i < 90; i++) follow(c, start, a + turn, 1 / 60, { vel: { x: 0, z: 0 } });
     for (; s < 0.1 || climbed(at, s) > 0; s += 1 / 60) { const q = pose('climb', at, s), d = Math.hypot(q.x - me.x, q.z - me.z), k = Math.min(1, 0.05 / (d || 1)); me = { x: me.x + (q.x - me.x) * k, y: q.up, z: me.z + (q.z - me.z) * k }; follow(c, me, a + turn, 1 / 60, { vel: pace('climb', at, s) }); frames++; if (sees(c, me) && !c.close) gone = 0; else { hidden++; if (++gone > longest) { longest = gone; if (process.env.WHY) console.log(t.kind, t.k, a, turn, s.toFixed(2), gone, c.close, sees(c, me), c.off, c.tilt, c.real, c.score); } } }
-    const q = pose('climb', at, at.off), m = trunkAt(t, q.up + 0.8); assert.ok(Math.abs(q.up - t.top * t.k) < 1e-6 && Math.abs(Math.hypot(q.x - m.x, q.z - m.z) - t.thick * t.k - 0.38) < 1e-6);
+    const q = pose('climb', at, at.off), m = trunkAt(t, q.up + 0.8); assert.ok(Math.abs(q.up - t.top) < 1e-6 && Math.abs(Math.hypot(q.x - m.x, q.z - m.z) - t.thick * t.k - 0.38) < 1e-6);
   }
   if (process.env.WHY) console.log({ hidden, longest, frames }); assert.ok(longest < 24 && hidden < frames * 0.02, `hidden ${hidden} of ${frames}, ${longest} frames in a row`);
 });

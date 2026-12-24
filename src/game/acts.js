@@ -13,7 +13,7 @@ export const ACTS = {
 export const TUFT = 0.9; // seconds from one tuft of rice to the next
 
 // How high up a tree you are; at: { tree (village.js TREES), rot, off? }
-export function climbed({ tree, off }, t) { const { rise, fall } = ACTS.climb, top = tree.top * tree.k, up = (s) => Math.min(top, Math.max(0, s) * rise); return off == null ? up(t) : Math.max(0, up(off) - (t - off) * fall); }
+export function climbed({ tree, off }, t) { const { rise, fall } = ACTS.climb, up = (s) => Math.min(tree.top, Math.max(0, s) * rise); return off == null || t < off ? up(t) : Math.max(0, up(off) - (t - off) * fall); }
 
 // at: the place {x, z, rot}, rot being where you face; t: seconds since the start. Returns {x, z, face, up}.
 export function pose(kind, at, t) {

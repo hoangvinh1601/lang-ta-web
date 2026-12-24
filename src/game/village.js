@@ -350,7 +350,7 @@ export const NATURE = (() => {
     // Palms carry their leaves above the camera, so they may stand near a road; round trees keep well away from roads and yards.
     const kind = k < 0.16 ? 'dua' : k < 0.34 ? 'tron' : k < 0.66 ? 'bui' : k < 0.88 ? 'mon' : 'da';
     if (!isFree(x, z) || onPath(x, z) || (kind === 'tron' && !awayFrom(x, z, 7)) || out.some((n) => Math.hypot(n.x - x, n.z - z) < (kind === 'dua' || kind === 'tron' ? (n.kind === 'dua' || n.kind === 'tron' ? 8 : 3) : 3.2))) continue;
-    put(kind, x, z, 0.85 + rnd() * 0.35);
+    put(kind, x, z, (0.85 + rnd() * 0.35) * (kind === 'tron' ? 1.3 : 1)); // a round tree is big enough to climb
   }
   // lũy tre: the bamboo hedge ringing the island beyond where you can walk, open where the road and the river leave
   for (const [rr, step, off] of [[RADIUS + 9.5, 4, 0], [RADIUS + 13.5, 6, 0.5]]) {
@@ -363,13 +363,13 @@ export const NATURE = (() => {
   }
   return out;
 })();
-// Every tree stout enough to climb: how high up you get (top) and where its trunk is on the way, [height, x, z] in its own frame,
+// Every tree stout enough to climb: where its leaves begin (crown: your hat stays just under them) and where its trunk is on the way, [height, x, z] in its own frame,
 // as the models have it (lang-ta-godot/tools/plants_build.py); thick: the trunk's radius there.
 const TRUNK = {
-  'dua-1': { top: 4, thick: 0.2, lean: [[0, 0, 0], [2, 0.07, 0.11], [4, 0.26, 0.07], [5.5, 0.54, -0.07], [7, 0.77, -0.12]] }, 'dua-2': { top: 4.4, thick: 0.2, lean: [[0, 0, 0], [2, 0.13, 0.11], [3.5, 0.33, 0.1], [5, 0.61, 0.03], [6.5, 0.95, -0.07]] },
-  tron: { top: 0.9, thick: 0.2, lean: [[0, 0, 0.06], [2.5, 0.07, -0.04]] }, 'fruit-tree': { top: 1.3, thick: 0.2, lean: [[0, 0, 0.06], [2.5, 0.07, -0.04]] }, banyan: { top: 2.6, thick: 0.95, lean: [[0, 0, 0], [4, 0.1, 0]] },
+  'dua-1': { crown: 6.1, thick: 0.2, lean: [[0, 0, 0], [2, 0.07, 0.11], [4, 0.26, 0.07], [5.5, 0.54, -0.07], [7, 0.77, -0.12]] }, 'dua-2': { crown: 6.1, thick: 0.2, lean: [[0, 0, 0], [2, 0.13, 0.11], [3.5, 0.33, 0.1], [5, 0.61, 0.03], [6.5, 0.95, -0.07]] },
+  tron: { crown: 2.5, thick: 0.2, lean: [[0, 0, 0.06], [2.5, 0.07, -0.04]] }, 'fruit-tree': { crown: 3.5, thick: 0.2, lean: [[0, 0, 0.06], [2.5, 0.07, -0.04]] }, banyan: { crown: 4.6, thick: 0.95, lean: [[0, 0, 0], [4, 0.1, 0]] },
 };
-export const TREES = [...PROPS.filter((p) => TRUNK[p.kind]).map((p) => ({ ...p, rot: p.x, scale: 1 })), ...NATURE.filter((n) => TRUNK[n.look || n.kind])].map(({ kind, look, x, z, rot, scale, r }) => ({ kind, x, z, rot, k: scale, r, ...TRUNK[look || kind] }));
+export const TREES = [...PROPS.filter((p) => TRUNK[p.kind]).map((p) => ({ ...p, rot: p.x, scale: 1 })), ...NATURE.filter((n) => TRUNK[n.look || n.kind])].map(({ kind, look, x, z, rot, scale, r }) => { const { crown, ...T } = TRUNK[look || kind]; return { kind, x, z, rot, k: scale, r, ...T, top: crown * scale - 2.2 }; });
 export const treeNear = (p) => TREES.find((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.r + 1.7) || null;
 // The middle of the trunk at a height
 export function trunkAt({ x, z, rot, k, lean }, y) {

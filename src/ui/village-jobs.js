@@ -89,7 +89,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
   // ---- every frame ----
   function update(dt) {
     const a = s.act; if (!a) return;
-    if (a.at.tree) { a.t += dt; const { tree, off } = a.at; if (a.top && climbed(a.at, a.t) >= tree.top * tree.k) { a.top(); a.top = null; } if (off != null && !climbed(a.at, a.t)) { s.act = null; s.lift = 0; } return; }
+    if (a.at.tree) { a.t += dt; const { tree, off } = a.at; if (a.top && climbed(a.at, a.t) >= tree.top) { a.top(); a.top = null; } if (off != null && !climbed(a.at, a.t)) { s.act = null; s.lift = 0; } return; }
     if ((a.t += dt) >= a.seconds) { s.act = null; s.lift = 0; if (a.done) { a.done(); save(); } }
   }
   // A gem stands over every place you are sent to, and on the map: the houses on your paper round, and what the line at the top
