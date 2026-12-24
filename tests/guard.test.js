@@ -18,8 +18,8 @@ function browser(store = {}, { of = world(), hidden = false, day = new Date(2026
   const run = (secs, gap) => { const was = drawn, end = now + secs * 1000; for (let i = 0; now < end; i++) { now += typeof gap === 'function' ? gap(i) : gap; const q = queue; queue = []; q.forEach((f) => f(now)); } return drawn - was; };
   return Object.assign(b, { run, G: w.langtaGuard });
 }
-const KEY = 'langta.guard', lose = (b) => b.on.webglcontextlost({ preventDefault() {}, stopImmediatePropagation() {} });
 
+const KEY = 'langta.guard', lose = (b) => b.on.webglcontextlost({ preventDefault() {}, stopImmediatePropagation() {} });
 test('starts light, climbs one level at a time while frames stay smooth, and starts there next time', () => {
   const b = browser(); assert.equal(b.G.level, 1);
   b.run(11, 16.7); assert.equal(b.G.level, 1); b.run(4, 16.7); assert.equal(b.G.level, 2); b.run(12, 16.7); assert.equal(b.G.level, 3); b.close();
@@ -27,7 +27,7 @@ test('starts light, climbs one level at a time while frames stay smooth, and sta
 });
 
 test('steps down within seconds when one frame in six is dropped, and does not go back up in this visit', () => {
-  const b = browser({ 'langta.guard': '{"level":3}' }); b.run(7, (i) => (i % 6 ? 16.7 : 33.4)); assert.equal(b.G.level, 2);
+  const b = browser({ 'langta.guard': '{"level":3}' }); b.run(9, (i) => (i % 6 ? 16.7 : 33.4)); assert.equal(b.G.level, 2);
   b.run(60, 16.7); assert.equal(b.G.level, 2);
   b.G.reset(); b.run(12, 16.7); assert.equal(b.G.level, 3, 'unless the player asks for full graphics');
 });
@@ -36,6 +36,21 @@ test('one hitch, or a while in another tab, changes nothing', () => {
   const b = browser({ 'langta.guard': '{"level":2}' }); b.run(5, 16.7); b.run(0.1, 400); b.run(1, 5000); b.run(3, 16.7); assert.equal(b.G.level, 2);
 });
 
+const hitches = (b, ms, times, gap = 16.7) => { for (let i = 0; i < times; i++) { b.run(7, gap); b.run(0.01, ms); } b.run(7, gap); };
+test('hitches of any length, now and then, are not slowness: the level stays, now and in the next visit', () => {
+  for (const ms of [120, 230, 300, 600, 900]) { const b = browser({ [KEY]: '{"level":3}' }); hitches(b, ms, 10); assert.equal(b.G.level, 3, `${ms} ms`); b.close(); assert.equal(browser(b.store).G.level, 3, `${ms} ms, next time`); }
+});
+test('smooth is smooth on a screen of 48, 50, 60 or 144 Hz; half its pictures missing is not', () => {
+  for (const hz of [48, 50, 59.94, 60, 75, 100, 120, 144, 165]) {
+    const b = browser(); b.run(40, 1000 / hz); assert.equal(b.G.level, 3, `${hz} Hz climbs`); hitches(b, 300, 3, 1000 / hz); assert.equal(b.G.level, 3, `${hz} Hz with hitches`);
+    b.run(40, Math.ceil(24 / (1000 / hz)) * 1000 / hz); assert.equal(b.G.level, 0, `${hz} Hz, slow for long`);
+  }
+});
+test('a level that ran well and then was slow for a while is left for this visit only; one that was slow from the start, for the day', () => {
+  const b = browser({ [KEY]: '{"level":3}' }); b.run(30, 16.7); b.run(6, 40); assert.equal(b.G.level, 2); b.run(60, 16.7); assert.equal(b.G.level, 2); b.close();
+  const c = browser(b.store); c.run(30, 16.7); assert.equal(c.G.level, 3); c.close(); const d = browser(c.store); d.run(9, 40); assert.equal(d.G.level, 2); d.close();
+  const e = browser(d.store); e.run(60, 16.7); assert.equal(e.G.level, 2);
+});
 test('lost graphics stop the game with a message; it never reloads by itself, and opens light next time', () => {
   const b = browser({ 'langta.guard': '{"level":3}' }); b.run(3, 16.7); lose(b); b.run(0.1, 16.7);
   assert.ok(b.run(5, 16.7) <= 1); assert.equal(b.w.location.reloads, 0); assert.equal(b.body.length, 1); assert.equal(browser(b.store).G.level, 0);
