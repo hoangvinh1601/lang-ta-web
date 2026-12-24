@@ -1,11 +1,20 @@
 // What this device remembers, all of it: the one place that reads, writes and wipes it. A browser may refuse (all
 // cookies blocked, a private window, a full disk); then things are remembered until the page closes.
-const NAME = 'langta.', here = new Map();
+// Another window may have played on since: nothing is written over what this page has not seen, and guard.js opens the page
+// again when its turn comes back.
+const NAME = 'langta.', here = new Map(), seen = new Map(); // what this page wrote; what it last found or left on the device
 const box = (f) => { try { return f(globalThis.localStorage); } catch { return null; } };
+const old = () => !!box((s) => [...seen].some(([key, text]) => s.getItem(NAME + key) !== text));
+if (globalThis.langtaGuard) langtaGuard.old = old;
 
-export const read = (key) => (here.has(key) ? here.get(key) : box((s) => JSON.parse(s.getItem(NAME + key))));
-export function write(key, value) { here.set(key, value); box((s) => s.setItem(NAME + key, JSON.stringify(value))); }
-export function wipe() { here.clear(); box((s) => { for (const k of Object.keys(s)) if (k.startsWith(NAME)) s.removeItem(k); }); }
+const find = (key) => box((s) => { const text = s.getItem(NAME + key); seen.set(key, text); return text; });
+
+export function read(key) { try { return JSON.parse(here.get(key) ?? find(key)); } catch { return null; } }
+export function write(key, value) {
+  const text = JSON.stringify(value); here.set(key, text);
+  if (!old()) box((s) => { s.setItem(NAME + key, text); seen.set(key, text); });
+}
+export function wipe() { here.clear(); seen.clear(); box((s) => { for (const k of Object.keys(s)) if (k.startsWith(NAME)) s.removeItem(k); }); }
 
 // For cleaning what was read: a save can be old, half written or edited by hand.
 export const known = (table, key) => Object.hasOwn(table, key);

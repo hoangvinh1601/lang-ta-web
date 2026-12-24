@@ -89,6 +89,12 @@ test('two windows: the one you came to last draws, the other waits with a word a
   a.close(); b.on.focus(); assert.ok(b.run(2, 16.7) > 100); assert.equal(b.body.length, 0);
   const back = browser(store, { of, hidden: true }); await soon(); assert.ok(b.run(2, 16.7) > 100, 'one opened in the background takes nothing'); back.D.hidden = false; back.on.visibilitychange(); assert.ok(back.run(2, 16.7) > 100); assert.equal(b.run(1, 16.7), 0);
 });
+test('a window that gets its turn back opens the page again when the save has changed meanwhile, once, and never after lost graphics', () => {
+  const store = {}, of = world(), a = browser(store, { of }), b = browser(store, { of }); let changed = false; a.G.old = () => changed;
+  a.on.focus(); b.on.focus(); assert.equal(a.w.location.reloads, 0, 'nothing new'); changed = true; assert.equal(a.w.location.reloads, 0, 'not while it rests');
+  a.on.focus(); a.on.click(); assert.equal(a.w.location.reloads, 1); assert.equal(a.run(1, 16.7), 0, 'the old page draws no more');
+  const c = browser(store, { of }); c.G.old = () => true; lose(c); c.on.focus(); c.on.click(); assert.equal(c.w.location.reloads, 0);
+});
 test('48 frames on a 144 Hz screen is not smooth, and a machine that needs over a second for each frame steps down', () => {
   const b = browser({ [KEY]: '{"level":3}' }); b.run(3, 6.94); b.run(30, (i) => (i % 40 ? 20.83 : 6.94)); assert.equal(b.G.level, 0);
   const c = browser({ [KEY]: '{"level":3}' }); c.run(60, 1200); assert.equal(c.G.level, 0);
