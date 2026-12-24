@@ -57,12 +57,12 @@ const kind = (n) => (n.look.old ? 'old' : /^(Bé|Cu|Tí|Tũn)/.test(n.name) ? 'k
 export const KIND_OF = Object.fromEntries(NPCS.map((n) => [n.id, kind(n)]));
 const order = (row, n) => (row.who === n.id ? 0 : row.who === KIND_OF[n.id] && row.who !== 'any' ? 1 : row.who === 'any' ? 2 : 9);
 
-// cool: who has just answered to what, until when; quiet: nobody speaks before then, so the village never talks all at once
+// cool: who has just answered to what, until when; quiet: nobody speaks before then, so the village never talks all at once, but for who scolds you: that cannot wait
 export const newReactions = () => ({ cool: {}, quiet: 0, was: null, beside: {} });
 // Something happened at p. Returns who answers: [{ id, say, act }], the first one speaks; or { house, say } for a voice from indoors.
 export function answer(R, on, p, t, rand = Math.random, only = null) {
   const near = NPCS.filter((n) => !only || n.id === only).map((n) => { const q = npcPos(n, t); return { n, d: Math.hypot(q.x - p.x, q.z - p.z) }; }).sort((a, b) => a.d - b.d), out = [];
-  const speak = (row) => { if (t < R.quiet) return ''; R.quiet = t + 2.8; return row.say[Math.floor(rand() * row.say.length)]; };
+  const speak = (row) => { if (t < R.quiet && row.act !== 'scold') return ''; R.quiet = t + 2.8; return row.say[Math.floor(rand() * row.say.length)]; };
   const best = near.flatMap(({ n, d }) => { const row = ANSWERS.filter((r) => r.on === on && order(r, n) < 9 && d < r.within).sort((a, b) => order(a, n) - order(b, n))[0]; return row ? [{ n, row, first: order(row, n) === 0 }] : []; }).sort((a, b) => b.first - a.first);
   for (const { n, row } of best) {
     if (out.length >= (row.crowd || 1)) break; const key = `${on} ${n.id}`; if (t < (R.cool[key] || 0)) { if (row.crowd) continue; return out; } // the one who would answer just did: the next one along does not take over

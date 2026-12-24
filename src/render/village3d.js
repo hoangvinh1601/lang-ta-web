@@ -230,8 +230,8 @@ export function createVillageView(place) {
   const size = [1, 1], resize = (w, h) => { size[0] = w; size[1] = h; stage.resize(w, h); };
   function screenPos(x, y, z) {
     if (room && Math.hypot(x - player.position.x, z - player.position.z) > 0.5) return { x: 0, y: 0, visible: false }; // the village is not there
-    v.set(x, y, z).project(camera);
-    return { x: (v.x + 1) / 2 * size[0], y: (1 - v.y) / 2 * size[1], visible: v.z < 1 && Math.abs(v.x) < 1.1 };
+    const side = v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse).x < 0 ? -1 : 1; v.applyMatrix4(camera.projectionMatrix); // side: which way to look for it, out of the picture too
+    return { side, x: (v.x + 1) / 2 * size[0], y: (1 - v.y) / 2 * size[1], visible: v.z < 1 && Math.abs(v.x) < 1.1 };
   }
 
   function pickNpc(clientX, clientY) {

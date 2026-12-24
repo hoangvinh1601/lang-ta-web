@@ -74,3 +74,8 @@ test('you sit on a thing, not in it: its height is the model’s, its legs stand
   const b = V.PROPS.find((p) => p.kind === 'bench'), n = V.NPCS.find((q) => q.paper), q = V.npcPos(n, 0), dx = q.x - b.x, dz = q.z - b.z, along = dx * Math.cos(b.rot) - dz * Math.sin(b.rot), across = dx * Math.sin(b.rot) + dz * Math.cos(b.rot);
   assert.ok(Math.abs(across) < 0.1 && Math.abs(along) < 0.8 && Math.abs(along - USES.bench.side) > 0.9, `the reader sits at ${along}, ${across} of the bench, you at ${USES.bench.side}`);
 });
+
+test('who scolds you does not wait for another to finish', () => {
+  const R = newReactions(), bed = PATCHES.find((p) => p.kind === 'bed'); R.quiet = 99; assert.ok(answer(R, 'bed', { x: bed.x, z: bed.z, of: bed.of }, 1)[0].say);
+  const lem = npcPos(NPCS.find((n) => n.id === 'ti-lem'), 1); assert.equal(answer(R, 'near', lem, 1, Math.random, 'ti-lem')[0].say, '');
+});
