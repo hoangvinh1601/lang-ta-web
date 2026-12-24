@@ -71,6 +71,22 @@ jobs:
         timeout-minutes: 10
       - uses: actions/upload-artifact@v4
         with: { name: scan, path: scan, retention-days: 5 }
+  godot: # what the Godot build takes from this one (its map, its scene, its camera), left on the branch cho-godot to be fetched into that repo
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - timeout-minutes: 6
+        run: npm ci && npx playwright install --only-shell chromium
+      - run: mkdir -p godot/assets/data godot/web && node tools/export-village.mjs godot/assets/data/village.json && node tools/export-world.mjs godot
+        timeout-minutes: 6
+      - run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout -q --orphan cho-godot && git rm -rqf --cached . && git add -f godot && git commit -qm "Godot data of ${GITHUB_SHA::7}" && git push -qf origin cho-godot
   look:
     needs: pictures
     runs-on: ubuntu-24.04

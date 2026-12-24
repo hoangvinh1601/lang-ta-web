@@ -27,11 +27,11 @@ export function createVillageView(place) {
     g.add(c); g.userData = { body: c, anim: extras(n, g, c) };
     scene.add(g); npcs.set(n.id, g);
   }
-  let look = { outfit: 'ba-ba', shirt: 0xeb4b3d, hat: 'la' }, player = chibi({ ...look, ring: 0xffd54a }), wet = false, pile = null; const bank = { x: 0, z: 0 }; // the last dry place you stood
-  scene.add(player);
-  function setAvatar(av) { const old = player; scene.remove(old); opened.then(() => giveBack(old)); look = av; undress(false); player = chibi({ ...av, ring: 0xffd54a }); scene.add(player); }
+  let look = { outfit: 'ba-ba', shirt: 0xeb4b3d, hat: 'la' }, player = chibi({ ...look, ring: 0xffd54a }), wet = false, pile = clothes(look); const bank = { x: 0, z: 0 }; // the last dry place you stood
+  pile.visible = false; scene.add(player, pile);
+  function setAvatar(av) { const old = [player, pile]; scene.remove(...old); opened.then(() => old.forEach(giveBack)); look = av; wet = false; player = chibi({ ...av, ring: 0xffd54a }); pile = clothes(av); pile.visible = false; scene.add(player, pile); }
   // Into the river: hat, shirt and sandals stay on the bank. Out of it: they are on again.
-  function undress(on) { wet = on; if (pile) { giveBack(pile); pile = null; } if (!player) return; wear(player, { ...look, swim: on }); if (on && (pile = clothes(look))) { pile.position.set(bank.x, groundY(bank.x, bank.z), bank.z); scene.add(pile); } }
+  function undress(on) { wet = pile.visible = on; wear(player, { ...look, swim: on }); if (on) pile.position.set(bank.x, groundY(bank.x, bank.z), bank.z); }
   const rings = wake(), pet = dog(), dogAt = { x: 0, z: 0, face: 0 }, tun = NPCS.find((n) => n.dogChase); scene.add(rings, pet);
   // What somebody does for a moment because of you (game/react.js): a move of the body, or a step out of your way.
   const gestures = new Map(), gesture = (id, act, secs = 2) => gestures.set(id, { act, from: now, until: now + (act === 'dodge' ? 0.8 : secs) });

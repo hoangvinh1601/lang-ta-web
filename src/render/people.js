@@ -39,12 +39,11 @@ function dress(l, names = pieces(l)) {
 }
 // The same person in other clothes (dress.js: in the river)
 export function wear(c, l) { c.traverse((o) => { if (o.isSkinnedMesh) o.geometry = dress(l); }); }
-// Hat on the folded shirt, on the bank while their owner swims; null when there is nothing to take off
+// Hat on the folded shirt, on the bank while their owner swims. The hat is always made, seen or not, so it is ready to draw before play starts
 export function clothes(l) {
-  const { hat, shirt } = left(l), g = new THREE.Group(); if (!hat && !shirt) return null;
+  const { hat, shirt } = left(l), g = new THREE.Group(), o = new THREE.Mesh(dress(l, [hat || 'non-la']), matte);
   if (shirt) for (const [w, h, d, x, y] of [[0.46, 0.09, 0.36, 0, 0.045], [0.4, 0.07, 0.3, 0.02, 0.125]]) g.add(part(new THREE.BoxGeometry(w, h, d), colours(l).shirt, x, y, 0));
-  if (hat) { const o = new THREE.Mesh(dress(l, [hat]), matte); o.geometry.computeBoundingBox(); o.scale.setScalar(CHIBI_H); o.position.set(0.12, (shirt ? 0.16 : 0) - o.geometry.boundingBox.min.y * CHIBI_H, 0.1); g.add(o); }
-  return g;
+  o.visible = !!hat; o.geometry.computeBoundingBox(); o.scale.setScalar(CHIBI_H); o.position.set(0.12, (shirt ? 0.16 : 0) - o.geometry.boundingBox.min.y * CHIBI_H, 0.1); g.add(o); return g;
 }
 export function chibi(l = {}) {
   const g = new THREE.Group(), m = cloneRig(rig.scene), tall = { thap: 0.9, cao: 1.1 }[l.height] || 1, wide = { gay: 0.88, tron: 1.15 }[l.build] || 1, bones = {};

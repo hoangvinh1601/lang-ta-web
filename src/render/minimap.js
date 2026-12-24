@@ -1,8 +1,8 @@
 // Small map in the corner of the village screen; tap it to open the big map.
-import { PROPS, ROADS, RIVER, RADIUS, NPCS, npcPos, SPOTS } from '../game/village.js';
+import { PROPS, ROADS, RADIUS, NPCS, npcPos, SPOTS, PATCHES, SOIL } from '../game/village.js';
 import { GAMES } from '../core/modes.js';
 
-const COL = { house: '#b5651d', dinh: '#c0392b', school: '#e0a030', chua: '#d35400', mieu: '#d35400', field: '#5aa848', terrace: '#c9b800', pond: '#3fb8e6', stage: '#9b59b6', kiln: '#8e5a3a' };
+const COL = { house: '#b5651d', dinh: '#c0392b', school: '#e0a030', chua: '#d35400', mieu: '#d35400', field: '#5aa848', terrace: '#c9b800', stage: '#9b59b6', kiln: '#8e5a3a' };
 
 // Draws the whole island onto a square canvas. me: { x, z, face }, t: village clock.
 export function drawMinimap(cv, me, t, big, marks = []) {
@@ -10,11 +10,11 @@ export function drawMinimap(cv, me, t, big, marks = []) {
   x.clearRect(0, 0, n, n);
   x.fillStyle = '#2fa8dc'; x.beginPath(); x.arc(n / 2, n / 2, n / 2, 0, 7); x.fill();
   x.fillStyle = '#86d86a'; x.beginPath(); x.arc(n / 2, n / 2, RADIUS * k, 0, 7); x.fill();
-  x.fillStyle = '#3fb8e6'; x.fillRect(X(RIVER.x0), X(-RADIUS), (RIVER.x1 - RIVER.x0) * k, RADIUS * 2 * k);
+  const FIELD = PROPS.find((p) => p.kind === 'field'); x.fillStyle = COL.field; x.fillRect(X(FIELD.x - FIELD.w / 2), X(FIELD.z - FIELD.d / 2), FIELD.w * k, FIELD.d * k);
+  x.fillStyle = '#3fb8e6'; for (const p of PATCHES) if (SOIL[p.kind].water) { x.beginPath(); if (p.r) x.arc(X(p.x), X(p.z), p.r * k, 0, 7); else { const d = Math.min(p.hd, RADIUS); x.rect(X(p.x) - p.hw * k, X(p.z - d), p.hw * 2 * k, d * 2 * k); } x.fill(); } // all the water you can get wet in
   x.strokeStyle = '#e8c98e'; x.lineCap = 'round';
   for (const [x1, z1, x2, z2, w] of ROADS) { x.lineWidth = Math.max(2, w * k); x.beginPath(); x.moveTo(X(x1), X(z1)); x.lineTo(X(x2), X(z2)); x.stroke(); }
   for (const p of PROPS) {
-    if (p.kind === 'field') { x.fillStyle = COL.field; x.fillRect(X(p.x - p.w / 2), X(p.z - p.d / 2), p.w * k, p.d * k); continue; }
     const c = COL[p.kind]; if (!c || !p.r) continue;
     x.fillStyle = c; const r = Math.max(2, p.r * k); x.fillRect(X(p.x) - r, X(p.z) - r, r * 2, r * 2);
   }

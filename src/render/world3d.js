@@ -94,7 +94,7 @@ const PROP = {
     return g;
   },
   'oaq-board'() { const g = new THREE.Group(); g.add(tpart(new THREE.BoxGeometry(1.8, 0.1, 0.7), 'planks', '#b7793f', 0, 0.1, 0)); for (let i = 0; i < 5; i++) for (const z of [-0.15, 0.15]) g.add(part(new THREE.SphereGeometry(0.05, 6, 4), 0x777777, -0.6 + i * 0.3, 0.18, z)); return g; },
-  loa() { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.1, 0.12, 6, 8), 0x8a8a8a, 0, 3, 0)); for (const r of [0.6, -0.6]) { const h = part(new THREE.ConeGeometry(0.35, 0.8, 12, 1, true), 0xdddddd, r * 0.5, 5.8, 0); h.rotation.z = r * 2.2; g.add(h); } return g; },
+  loa() { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.1, 0.12, 6, 8), 0x8a8a8a, 0, 3, 0)); for (const r of [0.6, -0.6]) { const h = part(new THREE.ConeGeometry(0.35, 0.8, 12, 1, true), 0xdddddd, r * 0.5, 5.8, 0), mouth = part(new THREE.CircleGeometry(0.33, 12), 0x5d6066, 0, -0.36, 0); mouth.rotation.x = Math.PI / 2; h.add(mouth); h.rotation.z = r * 2.2; g.add(h); } return g; },
   stove() { const g = new THREE.Group(); for (const x of [-0.3, 0.3]) g.add(tpart(new THREE.BoxGeometry(0.2, 0.4, 0.5), 'stone', '#a89f90', x, 0.2, 0)); return g; },
   flag() { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 6, 6), 0xdddddd, 0, 3, 0)); const f = part(new THREE.BoxGeometry(1.4, 0.9, 0.03), 0xda251d, 0.72, 5.4, 0); g.add(f); const st = part(new THREE.OctahedronGeometry(0.2, 0), 0xffde00, 0.72, 5.4, 0.03); st.scale.z = 0.1; g.add(st); return g; },
   bridge() {
@@ -133,7 +133,10 @@ const PROP = {
   },
   'hat-rack'() { const g = new THREE.Group(); for (let i = 0; i < 6; i++) { const h = tpart(new THREE.ConeGeometry(0.45, 0.28, 20), 'straw', '#f3d27a', -1 + (i % 3) * 1, 0.6 + Math.floor(i / 3) * 0.6, 0); h.rotation.x = -0.8; g.add(h); } g.add(part(new THREE.BoxGeometry(3, 0.08, 0.08), 0x7a4b1f, 0, 1.2, -0.2)); return g; },
   'painting-stall'() { const g = new THREE.Group(); const cols = ['#eb4b3d', '#3fae4f', '#ffd54a']; for (let i = 0; i < 3; i++) g.add(signBoard(['Gà', 'Lợn', 'Chuột'][i], 0.8, -1 + i, 1.2, 0, 1.1, cols[i], '#1d1d1d')); g.add(part(new THREE.BoxGeometry(3, 0.08, 0.08), 0x7a4b1f, 0, 1.85, 0)); return g; },
-  boat() { const g = new THREE.Group(); const b = tpart(new THREE.SphereGeometry(1.6, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 'planks', '#2f6f9e', 0, 0.6, 0); b.scale.set(0.6, 0.5, 1.6); g.add(b); g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), 0x7a4b1f, 0, 1.6, 0)); return g; },
+  boat() { const g = new THREE.Group(); const b = tpart(new THREE.SphereGeometry(1.6, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 'planks', '#2f6f9e', 0, 0.6, 0); b.scale.set(0.6, 0.5, 1.6); g.add(b);
+    const inside = part(new THREE.LatheGeometry([[1.6, 0], [1.44, 0], [1.34, -0.5], [1.02, -0.9], [0, -1.02]].map(([x, y]) => new THREE.Vector2(x, y)), 14, Math.PI / 2), 0x9a6a3c, 0, 0.6, 0); inside.scale.copy(b.scale); g.add(inside); // an empty half ball has no inside when you look into it
+    for (const z of [-1.2, 1.1]) g.add(part(new THREE.BoxGeometry(1.36, 0.06, 0.34), 0xb98352, 0, 0.42, z));
+    g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), 0x7a4b1f, 0, 1.6, 0)); return g; },
 };
 
 export const readyWorld = () => ready(VN); // its models, before buildWorld

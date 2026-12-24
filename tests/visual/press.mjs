@@ -85,8 +85,8 @@ check('ra sông thì bơi, áo nón để lại trên bờ, lên bờ mặc lạ
   await g.page.keyboard.down('KeyW'); let wet = null; for (let i = 0; i < 30 && !wet; i++) { await g.run(0.2); const y = await g.page.evaluate(YOU); if (y.swim) wet = y; } if (!wet) throw new Error('không thấy bơi'); await g.run(0.3); is(await pile(), true, 'áo nón trên bờ');
   for (let i = 0; i < 40 && (await g.page.evaluate(YOU)).swim; i++) await g.run(0.2); await g.run(0.5); await g.page.keyboard.up('KeyW'); const y = await g.page.evaluate(YOU); is([y.x > 44, y.swim, await pile()], [true, false, false], 'sang tới bờ kia');
 });
-check('giẫm luống rau: rau rạp, có người la', { life: {}, where: [-13.6, -6.4] }, async (g) => {
-  await g.page.evaluate(() => { langta.view.view.yaw = 0; }); await g.page.keyboard.down('KeyW'); await g.run(0.8); await g.page.keyboard.up('KeyW'); is((await g.page.evaluate(YOU)).on, 'bed', 'đang đứng'); await heard(g, /rau/i); if (!(await g.page.evaluate(() => langta.s.prints.length))) throw new Error('rau không rạp');
+check('giẫm luống rau: rau rạp, có người la', { life: {}, where: [-13.6, -1] }, async (g) => {
+  await g.page.evaluate(() => { langta.view.view.yaw = Math.PI; }); await g.page.keyboard.down('KeyW'); await g.run(0.8); await g.page.keyboard.up('KeyW'); is((await g.page.evaluate(YOU)).on, 'bed', 'đang đứng'); await heard(g, /rau/i); if (!(await g.page.evaluate(() => langta.s.prints.length))) throw new Error('rau không rạp');
 });
 check('chạy, nhảy: phím và nút trên điện thoại', { life: {}, where: [0, 30], touch: true, size: [390, 844] }, async (g) => {
   await g.page.keyboard.press('Space'); await g.run(0.25); let y = await g.page.evaluate(YOU); if (!(y.air > 0.5)) throw new Error(`phím cách: cao ${y.air}`); await g.run(1); is((await g.page.evaluate(YOU)).air, 0, 'xuống đất');
@@ -182,14 +182,14 @@ for (const size of [[390, 844], [844, 390], [1280, 720]]) check(`múa quạt ${s
 });
 // ---------- where the games are played, and what may lie over them ----------
 // Seen on the last picture drawn: everyone in the match (feet to hat), the còn ring, your hand on the board.
-const seen = (g) => g.page.evaluate(() => {
+const seen = async (g) => (await g.until(() => { __step(1, 1); return !!globalThis.__drawn; }), g.page.evaluate(() => {
   __step(2, 2); const { scene, camera } = __drawn, match = camera.parent || scene, V = camera.position.constructor, px = (x, y, z) => { const p = new V(x, y, z).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
   const at = (o, up = 0) => { const p = o.getWorldPosition(new V()); return px(p.x, p.y + up, p.z); }, skinned = (o) => { let y = false; o.traverse((m) => { y ||= m.isSkinnedMesh; }); return y; }, big = []; let hand = null, ring = null;
   scene.traverse((o) => { if (o.name === 'big') big.push(o); if (o.fingers && !hand) hand = o; if (o.parent === match && o.geometry?.type === 'TorusGeometry' && o.geometry.parameters.radius < 1) ring = o; });
   const row = document.querySelector('#play .act-row').getBoundingClientRect(), tip = hand && hand.localToWorld(new V(0, 0, -0.75));
   return { village: big.length > 0, people: match.children.filter((o) => o.visible && o.name !== 'crowd' && skinned(o)).map((o) => [...at(o, 1.9), ...at(o)].map(Math.round)), ring: ring && at(ring, 0.6).map(Math.round), tip: tip && px(tip.x, tip.y, tip.z).map(Math.round),
     top: Math.round(document.querySelector('#play .hud').getBoundingClientRect().bottom), low: row.height && row.left < innerWidth / 2 ? Math.round(row.top) : innerHeight, wide: innerWidth, words: document.querySelector('#play').innerText };
-});
+}));
 // The whole body of everyone the game has put on the green, as drawn: every joint and hat, however they lean, and those who turn the rope.
 const bodies = (g, who = null) => g.page.evaluate((who) => {
   const { scene, camera } = __drawn, match = camera.parent || scene, V = camera.position.constructor, v = new V(), low = document.querySelector('#play .act-row').getBoundingClientRect(), W = innerWidth, H = innerHeight, right = low.left >= W / 2;
