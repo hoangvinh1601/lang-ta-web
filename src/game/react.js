@@ -36,13 +36,14 @@ export const ANSWERS = [
 // ---- things you walk into ---- shake: how far it rocks; sound: ui/sound.js
 export const THINGS = {
   haystack: { shake: 0.5, sound: 'rustle' }, dua: { shake: 0.35, sound: 'rustle' }, tron: { shake: 0.5, sound: 'rustle' }, 'fruit-tree': { shake: 0.5, sound: 'rustle' }, banyan: { shake: 0.2, sound: 'rustle' }, bui: { shake: 1.6, sound: 'rustle' },
-  pots: { shake: 0.8, sound: 'clink' }, 'caro-table': { shake: 0.7, sound: 'knock' }, 'oaq-board': { shake: 0.7, sound: 'knock' }, bench: { shake: 0.5, sound: 'knock' }, stall: { shake: 0.25, sound: 'knock' }, sign: { shake: 0.6, sound: 'knock' }, loa: { shake: 0.25, sound: 'clink' }, flag: { shake: 0.3, sound: 'clink' },
+  pots: { shake: 0.8, sound: 'clink' }, 'caro-table': { shake: 0.7, sound: 'knock' }, 'oaq-board': { shake: 0.7, sound: 'knock' }, bench: { shake: 0.5, sound: 'knock' }, chong: { shake: 0.5, sound: 'knock' }, swing: { shake: 0.2, sound: 'knock' }, stall: { shake: 0.25, sound: 'knock' }, sign: { shake: 0.6, sound: 'knock' }, loa: { shake: 0.25, sound: 'clink' }, flag: { shake: 0.3, sound: 'clink' },
   'hat-rack': { shake: 0.6, sound: 'knock' }, 'painting-stall': { shake: 0.5, sound: 'knock' }, calligraphy: { shake: 0.5, sound: 'knock' }, 'code-stall': { shake: 0.4, sound: 'knock' }, boat: { shake: 1.2, sound: 'splash' }, bell: { shake: 0.1, sound: 'bell' }, stove: { shake: 0.4, sound: 'clink' },
 };
 // ---- things you can use, standing within `range` ---- sit: where you sit down; act: game/acts.js
 export const USES = {
   bell: { range: 2.6, label: 'Đánh chuông', say: 'Boong… boong…', sound: 'bell' }, swing: { range: 2, label: 'Đánh đu', say: 'Đu cao nào!', sit: 'swing' },
-  chong: { range: 1.9, label: 'Ngồi nghỉ', sit: 'bed' }, bench: { range: 1.9, label: 'Ngồi nghỉ', sit: 'bed' }, boat: { range: 3.4, label: 'Ngồi thuyền', say: 'Hò ơ… thuyền ơi!', sit: 'boat', at: -1.2 },
+  chong: { range: 1.9, label: 'Ngồi nghỉ', sit: 'bed', top: 0.54 }, bench: { range: 1.9, label: 'Ngồi nghỉ', sit: 'bed', top: 0.54, side: 0.5 }, // top: how high the bamboo is; side: beside whoever sits there
+  boat: { range: 3.4, label: 'Ngồi thuyền', say: 'Hò ơ… thuyền ơi!', sit: 'boat', at: -1.2 },
   well: { range: 3, label: 'Múc nước giếng uống', say: 'Nước giếng mát rượi!', sound: 'splash', act: 'drink' },
 };
 // ---- animals ---- keep: how far they stay from you; from: how near you must be, and race: only when you come running

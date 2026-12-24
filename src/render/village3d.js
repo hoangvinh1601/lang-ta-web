@@ -5,7 +5,7 @@ import { model, gather, piece, Batch, WIND, STEPS, KNOCK, step } from './kit.js'
 import { buildWorld, buildRoom } from './world3d.js';
 import { sound } from '../ui/sound.js';
 import { chibi, animateChibi, inHand, wear, clothes, buffalo, dog, animateBuffalo, tickHerd } from './people.js';
-import { flatness, stepDuck, stepDog, PONDS } from '../game/react.js';
+import { flatness, stepDuck, stepDog, PONDS, USES } from '../game/react.js';
 import { ACTS, TUFT, pose, pace as along } from '../game/acts.js';
 import { hold } from './tools3d.js';
 import { createCrowd } from './crowd.js';
@@ -107,9 +107,9 @@ export function createVillageView(place) {
       if (on && !w.pushed) { w.v = 1.4; w.pushed = true; } if (!on) w.pushed = false;
       w.v += -9.8 / 1.95 * Math.sin(w.a) * dt; if (on && Math.abs(w.a) < 0.05 && Math.abs(w.v) < 1.2) w.v += Math.sign(w.v || 1) * 8 * dt;
       w.v *= 1 - dt * (on ? 0.15 : 0.6); w.a += w.v * dt; w.seat.rotation.x = w.a;
-      if (on) { const r = w.P.rot || 0; s.player.x = w.P.x + Math.sin(r) * Math.sin(w.a) * 1.95; s.player.z = w.P.z + Math.cos(r) * Math.sin(w.a) * 1.95; s.seatY = 0.65 + (1 - Math.cos(w.a)) * 1.95; }
+      if (on) { const r = w.P.rot || 0; s.player.x = w.P.x - Math.sin(r) * Math.sin(w.a) * 1.95; s.player.z = w.P.z - Math.cos(r) * Math.sin(w.a) * 1.95; s.seatY = 0.68 + (1 - Math.cos(w.a)) * 1.95; }
     }
-    if (s.seat?.kind === 'bed') s.seatY = 0.08;
+    if (s.seat?.kind === 'bed') s.seatY = groundY(s.seat.P.x, s.seat.P.z) + USES[s.seat.P.kind].top;
     if (!s.seat) s.seatY = null;
     for (const b of live.bells) { if (b.ring) { b.v = 2.2; b.ring = false; } b.v += -9.8 * Math.sin(b.a) * dt; b.v *= 1 - dt * 0.8; b.a += b.v * dt; b.bell.rotation.x = b.a; }
     for (const g of live.gates) { const near = Math.hypot(s.player.x - g.x, s.player.z - g.z) < 2.4; g.a += ((near ? 1.6 : 0) - g.a) * Math.min(1, dt * 4); g.hinge.rotation.y = g.a; }
@@ -124,10 +124,11 @@ export function createVillageView(place) {
       if (!g.visible) continue;
       g.position.set(q.x, groundY(q.x, q.z), q.z); const G = gestures.get(n.id), does = G && t < G.until && !(moving && (n.buffalo || n.bicycle)) ? G : null, to = Math.atan2(x - q.x, z - q.z);
       if (G && !does) gestures.delete(n.id);
-      g.rotation.y = does ? to : !moving && !busy && Math.hypot(x - q.x, z - q.z) < 6 ? to : q.face;
-      const aside = does?.act === 'dodge' ? Math.sin((t - G.from) / 0.8 * Math.PI) * 0.45 : 0; c.position.x = aside * 0.5; c.position.z = -aside; // away from you
+      const turn = does || (!moving && !busy && Math.hypot(x - q.x, z - q.z) < 6) ? to - q.face : 0, whole = n.paper || n.fishing; // to you; what they hold goes with them, what stands by them (a pot on its stones, a bicycle, the baskets) stays
+      g.rotation.y = q.face + (whole ? turn : 0); c.rotation.y = whole ? 0 : turn;
+      const aside = does?.act === 'dodge' && !n.paper ? Math.sin((t - G.from) / 0.8 * Math.PI) * 0.45 : 0, sn = Math.sin(c.rotation.y), cs = Math.cos(c.rotation.y); c.position.x = aside * (0.5 * cs - sn); c.position.z = -aside * (0.5 * sn + cs); // away from you
       if (does) g.userData.anim?.(t, false); // what is in the hands is put down meanwhile
-      animateChibi(c, t, false, does ? (does.act === 'dodge' ? 'jump' : does.act) : npcMove(n, moving, busy), !does && moving ? n.move.speed || 1 : 0);
+      animateChibi(c, t, false, does && !n.paper ? (does.act === 'dodge' ? 'jump' : does.act) : npcMove(n, moving, busy), !does && moving ? n.move.speed || 1 : 0);
       if (!does) g.userData.anim?.(t, busy);
     }
   }
@@ -159,7 +160,7 @@ export function createVillageView(place) {
     rings.tick(dt); if (wading && !s.seat && t > (rings.next || 0)) { rings.next = t + (s.moving ? 0.32 : 1.1); rings.from(p.x, p.z, s.moving ? 0.8 : 1.1); }
     if (s.seat?.face != null) cam.face = s.seat.face;
     player.position.set(s.player.x, y, s.player.z); player.rotation.y = cam.face;
-    const mark = player.userData.mark, lie = groundLie(s.player.x, s.player.z); mark.visible = !wading && !s.lift; mark.position.y = s.seat || p.ride ? 0 : (lie.y - y) / player.scale.y;
+    const mark = player.userData.mark, lie = groundLie(s.player.x, s.player.z); mark.visible = !wading && !s.lift && !s.seat; mark.position.y = p.ride ? 0 : (lie.y - y) / player.scale.y;
     mark.quaternion.setFromUnitVectors(UP, slope.set(-lie.dx, 1, -lie.dz).normalize().applyAxisAngle(UP, -cam.face));
     animateChibi(player, t, s.moving && !s.seat, s.act ? ACTS[s.act.kind].clip : p.ride || s.seat ? 'sit' : p.air != null ? 'jump' : p.swim ? 'swim' : null, s.speed || 0);
     const team = s.act?.kind === 'plough' && pose('plough', s.act.at, s.act.t + AHEAD / ACTS.plough.speed); // the buffalo at the plough is further along the same furrow
@@ -267,9 +268,9 @@ export function extras(n, g, c) {
     };
   }
   if (n.paper) {
-    const paper = part(new THREE.BoxGeometry(0.7, 0.5, 0.02), 0xf5f0e0, 0, 1.15, 0.55);
-    g.add(paper); c.position.y = 0.25; // sits on the bench
-    return (t, busy) => { paper.position.y = busy ? 1.15 : 0.7; paper.rotation.x = busy ? 0 : -1.2; arms[0].rotation.x = arms[1].rotation.x = busy ? -1.2 : 0; };
+    const paper = part(new THREE.BoxGeometry(0.7, 0.5, 0.02), 0xf5f0e0, 0, 1.45, 0.55);
+    g.add(paper); c.position.y = USES.bench.top;
+    return (t, busy) => { paper.position.y = busy ? 1.45 : 1; paper.rotation.x = busy ? 0 : -1.2; arms[0].rotation.x = arms[1].rotation.x = busy ? -1.2 : 0; };
   }
   if (n.cooking) {
     const iron = new THREE.Group(); iron.add(part(new THREE.LatheGeometry([[0, 0], [0.2, 0.01], [0.32, 0.1], [0.36, 0.22], [0.31, 0.34], [0.35, 0.38], [0.31, 0.4], [0.16, 0.47], [0, 0.48]].map(([x, y]) => new THREE.Vector2(x, y)), 16), 0x43434a), part(new THREE.SphereGeometry(0.05, 8, 6), 0xb98352, 0, 0.51, 0)); // a round pot, closed by its lid
@@ -356,7 +357,7 @@ function buildSpots(scene) {
 
 // What each villager's body does: the motion-capture moves (walk, carry a pole, fish, kneel at the wheel, chat…)
 export function npcMove(n, moving, busy) {
-  if (n.bicycle) return 'sit';
+  if (n.bicycle) return busy ? 'sit' : 'idle';
   if (moving) return n.carryPole ? 'carry' : n.buffalo ? 'push' : (n.move?.speed || 1) > 2 ? 'run' : 'walk';
   if (n.paper) return 'sit';
   if (n.fishing || n.kite) return 'fish';

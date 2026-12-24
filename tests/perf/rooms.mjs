@@ -53,14 +53,17 @@ const cdp = await page.context().newCDPSession(page); await cdp.send('Performanc
 async function held() {
   await step(60); for (let i = 0; i < 3; i++) { await cdp.send('HeapProfiler.collectGarbage'); await page.waitForTimeout(100); }
   const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
-  return { kB: Math.round(m.JSHeapUsedSize / 1024), nodes: m.Nodes, listeners: m.JSEventListeners, buffers: await page.evaluate(() => __left.live), pictures: await page.evaluate(() => __left.ctx.length) };
+  // What lies on the page comes and goes with who is near and talks, so its elements are counted there; the rest, held by a script though no longer on the page, is what a match forgot.
+  const [on, elements] = await page.evaluate(() => { const w = document.createTreeWalker(document); let n = 1, e = 0; while (w.nextNode()) { n++; e += w.currentNode.nodeType === 1; } return [n, e]; });
+  return { kB: Math.round(m.JSHeapUsedSize / 1024), nodes: m.Nodes - on, elements, listeners: m.JSEventListeners, buffers: await page.evaluate(() => __left.live), pictures: await page.evaluate(() => __left.ctx.length) };
 }
 // The village sends a thing to the graphics card when it is first seen, whenever a villager happens to walk by. So all of it is
 // seen once now, and whatever is added from here on belongs to a match.
 await page.evaluate(() => { const hid = [], all = langtaPerf.scene; all.traverse((o) => { hid.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); __drawn.renderer.render(all, __drawn.camera); for (const [o, v, f] of hid) { o.visible = v; o.frustumCulled = f; } });
-await games(false); const one = await held(); await games(false); const two = await held(), more = (k) => two[k] - one[k];
-const stays = more('kB') > 400 || more('nodes') > 20 || more('listeners') > 5 || more('buffers') > 4 || two.pictures > 2; if (stays) why.push('ván cũ còn trong bộ nhớ');
-console.log(`${stays ? 'HỎNG' : 'ok  '} chơi thêm một lượt mọi trò: bộ nhớ ${one.kB} → ${two.kB} KB (thêm tối đa 400), phần tử ${one.nodes} → ${two.nodes} (thêm tối đa 20: lời nói xong thì gỡ), bộ nghe ${one.listeners} → ${two.listeners} (thêm tối đa 5), bộ đệm trên card ${one.buffers} → ${two.buffers} (thêm tối đa 4), đã tạo ${two.pictures} khung hình 3D trong cả buổi (tối đa 2)`);
+// Whether the last match got to its end by then is chance (its table is about 24 pieces, let go with the next one), so a thing counts as left behind when both rounds add it.
+await games(false); const one = await held(); await games(false); const two = await held(); await games(false); const three = await held(), more = (k) => Math.min(two[k] - one[k], three[k] - two[k]);
+const stays = more('kB') > 400 || more('nodes') > 20 || more('elements') > 5 || more('listeners') > 5 || more('buffers') > 4 || three.pictures > 2; if (stays) why.push('ván cũ còn trong bộ nhớ');
+console.log(`${stays ? 'HỎNG' : 'ok  '} chơi thêm hai lượt mọi trò: bộ nhớ ${one.kB} → ${two.kB} → ${three.kB} KB (thêm tối đa 400), phần tử trên trang ${one.elements} → ${two.elements} → ${three.elements} (thêm tối đa 5), đã gỡ mà còn giữ ${one.nodes} → ${two.nodes} → ${three.nodes} (thêm tối đa 20), bộ nghe ${one.listeners} → ${two.listeners} → ${three.listeners} (thêm tối đa 5), bộ đệm trên card ${one.buffers} → ${two.buffers} → ${three.buffers} (thêm tối đa 4), đã tạo ${three.pictures} khung hình 3D trong cả buổi (tối đa 2)`);
 await browser.close(); site.close();
 why.push(...errors); for (const e of errors) console.log('HỎNG', e);
 process.exit(why.length ? 1 : 0);
