@@ -101,7 +101,7 @@ const go = (a, x, z, most, dt) => { const dx = x - a.x, dz = z - a.z, d = Math.h
 export function stepDuck(a, pond, p, t, dt) {
   const D = ANIMALS.duck, dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz) || 1, was = a.scared; a.scared = d < D.flee;
   let x = pond.x + Math.sin(t * 0.11 + a.i * 2.1) * pond.r * 0.55, z = pond.z + Math.cos(t * 0.13 + a.i * 2.1) * pond.r * 0.55;
-  if (a.scared) { const side = a.i % 2 ? 0.5 : -0.5; x = a.x + dx / d * 2 - dz / d * side * 2; z = a.z + dz / d * 2 + dx / d * side * 2; }
+  if (a.scared) { const side = (a.i - 1) * 2.5; x = a.x + dx / d * 2 - dz / d * side; z = a.z + dz / d * 2 + dx / d * side; }
   const far = Math.hypot(x - pond.x, z - pond.z), most = pond.r - 0.5; if (far > most) { x = pond.x + (x - pond.x) / far * most; z = pond.z + (z - pond.z) / far * most; }
   go(a, x, z, a.scared ? D.speed : D.idle, dt); return a.scared && !was;
 }

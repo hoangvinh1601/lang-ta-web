@@ -153,7 +153,7 @@ export function createVillageView(place) {
     use(s, dt); act(s, dt);
     const p = s.player, floor = groundY(p.x, p.z); feet = p.air ?? feet + (floor - feet) * Math.min(1, dt * 10); // step up onto a plinth, not a jump
     if (p.swim !== wet && !s.intro) undress(p.swim); if (!p.swim && !p.wade && p.air == null && !room) { bank.x = p.x - Math.sin(p.face) * 0.5; bank.z = p.z - Math.cos(p.face) * 0.5; }
-    const y = s.seatY ?? (s.lift || 0) + feet + (p.ride ? 0.95 : p.swim ? Math.sin(t * 3) * 0.05 : 0), wading = p.swim || p.wade;
+    const y = s.seatY ?? (s.lift || 0) + feet + (p.ride ? 0.95 : p.swim ? 0.16 + Math.sin(t * 3) * 0.05 : 0), wading = p.swim || p.wade;
     rings.tick(dt); if (wading && !s.seat && t > (rings.next || 0)) { rings.next = t + (s.moving ? 0.32 : 1.1); rings.from(p.x, p.z, s.moving ? 0.8 : 1.1); }
     if (s.seat?.face != null) cam.face = s.seat.face;
     player.position.set(s.player.x, y, s.player.z); player.rotation.y = cam.face;

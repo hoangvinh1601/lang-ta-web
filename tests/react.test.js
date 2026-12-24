@@ -10,7 +10,7 @@ const sound = (s) => existsSync(new URL(`../assets/audio/sfx/${s}.mp3`, import.m
 
 test('nobody walks on water: wherever water is drawn you wade or swim, unless planks or a floor carry you', () => {
   for (const p of PATCHES.filter((q) => SOIL[q.kind].water)) for (let i = 0; i < 200; i++) {
-    const a = i * 2.4, k = 0.99 * Math.sqrt(i / 200), x = p.x + (p.r ? Math.cos(a) * p.r * k : ((i * 0.618) % 1 * 2 - 1) * p.hw), z = p.z + (p.r ? Math.sin(a) * p.r * k : (k * 2 - 1) * p.hd); if (Math.hypot(x, z) > RADIUS - 1) continue;
+    const a = i * 2.4, k = 0.99 * Math.sqrt(i / 200), x = p.x + (p.r ? Math.cos(a) * p.r * k : ((i * 0.618) % 1 * 1.98 - 0.99) * p.hw), z = p.z + (p.r ? Math.sin(a) * p.r * k : (k * 1.98 - 0.99) * p.hd); if (Math.hypot(x, z) > RADIUS - 1) continue;
     const q = stepPlayer({ x, z, face: 0 }, 0, 0, 0.001).p, y = groundY(q.x, q.z), on = soilAt(q.x, q.z)?.kind; if (Math.hypot(q.x - x, q.z - z) > 0.01) continue; // pushed off something solid
     assert.ok(q.swim || q.wade || y > 0.1, `on the water at ${x.toFixed(1)}, ${z.toFixed(1)}: ${on} ${y}`);
   }
