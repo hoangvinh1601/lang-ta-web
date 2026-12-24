@@ -1,7 +1,7 @@
 // Presses the real buttons of the real page: talking, bag, market, house, settings, a match and its result, a room.
 //   node tests/visual/press.mjs [words of the checks to run]
 // The clock is the test's own (browser.mjs), so waiting costs nothing and every run is the same.
-import { serve, launch, open } from './browser.mjs';
+import { serve, launch, open, ownClock } from './browser.mjs';
 import { startServer } from '../../server/server.js';
 import { NPCS, PROPS, SPOTS } from '../../src/game/village.js';
 import { FRUIT_TREES } from '../../src/game/jobs.js';
@@ -48,6 +48,11 @@ check('gõ chữ vào ô báo lỗi thì chỉ là gõ chữ', {}, async (g) => 
 // ---------- what was begun in the village ends when you leave it ----------
 check('rời làng thì lời mời chơi hết hiệu lực', {}, async (g) => {
   await g.beside(LEM); await g.press('#talk'); await g.run(0.3); await g.press('#avatar-btn'); await g.run(3); is(await g.screen(), 'creator', 'màn');
+});
+check('ô xem nhân vật chỉ đặt lại khung vẽ khi cửa sổ đổi cỡ', {}, async (g) => {
+  await g.press('#avatar-btn'); const n = [];
+  for (const [w, h] of [[1280, 720], [1366, 768], [1111, 697], [900, 611]]) { await g.page.setViewportSize({ width: w, height: h }); await g.page.waitForTimeout(150); await g.run(1); n.push(await g.page.evaluate(() => { const P = HTMLCanvasElement.prototype, d = Object.getOwnPropertyDescriptor(P, 'width'); let n = 0; Object.defineProperty(P, 'width', { ...d, set(v) { n++; d.set.call(this, v); } }); __step(30, 0); Object.defineProperty(P, 'width', d); return n; })); }
+  is(n, [0, 0, 0, 0], 'số lần đặt lại');
 });
 check('nói chuyện hai lần vẫn chỉ mời một lần', {}, async (g) => {
   await g.beside(LEM); await g.press('#talk'); await g.run(0.8); await g.press('#talk'); await g.run(0.45); if (await g.screen() === 'village') await g.run(0.8); is(await g.screen(), 'home', 'màn');
@@ -186,11 +191,26 @@ check('bàn 3D: đầu ngón tay ở đúng chỗ đang trỏ', {}, async (g) =>
   await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Cờ gánh")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.until(() => document.querySelector('#turn').innerText);
   for (const [x, y] of [[640, 400], [470, 330], [820, 560]]) { await g.page.mouse.move(x, y); await g.run(1); const { tip } = await seen(g), off = Math.hypot(tip[0] - x, tip[1] - y); if (off > 25) throw new Error(`trỏ ${x},${y} mà ngón tay ở ${tip}`); }
 });
-check('hai cửa sổ: cửa sổ vừa vào thì vẽ, cửa sổ kia nghỉ và chạy tiếp khi bấm', {}, async (g) => {
-  const b = await g.page.context().newPage(), draws = (p, on) => p.evaluate(async (on) => { await new Promise((r) => setTimeout(r, 60)); const was = globalThis.__drawn; globalThis.__drawn = null; __step(10, 10); const drew = !!globalThis.__drawn; globalThis.__drawn ||= was; return drew === on; }, on);
-  await b.route('**/favicon.ico', (r) => r.fulfill({ status: 204 })); await b.goto(g.page.url());
+// a second window of the same browser, open on the same page
+async function second(g) {
+  const b = await g.page.context().newPage(); await b.route('**/favicon.ico', (r) => r.fulfill({ status: 204 })); await b.addInitScript(ownClock); await b.addInitScript(() => Math.random()); await b.goto(g.page.url());
+  for (let i = 0; !(await b.evaluate(() => { globalThis.__step?.(2, 0); return !!globalThis.langta && document.querySelector('#enter').disabled === false; })); i++) { if (i > 200) throw new Error('cửa sổ hai không mở được'); await b.waitForTimeout(100); }
+  return b;
+}
+check('hai cửa sổ: cửa sổ vừa vào thì vẽ, cửa sổ kia nghỉ và chạy tiếp khi bấm, đang chơi gì còn nguyên', {}, async (g) => {
+  await g.press('#menu-btn'); await g.press('#game-cards button:first-child'); await g.press('#modes button'); await g.page.evaluate(() => { window.same = true; });
+  const b = await second(g), draws = (p, on) => p.evaluate(async (on) => { await new Promise((r) => setTimeout(r, 60)); const was = globalThis.__drawn; globalThis.__drawn = null; __step(10, 10); const drew = !!globalThis.__drawn; globalThis.__drawn ||= was; return drew === on; }, on);
   is([await draws(g.page, false), await g.page.locator('.guard').innerText()], [true, 'Bạn đang chơi Làng Ta ở cửa sổ khác, nên cửa sổ này nghỉ cho nhẹ máy.\nChơi tiếp ở đây'], 'cửa sổ cũ');
   await g.page.click('.guard button'); is([await draws(g.page, true), await g.page.locator('.guard').count(), await b.locator('.guard').count()], [true, 0, 1], 'bấm vào cửa sổ cũ');
+  is([await g.page.evaluate(() => window.same), await g.screen()], [true, 'setup'], 'cửa sổ kia chưa chơi gì thì không mở lại trang');
+});
+check('hai cửa sổ: chơi ở cửa sổ này rồi về cửa sổ kia thì xu và nhà còn nguyên', { life: { xu: 10 }, where: at('fish-river') }, async (g) => {
+  const b = await second(g), kept = () => b.evaluate(() => { const l = JSON.parse(localStorage['langta.life']); return [l.xu, l.home?.kind]; });
+  await b.evaluate(() => { langta.life.xu = 500; langta.life.home = { kind: 'rent', at: Date.now() / 1000, decor: {} }; langta.save(); }); is(await kept(), [500, 'rent'], 'cửa sổ hai đã lưu');
+  await g.page.evaluate(() => langta.save()); is(await kept(), [500, 'rent'], 'cửa sổ đang nghỉ không ghi đè'); // whatever ends late there
+  await g.page.click('.guard button'); await g.page.waitForLoadState(); await g.until(() => globalThis.langta && document.querySelector('#enter')?.disabled === false); is((await g.life()).xu, 500, 'xu ở cửa sổ một');
+  await g.press('#enter'); await g.run(0.5); await g.press('#act'); await g.run(6); const [xu, home] = await kept(); is([xu >= 500, home], [true, 'rent'], 'câu xong một con cá');
+  is([await b.locator('.guard').count(), await g.page.locator('.guard').count()], [1, 0], 'lượt chơi');
 });
 check('tắt nhạc thì lần sau vẫn tắt', { saved: { 'langta.music': '-1' } }, async (g) => { is(await g.text('#music-btn'), 'Nhạc: tắt', 'nút'); });
 check('trình duyệt chặn lưu dữ liệu: vẫn chơi được', { before: () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }) }, async (g) => {
