@@ -1,7 +1,7 @@
 // One shared set of pictures for the people who test the whole build: the map on a grid and round and in every building, every game being
 // played, won and lost, the screens beside the games, and a few chains of moves. Nothing of the game is changed: the page is served as it is but for
 // two lines that hand the match and the village over to this script.
-//   node tests/visual/round3.mjs <out dir> map|games|phones|screens|chains [part/of]
+//   node tests/visual/round3.mjs <out dir> map|games|phones|screens|chains|asks|more [part/of]
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serve, launch, open } from './browser.mjs';
@@ -103,5 +103,48 @@ if (what === 'chains') {
   await chain('chui dưới cầu', async (G, shot) => { await G.stand(41, 8, Math.PI); await G.run(0.5); await shot('bơi tới cầu'); await G.hold('w', 2.2); await shot('dưới cầu'); await G.hold('w', 2.5); await shot('qua cầu'); });
   await chain('chạy nhảy qua mương', async (G, shot) => { await G.stand(-60.5, -3, Math.PI / 2); await shot('lấy đà'); await G.page.keyboard.down('Shift'); await G.page.keyboard.down('w'); await G.run(0.3); await G.page.keyboard.press('Space'); await G.run(0.25); await shot('trên không'); await G.run(0.6); await shot('đã qua'); await G.page.keyboard.up('w'); await G.page.keyboard.up('Shift'); });
   await chain('ngồi xích đu rồi nhảy xuống', async (G, shot, act) => { const w = PROPS.find((p) => p.kind === 'swing'); await G.stand(w.x + 1.2, w.z + 1.2, Math.PI); console.log(await act()); await G.run(2); await shot('đang đu'); await G.page.keyboard.press('Space'); await G.run(0.3); await shot('vừa nhảy'); await G.run(1); await shot('đã xuống'); });
+}
+
+// ---- what the test groups asked for besides ---- asks.json, the same list for both builds: a few small commands, one after another
+const SIZE = { pc: [960, 540, false], doc: [390, 844, true], ngang: [844, 390, true] };
+if (what === 'asks') { let G = null, key = '';
+  for (const q of JSON.parse(readFileSync(new URL('asks.json', import.meta.url), 'utf8')).filter((_, i) => i % of === part)) {
+    const [w, h, touch] = SIZE[q.size], mine = JSON.stringify([q.size, q.avatar, q.life]); if (mine !== key || /tương tác|xu$/.test(q.name)) { if (G) await G.close(); G = await start({ width: w, height: h, touch, avatar: q.avatar ? JSON.stringify(q.avatar) : AVATAR, life: q.life ? JSON.stringify(q.life) : LIFE }); key = mine; }
+    const { page, run, stand, hold, aside } = G, me = () => page.evaluate(() => { const p = langta.s.player; return { x: p.x, z: p.z, face: p.face }; }), where = (id) => page.evaluate(async (id) => { const V = await import('/src/game/village.js'), n = V.NPCS.find((n) => n.id === id), q = V.npcPos(n, langta.s.t); return { x: q.x, z: q.z, face: q.face ?? q.rot ?? 0 }; }, id), name = (l) => [q.size === 'pc' ? '' : q.size, q.name, ...l].filter(Boolean).join(' '), snap = (...l) => G.snap(name(l));
+    const look = async (x, y, z, a, d, up, l) => { await page.evaluate(([x, y, z, a, d, up]) => { __step(2); document.body.classList.add('shot'); const { renderer, scene, camera } = __drawn, c = camera.clone(); c.position.set(x + Math.sin(a) * d, y + up, z + Math.cos(a) * d); c.lookAt(x, y, z); c.updateMatrixWorld(); renderer.render(scene, c); }, [x, y, z, a * deg, d, up]); writeFileSync(`${out}/${name(l)}.png`, await page.screenshot()); await page.evaluate(() => document.body.classList.remove('shot')); };
+    await page.addStyleTag({ content: '.shot #village > :not(#village-view), .shot .toast { display: none !important }' });
+    const DO = { stand: (x, z, d) => stand(+x, +z, d * deg), wait: (s) => run(+s), walk: (s) => hold('w', +s), snap: (...l) => snap(...l), act: () => page.evaluate(() => document.querySelector('#act').click()), hop: () => page.keyboard.press('Space'), ride: (v) => page.evaluate((v) => { langta.s.player.ride = v; }, v === '1'),
+      go: async (axis, to) => { const side = Math.sign((await me())[axis] - to); await page.keyboard.down('w'); for (let k = 0; k < 90 && Math.sign((await me())[axis] - to) === side; k++) await run(0.1); await page.keyboard.up('w'); },
+      race: async (s) => { await page.keyboard.down('Shift'); await page.keyboard.down('w'); await run(+s); await page.keyboard.up('w'); await page.keyboard.up('Shift'); },
+      close: async (a, d, up, ...l) => { const p = await me(), y = await page.evaluate(async ([x, z]) => (await import('/src/game/village.js')).groundY(x, z) + (langta.s.lift || langta.s.player.air || 0), [p.x, p.z]); await look(p.x, y + 0.9, p.z, p.face / deg + +a, +d, up - 0.9 + 0.5, l); }, look: (x, y, z, a, d, up, ...l) => look(+x, +y, +z, +a, +d, +up, l),
+      beside: async (id, turn) => { const n = await where(id); await stand(n.x + 2.4, n.z + 2.4, Math.atan2(-1, -1) + turn * deg, 0.6); }, npc: async (id, a, d, up, ...l) => { const n = await where(id); await look(n.x, 1.6, n.z, n.face / deg + +a, +d, up - 1.6, l); },
+      spot: async (kind) => { const p = await page.evaluate(async (k) => (await import('/src/game/village.js')).SPOTS.find((p) => p.kind === k), kind); await stand(p.x, p.z, 0); }, meet: async (id, d) => { for (let k = 0; k < 900; k++) { const n = await where(id), p = await me(); if (Math.hypot(n.x - p.x, n.z - p.z) < +d) break; await run(0.2); } },
+      door: async (x, z) => { const p = PROPS.find((p) => p.kind === 'house' && Math.hypot(p.x - x, p.z - z) < 1.5), r = p.rot || 0; await stand(p.x + Math.sin(r) * 5, p.z + Math.cos(r) * 5, r + Math.PI); }, room: async (kind, k) => { const p = PROPS.filter((p) => p.kind === kind)[k]; for (const d of [0, 90, 180, 270]) { await stand(p.x, p.z, (p.rot || 0) + d * deg); await snap(`hướng ${d}`); } },
+      beds: async () => { const V = await import('../../src/game/village.js'); let k = 0; for (const b of V.PATCHES.filter((b) => b.kind === 'bed' && b.of >= 0 && !b.plot)) { const P = PROPS[b.of]; await stand(b.x, b.z, Math.atan2(b.x - P.x, b.z - P.z)); await snap(`${++k}`); } },
+      burst: async (n) => { await page.keyboard.down('w'); await run(0.8); for (let k = 1; k <= n; k++) { await page.evaluate(() => __step(1)); writeFileSync(`${out}/${name([`khung ${k}`])}.png`, await page.screenshot()); } await page.keyboard.up('w'); },
+      reload: async () => { await page.reload(); await up(page); }, enter: () => page.click('#enter'), panel: async (p) => { await aside({ creator: '#avatar-btn', bag: '#bag-btn' }[p]); await page.waitForTimeout(300); await run(0.2); } };
+    try { for (const c of q.do.split('; ')) { const [f, ...v] = c.split(' '); await DO[f](...v); } } catch (e) { console.log('HỎNG', q.name, e.message.slice(0, 200)); }
+    if (G.errors.length) console.log(q.name, G.errors.splice(0));
+  }
+}
+// ---- the games, more of them ---- [card, way]: which button; size of the side; what to do
+if (what === 'more') { const jobs = [
+  ['pc', 'o-an-quan', {}, async (G, snap) => { await G.page.evaluate(() => { const g = __g; for (const i of [1, 2, 3, 4, 5]) g.s.c[i] = 0; g.s.score = { 1: 8, 2: 6 }; }); for (const k of [1, 2, 3]) { await G.run(k === 1 ? 0.05 : 0.5); await snap(`hàng mình trống ${k}`); } }],
+  ['pc', 'o-an-quan', {}, async (G, snap) => { await G.page.evaluate(() => { __g.turn = 2; }); for (let k = 1; k <= 6; k++) { await G.run(0.55); await snap(`tay đang rải ${k}`); } }],
+  ['pc', 'nem-con', {}, async (G, snap) => { for (const [n, power] of [['trúng', 0.55], ['hụt', 0.95]]) { await G.page.evaluate((p) => { const g = __g; g.s.ball = null; g.s.turn = 0; g.rules.act(g, g.players.find((q) => !q.bot), { power: p }); }, power); for (const k of [1, 2, 3, 4]) { await G.run(0.33); await snap(`quả còn ${n} ${k}`); } await G.run(1); } }],
+  ['pc', 'caro', { way: 3 }, async (G, snap) => { await G.page.click('#cam'); await G.run(0.6); await snap('góc nhìn thứ nhất'); }], ['ngang', 'caro', { way: 3 }, async (G, snap) => { await finish(G.page, true); await G.run(0.3); await snap('5 quân thắng'); }],
+  ['pc', 'co-ganh', {}, async (G, snap) => { await G.page.click('#stroll-btn'); await G.run(0.2); await G.hold('w', 1.2); await snap('dạo sát mép bàn 1'); await G.hold('d', 0.8); await snap('dạo sát mép bàn 2'); await G.hold('w', 1.6); await snap('dạo sát người cổ vũ'); }],
+  ['doc', 'co-ganh', {}, async (G, snap) => { await finish(G.page, true); for (const k of [1, 2, 3]) { await G.run(0.45); await snap(`quân bị gánh đang lật ${k}`); } }],
+  ['doc', 'keo-co', { way: 2, side: 3 }, async (G, snap) => { await G.run(3); await snap('4 đấu 4 giữa ván'); }], ['pc', 'nhay-day', { way: 2, side: 3 }, async (G, snap) => { await G.run(2); await snap('4 đấu 4 có người bị loại'); }],
+  ['doc', 'nhay-day', { way: 2, side: 3 }, async (G, snap) => { for (let k = 1; k < 5; k++) { await G.run(0.8); await snap(`4 đấu 4 dây quét ${k}`); } if (await G.shown('#play .stick')) { await G.hold('d', 1); await snap('4 đấu 4 đang dạo, chưa hết ván'); } }],
+  ['pc', 'nhay-day', {}, async (G, snap) => { await finish(G.page, true); await G.run(1); await snap('bảng thắng'); }], ['doc', 'nhay-day', {}, async (G, snap) => { await finish(G.page, true); await G.run(1); await snap('bảng thắng'); }], ['ngang', 'nhay-day', {}, async (G, snap) => { await finish(G.page, true); await G.run(1); await snap('bảng thắng'); }],
+  ['doc', 'caro', { way: 1 }, async (G, snap) => { await G.page.evaluate(async () => { const M = await import('/src/core/match.js'); }); await G.run(0.5); await snap('giấy, giữa ván'); }], ['doc', 'o-an-quan', { flat: true }, async (G, snap) => { await G.page.evaluate(async () => { const { stepTurnGame } = await import('/src/game/turn-game.js'), me = __g.players.find((p) => !p.bot); me.bot = true; for (let k = 0; k < 6; k++) stepTurnGame(__g, 1); me.bot = false; }); await G.run(8); await snap('giấy, giữa ván'); }],
+  ...['ghep', 'xep', 'nut'].map((kind) => ['doc', 'keo-co', { mini: kind }, async (G, snap) => { for (let k = 0; k < 40 && !(await G.page.evaluate(() => __g.s.pause > 0)); k++) await G.run(0.5); await G.run(1); await snap(`mini game ${kind}`); }]),
+];
+  for (const [size, id, o, f] of jobs.filter((_, i) => i % of === part)) { const [w, h, touch] = SIZE[size], G = await start({ width: w, height: h, touch }), { page } = G; try {
+    if (o.mini) await page.evaluate(async (k) => { (await import('/src/game/tug.js')).TUG.MINIS.splice(0, 3, k, k, k); }, o.mini);
+    await page.click('#menu-btn'); await page.click(`#game-cards button:nth-child(${NAMES.indexOf(id) + 1})`); await page.click(`#modes button:nth-child(${o.way || 1})`); if (o.side) await page.click(`[data-name="teamSize"] button:nth-child(${o.side})`); if (o.flat) await page.click('[data-name="view3d"] button:nth-child(1)'); await page.click('#vs-bot');
+    for (let k = 0; k < 200 && !(await page.evaluate(() => { __step(1); return document.querySelector('#turn').innerText || document.querySelector('#howto button')?.offsetParent; })); k++) await page.waitForTimeout(50);
+    await G.run(0.3); await ready(G); await G.run(id === 'nhay-day' ? 0.2 : 1); await f(G, (n) => G.snap(`${size === 'pc' ? '' : size + ' '}${id} thêm ${n}`)); } catch (e) { console.log('HỎNG', size, id, e.message.slice(0, 300)); } if (G.errors.length) console.log(id, G.errors); await G.close(); }
 }
 await browser.close(); site.close();
