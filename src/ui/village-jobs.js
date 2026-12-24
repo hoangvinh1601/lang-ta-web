@@ -6,7 +6,7 @@ import { ITEMS, DECOR_SLOTS, SET_XU } from '../game/life.js';
 import * as J from '../game/jobs.js';
 import { ACTS } from '../game/acts.js';
 import { sound } from './sound.js';
-import { PROPS } from '../game/village.js';
+import { PROPS, NPCS, SPOTS } from '../game/village.js';
 import { live } from '../render/village3d.js';
 
 const JOB_KINDS = new Set(['plough', 'transplant', 'dance', 'ride', 'paper', 'catch', 'rent', 'build']);
@@ -85,7 +85,11 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
     const a = s.act; if (!a) return;
     if ((a.t += dt) >= a.seconds) { s.act = null; s.lift = 0; if (a.done) { a.done(); save(); } }
   }
-  const targets = () => view.setTargets((life.route?.left || []).map((id) => J.HOUSES.find((h) => h.id === id)));
+  // A gem stands over every place you are sent to, and on the map: the houses on your paper round, and what the line at the top
+  // says to do next. A place is { x, z, y }, y being how high the gem hangs; or { who, y }, over somebody's head.
+  let marks = [];
+  const find = (id) => { const who = NPCS.find((n) => n.id === id), p = id === 'home' ? homePlace() : SPOTS.find((q) => q.id === id); return who ? { who, y: 3.1 } : p && { x: p.x, z: p.z, y: id === 'home' ? 7 : 3.4 }; };
+  const targets = () => view.setTargets(marks = [...(life.route?.left || []).map((id) => ({ ...J.HOUSES.find((h) => h.id === id), y: 7 })), find(J.nextStep(life).at)].filter(Boolean));
   const homePlace = () => { const rent = life.home?.kind === 'rent'; return life.home && J.houseAt(life, rent ? 'rent' : 'build', clock()) === 'yours' ? PROPS.find((P) => (rent ? P.rent : P.kind === 'home')) : null; };
   const homeView = () => view.setHome({ building: 'building', yours: 'built' }[J.houseAt(life, 'build', clock())] || 'none');
 
@@ -167,6 +171,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
   homeView(); targets(); let at = null; // your room gets your furniture, as soon as you have one
   return {
     act, drop, handles: (spot) => JOB_KINDS.has(spot.kind), labelFor, run, free, update, talk, list, close,
-    refreshHome: () => { homeView(); if (homePlace() !== at) view.setDecor(at = homePlace(), life.home.decor); },
+    marks: () => marks,
+    refresh: () => { homeView(); targets(); if (homePlace() !== at) view.setDecor(at = homePlace(), life.home.decor); },
   };
 }

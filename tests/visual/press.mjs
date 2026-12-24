@@ -3,7 +3,7 @@
 // The clock is the test's own (browser.mjs), so waiting costs nothing and every run is the same.
 import { serve, launch, open, ownClock } from './browser.mjs';
 import { startServer } from '../../server/server.js';
-import { NPCS, PROPS, SPOTS } from '../../src/game/village.js';
+import { NPCS, PROPS, SPOTS, RADIUS } from '../../src/game/village.js';
 import { FRUIT_TREES } from '../../src/game/jobs.js';
 
 const only = process.argv.slice(2).join(' '), site = await serve(), browser = await launch(), checks = [];
@@ -44,6 +44,17 @@ check('gõ chữ vào ô báo lỗi thì chỉ là gõ chữ', {}, async (g) => 
   await g.page.keyboard.down('s'); await g.run(1); await g.page.keyboard.up('s'); await g.run(1);
   is(await g.page.inputValue('[data-bug]'), 'wasd vi saos', 'chữ trong ô');
   is(await g.page.evaluate(() => [langta.s.player.x, langta.s.player.z, langta.view.view.firstPerson]), from, 'chỗ đứng và góc nhìn'); is(await g.screen(), 'village', 'màn');
+});
+// ---------- where to go ----------
+check('người mới: có dấu trên đầu người được chỉ và trên bản đồ, cầm dọc đi thẳng từ cổng là gặp', { life: {}, where: [0, 46], size: [390, 844], touch: true }, async (g) => {
+  const marks = () => g.page.evaluate(() => langta.jobs.marks().map((m) => m.who?.id || [m.x, m.z, m.y])), gems = () => g.page.evaluate(() => langta.view.gems.children.filter((g) => g.visible).map((g) => g.position.toArray())); await g.run(1.2);
+  is(await marks(), ['ti-lem'], 'đi tới'); const at = LEM.move, [[x, y, z]] = await gems(); is([x, z, y > 2.7 && y < 3.5], [at.x, at.z, true], 'dấu trên đầu');
+  is(await g.page.evaluate(([x, z, R]) => { const c = document.querySelector('#minimap'), k = c.width / 2, s = c.width / (R * 2 + 8); return [...c.getContext('2d').getImageData(Math.round(k + x * s), Math.round(k + z * s), 1, 1).data].slice(0, 3); }, [at.x, at.z, RADIUS]), [255, 179, 0], 'dấu trên bản đồ');
+  await g.page.keyboard.down('w'); let met = false; for (let i = 0; i < 80 && !met; i++) { await g.run(0.25); met = await g.shown('#talk') && /với Tí Lém/.test(await g.text('#talk')); } await g.page.keyboard.up('w'); is(met, true, 'đi thẳng thì có nút chơi với Tí Lém');
+  const go = async (f) => { await g.page.evaluate(f); await g.run(1.2); return marks(); }; const spot = (id) => { const s = SPOTS.find((q) => q.id === id); return [[s.x, s.z, 3.4]]; };
+  is(await go(() => { langta.life.played = 1; langta.life.xu = 5; }), [], 'kiếm xu: nơi nào cũng được'); is(await go(() => { langta.life.xu = 20; }), spot('rent'), 'thuê nhà');
+  is(await go(() => { langta.life.home = { kind: 'rent', at: 0, decor: {} }; }), ['co-lan'], 'mua đồ'); is((await go(() => { langta.life.bag = { 'den-dau': 1 }; }))[0][2], 7, 'về nhà');
+  is(await go(() => { langta.life.home.decor = { giua: 'ban-ghe' }; langta.life.daily = { ...langta.life.daily, kinds: ['fish', 'talk', 'gift'], n: {} }; }), spot('fish-river'), 'việc hôm nay');
 });
 // ---------- what was begun in the village ends when you leave it ----------
 check('rời làng thì lời mời chơi hết hiệu lực', {}, async (g) => {

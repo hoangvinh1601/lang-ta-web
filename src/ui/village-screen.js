@@ -183,13 +183,13 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     extra = s.intro || spot ? null : jobs.free();
     actBtn.hidden = !spot && !extra && !s.act; if (s.act) actBtn.textContent = `${s.act.label || 'Đang làm'}… ${Math.ceil(s.act.seconds - s.act.t)}s`; else if (spot) actBtn.textContent = spotLabel(spot); else if (extra) actBtn.textContent = extra.label;
     if (!s.intro) jobs.update(dt);
-    if ((plotTimer -= dt) <= 0) { plotTimer = 1; jobs.refreshHome(); hint.textContent = nextStep(life); view.updatePlots((id) => { const sp = SPOTS.find((x) => x.id === id); return sp.kind === 'pile' || sp.kind === 'big' ? { stage: stoneWait(life, sp, clock()) ? 'gone' : 'ready' } : plotState(life, id, clock()); }); }
+    if ((plotTimer -= dt) <= 0) { plotTimer = 1; jobs.refresh(); hint.textContent = nextStep(life).text; view.updatePlots((id) => { const sp = SPOTS.find((x) => x.id === id); return sp.kind === 'pile' || sp.kind === 'big' ? { stage: stoneWait(life, sp, clock()) ? 'gone' : 'ready' } : plotState(life, id, clock()); }); }
     if (near) {
       const a = activity(near, s.t);
       talkBtn.classList.toggle('waiting', a.busy);
       talkBtn.textContent = a.busy ? `Đợi ${near.name} ${near.activity.name} xong · ${Math.ceil(a.left)}s` : near.game ? `Chơi ${GAME_NAME[near.game]} với ${near.name}` : `Nói chuyện với ${near.name}`;
     }
-    if ((mapTimer -= dt) <= 0 && !s.intro) { mapTimer = 0.25; drawMinimap(mini, s.player, s.t, mini.classList.contains('big')); }
+    if ((mapTimer -= dt) <= 0 && !s.intro) { mapTimer = 0.25; drawMinimap(mini, s.player, s.t, mini.classList.contains('big'), jobs.marks()); }
     placeBubbles();
     frame = requestAnimationFrame(tick);
   }

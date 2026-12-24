@@ -109,12 +109,15 @@ export const buildLeft = (l, now) => (l.home?.kind === 'built' ? Math.max(0, BUI
 // into, or 'other' when you have the other kind.
 export const houseAt = (l, kind, now) => (!l.home ? 'free' : (l.home.kind === 'rent') !== (kind === 'rent') ? 'other' : buildLeft(l, now) ? 'building' : 'yours');
 // What to do next, for someone who does not know: a first match, a house, something in it, then today's goals.
+// at: the villager or the place it sends you to, by id ('home': your own house), when it is one place.
+const GOAL_AT = { game: 'ti-lem', fish: 'fish-river', harvest: 'plot-1', stones: 'pile-0' };
 export function nextStep(l, day) {
-  if (!l.played && !l.home) return 'Đi tới Tí Lém ở sân đình để chơi Caro';
-  if (!l.home) return l.xu < RENT ? `Kiếm ${RENT} xu để thuê nhà, còn thiếu ${RENT - l.xu} xu` : 'Đủ xu rồi, tới thuê nhà gần giữa làng';
-  if (!Object.keys(l.home.decor).length) return Object.keys(l.bag).some((k) => ITEMS[k].decor) ? 'Về nhà bày đồ mới mua' : 'Ra chợ Cô Lan mua đồ về bày trong nhà';
+  const go = (text, at = null) => ({ text, at });
+  if (!l.played && !l.home) return go('Đi tới Tí Lém ở sân đình để chơi Caro', 'ti-lem');
+  if (!l.home) return l.xu < RENT ? go(`Kiếm ${RENT} xu để thuê nhà, còn thiếu ${RENT - l.xu} xu`) : go('Đủ xu rồi, tới thuê nhà gần giữa làng', 'rent');
+  if (!Object.keys(l.home.decor).length) return Object.keys(l.bag).some((k) => ITEMS[k].decor) ? go('Về nhà bày đồ mới mua', 'home') : go('Ra chợ Cô Lan mua đồ về bày trong nhà', 'co-lan');
   const g = dailyGoals(l, day).find((x) => x.have < x.need);
-  return g ? `Việc hôm nay: ${g.text.toLowerCase()} (${g.have}/${g.need})` : 'Xong việc hôm nay rồi, mai có việc mới';
+  return g ? go(`Việc hôm nay: ${g.text.toLowerCase()} (${g.have}/${g.need})`, GOAL_AT[g.kind]) : go('Xong việc hôm nay rồi, mai có việc mới');
 }
 // Put a piece of furniture from the bag into its place; whatever stood there goes back to the bag.
 export function decorate(l, item) {

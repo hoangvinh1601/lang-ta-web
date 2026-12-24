@@ -5,7 +5,7 @@ import { GAMES } from '../core/modes.js';
 const COL = { house: '#b5651d', dinh: '#c0392b', school: '#e0a030', chua: '#d35400', mieu: '#d35400', field: '#5aa848', terrace: '#c9b800', pond: '#3fb8e6', stage: '#9b59b6', kiln: '#8e5a3a' };
 
 // Draws the whole island onto a square canvas. me: { x, z, face }, t: village clock.
-export function drawMinimap(cv, me, t, big) {
+export function drawMinimap(cv, me, t, big, marks = []) {
   const n = cv.width, x = cv.getContext('2d'), k = n / (RADIUS * 2 + 8), X = (v) => n / 2 + v * k;
   x.clearRect(0, 0, n, n);
   x.fillStyle = '#2fa8dc'; x.beginPath(); x.arc(n / 2, n / 2, n / 2, 0, 7); x.fill();
@@ -42,6 +42,10 @@ export function drawMinimap(cv, me, t, big) {
     label('Đình làng', 0, -33); label('Làng Ta', 0, 30); label('Chùa Một Cột', 22, -47); label('Ruộng bậc thang', -78, 4);
     for (const p of PROPS) if (p.kind === 'sign') label(p.text.charAt(0) + p.text.slice(1).toLowerCase(), p.x, p.z + 5);
     for (const v of NPCS) if (v.game) { const q = npcPos(v, t); label(`${v.name}: ${GAMES[v.game].name}`, q.x, q.z - 4); }
+  }
+  for (const m of marks) { // where you are sent: the same gem as over the place
+    const q = m.who ? npcPos(m.who, t) : m, a = X(q.x), b = X(q.z), r = big ? 11 : 9;
+    x.fillStyle = '#ffb300'; x.strokeStyle = '#3b2412'; x.lineWidth = 2; x.beginPath(); x.moveTo(a, b - r); x.lineTo(a + r * 0.75, b); x.lineTo(a, b + r); x.lineTo(a - r * 0.75, b); x.closePath(); x.fill(); x.stroke();
   }
   // me: a red arrow pointing where I face
   const a = me.face, px = X(me.x), pz = X(me.z), s = big ? 9 : 6;

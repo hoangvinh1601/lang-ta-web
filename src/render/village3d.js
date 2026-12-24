@@ -29,11 +29,8 @@ export function createVillageView(place) {
   function setAvatar(av) { const old = player; scene.remove(old); opened.then(() => giveBack(old)); player = chibi({ ...av, ring: 0xffd54a }); scene.add(player); }
   const view = { yaw: Math.PI, firstPerson: false };
   const mount = buffalo(); mount.visible = false; scene.add(mount); // the buffalo you ride
-  let targets = []; // markers over houses waiting for a newspaper
-  function setTargets(list) {
-    for (const b of targets) giveBack(b);
-    targets = list.map(({ x, z }) => { const m = part(new THREE.OctahedronGeometry(0.6), 0xffb300, x, 7, z); scene.add(m); return m; });
-  }
+  let targets = []; const gems = new THREE.Group(), gem = part(new THREE.OctahedronGeometry(0.6), 0xffb300); scene.add(gems); // over where you are sent (village-jobs.js)
+  function setTargets(list) { targets = list; while (gems.children.length < list.length) gems.add(gem.clone()); gems.children.forEach((g, i) => { g.visible = i < list.length; }); }
   let home = 'none'; // 'none' | 'building' | 'built' for the build plot
   function setHome(state) { if (state !== home) stage.redoShadows(); home = state; for (const k in live.home) live.home[k].visible = k === state; if (state === 'built') { const P = PROPS.find((p) => p.kind === 'build-plot'); if (P) { build(P); raise(P); } } }
   let mine = null; // your own house, with what you put in it: { P, decor }
@@ -142,7 +139,7 @@ export function createVillageView(place) {
     const team = s.act?.kind === 'plough' && pose('plough', s.act.at, s.act.t + AHEAD / ACTS.plough.speed); // the buffalo at the plough is further along the same furrow
     mount.visible = (!!s.player.ride || !!team) && !room; if (team) { mount.position.set(team.x, 0, team.z); mount.rotation.y = team.face; } else { mount.position.set(s.player.x, 0, s.player.z); mount.rotation.y = cam.face; }
     animateBuffalo(mount, s.moving || !!team); tickHerd(t);
-    for (const b of targets) { b.rotation.y = t * 2; b.position.y = 7 + Math.sin(t * 3) * 0.3; }
+    targets.forEach((m, i) => { const q = m.who ? npcPos(m.who, t) : m, g = gems.children[i]; g.position.set(q.x, m.y + Math.sin(t * 3) * 0.3, q.z); g.rotation.y = t * 2; });
     if (s.intro) {
       const a = t * 0.1;
       camera.position.set(Math.cos(a) * 46, 26, 10 + Math.sin(a) * 46);
@@ -186,7 +183,7 @@ export function createVillageView(place) {
   function lend(where, [x, z]) {
     const here = new THREE.Group(), eye = new THREE.PerspectiveCamera(50, 1, 0.1, 170), inside = door.room; let t = now;
     here.position.set(x, 0, z); here.add(eye); if (inside) put(null); scene.add(here); stage.hang(where); stage.redoShadows();
-    const yours = [player, mount, ...targets, ...[...plots.values()].map((p) => p.mark).filter(Boolean)]; for (const o of yours) o.visible = false;
+    const yours = [player, mount, gems, ...[...plots.values()].map((p) => p.mark).filter(Boolean)]; for (const o of yours) o.visible = false;
     return {
       scene: here, camera: eye, aim: (...a) => aim(eye, ...a), clear: (...sides) => clear(eye, ...size, ...sides),
       follow(_x, _z, dt) { WIND.value = t += dt; folk(t, x, z); eye.getWorldPosition(v); const free = v.distanceTo(here.position) - 1; for (const g of npcs.values()) if (v.distanceTo(g.position) < free) g.visible = false; tickHerd(t); show(x, z); stage.follow(x, z, dt); },
@@ -213,7 +210,7 @@ export function createVillageView(place) {
   // The angle the camera found by itself becomes yours: when you set off, or take the view in hand, nothing jumps.
   function settle() { const o = eye.off || 0; view.yaw += o; cam.yaw += o; if (eye.last !== undefined) { eye.last += o; eye.off = eye.offV = 0; eye.aim = [0, eye.aim[1], eye.aim[2]]; } }
 
-  return { opened, settle, draw, lend, resize, dispose: stage.dispose, view, door, screenPos, pickNpc, setAvatar, updatePlots, setTargets, setHome, setDecor, shake: (k) => { cam.shake = k; } };
+  return { opened, settle, draw, lend, resize, dispose: stage.dispose, view, door, screenPos, pickNpc, setAvatar, updatePlots, setTargets, gems, setHome, setDecor, shake: (k) => { cam.shake = k; } };
 }
 
 const AHEAD = 3.7; // the buffalo's middle, this far before the hands on the plough
