@@ -22,7 +22,7 @@ const got = await page.evaluate(async (map) => {
     if (known.has(M)) return known.get(M);
     const n = M.p.length / 3; list.push([P.length / 3, n, I.length, M.i.length]);
     for (let i = 0; i < n; i++) { P.push(M.p[i * 3], M.p[i * 3 + 1], M.p[i * 3 + 2]); N.push(M.n[i * 3], M.n[i * 3 + 1], M.n[i * 3 + 2]);
-      srgb.setRGB(Math.min(1, M.c[i * 3]), Math.min(1, M.c[i * 3 + 1]), Math.min(1, M.c[i * 3 + 2])); const e = srgb.clone().convertLinearToSRGB(); C.push(e.r, e.g, e.b, M.sway[i]); } // the fourth number: how far the wind moves it
+      srgb.setRGB(Math.min(1, M.c[i * 3]), Math.min(1, M.c[i * 3 + 1]), Math.min(1, M.c[i * 3 + 2])); const e = srgb.clone().convertLinearToSRGB(); C.push(e.r, e.g, e.b, M.sway[i] * 0.49 + (soft.has(M) ? 0.5 : 0)); } // the fourth number: how far the wind moves it, and from a half on that it is low and soft and goes flat under your feet
     for (const i of M.i) I.push(i);
     known.set(M, list.length - 1); return list.length - 1;
   };
@@ -38,7 +38,6 @@ const got = await page.evaluate(async (map) => {
   for (const n of new Set(['co-1', 'co-2', 'rau-1', 'lua-non', 'da-1', 'da-2', 'da-3', ...around(15).map(([n]) => n)])) names[n] = model(n === 'dinh-toi' ? dim('dinh') : models.get(n));
   names['hoi-lang'] = model((await import('/src/render/arena3d.js')).festival(15));
   const { PROPS, WALLED } = await import('/src/game/village.js'), at = (P) => PROPS.indexOf(P);
-  names.soft = [...soft].map(model); // what lies flat under your feet
   const moving = { ducks: live.ducks.map(({ o, a }) => ({ i: a.i, x: a.x, z: a.z, m: own(o) })), swings: live.swings.map((w) => ({ p: at(w.P), at: mat(w.seat.parent), m: own(w.seat) })), bells: live.bells.map((w) => ({ p: at(w.P), at: mat(w.bell.parent), m: own(w.bell) })), gates: live.gates.map((g) => ({ x: g.x, z: g.z, at: mat(g.hinge), m: own(g.hinge) })), home: Object.fromEntries(Object.entries(live.home).map(([k, o]) => [k, { at: mat(o), m: own(o) }])) };
   // the rooms, one for each kind of building: floor and furniture, right, left, front and back wall
   const rooms = {}; for (const P of PROPS) if (WALLED[P.kind]) { const k = P.kind + (P.roof || ''); rooms[k] ||= buildRoom({ ...P, x: 0, z: 0, rot: 0 }).children.map((o) => model(gather(o))); }

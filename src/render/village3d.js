@@ -165,7 +165,7 @@ export function createVillageView(place) {
     const team = s.act?.kind === 'plough' && pose('plough', s.act.at, s.act.t + AHEAD / ACTS.plough.speed); // the buffalo at the plough is further along the same furrow
     mount.visible = (!!s.player.ride || !!team) && !room; if (team) { mount.position.set(team.x, 0, team.z); mount.rotation.y = team.face; } else { mount.position.set(p.x, feet, p.z); mount.rotation.y = cam.face; }
     animateBuffalo(mount, s.moving || !!team); tickHerd(t);
-    targets.forEach((m, i) => { const q = m.who ? npcPos(m.who, t) : m, g = gems.children[i]; g.visible = Math.hypot(q.x - s.player.x, q.z - s.player.z) > TALK_RANGE; g.position.set(q.x, m.y + Math.sin(t * 3) * 0.15, q.z); g.rotation.y = t * 2; });
+    targets.forEach((m, i) => { const q = m.who ? npcPos(m.who, t) : m, g = gems.children[i]; g.visible = Math.hypot(q.x - s.player.x, q.z - s.player.z) > TALK_RANGE + 1.5; g.position.set(q.x, m.y + Math.sin(t * 3) * 0.15, q.z); g.rotation.y = t * 2; });
     if (s.intro) {
       const a = t * 0.1;
       camera.position.set(Math.cos(a) * 46, 26, 10 + Math.sin(a) * 46);

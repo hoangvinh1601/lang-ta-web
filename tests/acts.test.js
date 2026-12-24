@@ -8,7 +8,7 @@ import { PROPS, FLOORS, COLLIDERS, groundY, npcPos, NPCS, stepPlayer, insideOf, 
 
 test('what you stand on holds you: along the whole bridge, on the stage, the piers and the garden beds', () => {
   for (let x = 36.6; x <= 45.4; x += 0.4) for (const z of [-1.5, 0, 1.5]) assert.equal(groundY(x, z), 0.475);
-  for (const kind of Object.keys(FLOORS)) for (const p of [...PROPS, ...SPOTS].filter((q) => q.kind === kind && q.kind !== 'river')) assert.ok(groundY(p.x, p.z) > 0.2 || kind === 'fish', kind);
+  for (const kind of Object.keys(FLOORS)) for (const p of [...PROPS, ...SPOTS].filter((q) => q.kind === kind && q.kind !== 'river')) assert.ok(groundY(p.x, p.z) > 0.1, kind);
   for (const id of ['lien-anh', 'lien-chi']) { const q = npcPos(NPCS.find((n) => n.id === id), 0); assert.equal(groundY(q.x, q.z), 1, id); }
   let p = { x: 55, z: 17, face: 0 }, last = 0; // up the steps in front of the stage, never more than a step at a time
   for (let i = 0; i < 90; i++) { p = stepPlayer(p, 0, -1, 1 / 60, 0).p; const y = groundY(p.x, p.z); assert.ok(y - last < 0.12, `a jump of ${y - last}`); last = y; } assert.equal(last, 1);

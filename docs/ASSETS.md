@@ -18,6 +18,10 @@
 ## Kenney RPG Audio (CC0)
 - Sounds as small mp3 in `assets/audio/sfx/`.
 
+## Tự làm
+- `rustle`, `knock`, `clink`, `quack`, `bark`, `moo`, `drum`, `cheer`: tổng hợp bằng `tools/sounds.py`, không lấy từ đâu.
+- Động tác leo, reo, vỗ tay, la, đánh trống trong `chibi.glb`: `tools/more_clips.py` ở kho Godot. Trống hội và cờ hai đội: `src/render/tools3d.js`.
+
 ## Music (Pixabay, Pixabay Content License)
 - 6 tracks the owner chose, mono 48 kbps mp3 in `assets/audio/music/`. Check the Pixabay terms before a paid release.
 

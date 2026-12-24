@@ -42,7 +42,7 @@ export const THINGS = {
 // ---- things you can use, standing within `range` ---- sit: where you sit down; act: game/acts.js
 export const USES = {
   bell: { range: 2.6, label: 'Đánh chuông', say: 'Boong… boong…', sound: 'bell' }, swing: { range: 2, label: 'Đánh đu', say: 'Đu cao nào!', sit: 'swing' },
-  chong: { range: 1.9, label: 'Ngồi nghỉ', sit: 'bed' }, bench: { range: 1.9, label: 'Ngồi nghỉ', sit: 'bed' }, boat: { range: 3.4, label: 'Ngồi thuyền', say: 'Hò ơ… thuyền ơi!', sit: 'boat' },
+  chong: { range: 1.9, label: 'Ngồi nghỉ', sit: 'bed' }, bench: { range: 1.9, label: 'Ngồi nghỉ', sit: 'bed' }, boat: { range: 3.4, label: 'Ngồi thuyền', say: 'Hò ơ… thuyền ơi!', sit: 'boat', at: -1.2 },
   well: { range: 3, label: 'Múc nước giếng uống', say: 'Nước giếng mát rượi!', sound: 'splash', act: 'drink' },
 };
 // ---- animals ---- keep: how far they stay from you; from: how near you must be, and race: only when you come running

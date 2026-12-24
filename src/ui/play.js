@@ -29,7 +29,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
     $('#shove').hidden = kind !== 'arena' || style !== 'team';
     $('#power').hidden = game !== 'nem-con';
     actBtn.hidden = !action; actBtn.disabled = false; actBtn.textContent = HOW_TO[game].button || '';
-    showHowTo(game); shout.hidden = true; free(false); home();
+    showHowTo(game); shout.hidden = true; $('#play').classList.toggle('seated', kind === 'board'); free(false); home();
     // the 3D views load when first needed
     const view = kind === 'action' ? (await import('../render/action3d.js')).createActionView
       : kind === 'board' ? (await import('../render/board3d.js')).createBoard3D
@@ -76,7 +76,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
   function about(r, s, dt) {
     const ok = (r.kind === 'action' || r.kind === 'board') && !r.intro && atLarge(s, r.session.me); free(ok); if (!ok) return r.me && home();
     const team = s.players.find((p) => p.id === r.session.me)?.team, back = r.kind === 'board' && team === 2 ? 0 : Math.PI + (r.view.view?.yaw || 0), was = r.yaw, [mx, mz] = steer(r.me ? r : { yaw: back }, stick, r.me ? dt : 0), game = s.game, [gx, gz] = GREEN[game];
-    if (!r.me) { if (Math.hypot(mx, mz) < 0.3) return; const q = r.view.where?.(r.session.me), [x, z] = q ? [q.x, q.z] : START[game].map((v) => (team === 2 ? -v : v)); r.me = { x: gx + x, z: gz + z, face: Math.atan2(mx, mz), held: 9 }; r.yaw = back; backBtn.textContent = r.kind === 'board' ? 'Ngồi vào bàn' : 'Về chỗ'; backBtn.hidden = false; $('#play').classList.add('about'); }
+    if (!r.me) { if (Math.hypot(mx, mz) < 0.3 && !r.up) return; r.up = false; const q = r.view.where?.(r.session.me), [x, z] = q ? [q.x, q.z] : START[game].map((v) => (team === 2 ? -v : v)); r.me = { x: gx + x, z: gz + z, face: Math.hypot(mx, mz) > 0.3 ? Math.atan2(mx, mz) : back, held: 9 }; r.yaw = back; backBtn.textContent = r.kind === 'board' ? 'Ngồi vào bàn' : 'Về chỗ'; backBtn.hidden = false; $('#play').classList.add('about'); }
     const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight'), p = roam({ ...r.me, sprint, hop: r.hop }, mx, mz, dt, r.t, game), top = topSpeed(p); r.hop = false; p.vel = { x: p.vx * top, z: p.vz * top }; p.speed = Math.hypot(p.vel.x, p.vel.z);
     p.held = r.yaw === was ? r.me.held + dt : 0; p.yaw = r.yaw; r.me = p; if (p.speed > 0.3 && p.air == null && (r.stepT = (r.stepT || 0) - dt) <= 0) { sound('step', 0.25); r.stepT = sprint ? 0.26 : 0.36; }
     hear(r, r.yard.greet(p));
@@ -130,7 +130,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
   const put = () => { if (run?.kind === 'arena') run.session.place(); };
   const shove = () => { if (run?.kind === 'arena') run.session.shove(); }; // team play: knock the piece out of an opponent's hands
   const turnView = () => { const v = run?.kind === 'arena' && run.view?.view; if (v) v.firstPerson = !v.firstPerson; };
-  actBtn.onclick = act; $('#drop').onclick = put; $('#shove').onclick = shove; $('#cam').onclick = turnView; $('#quit').onclick = stop; backBtn.onclick = home;
+  actBtn.onclick = act; $('#drop').onclick = put; $('#shove').onclick = shove; $('#cam').onclick = turnView; $('#quit').onclick = stop; backBtn.onclick = home; $('#stroll-btn').onclick = () => { if (run) run.up = true; };
   onKey((e) => {
     if (!run) return;
     if (run.me) { if (e.code === 'Space') { e.preventDefault(); run.hop = !e.repeat; } if (e.code === 'Enter') { e.preventDefault(); home(); } return; } // on your feet: jump, or back to your place
@@ -165,7 +165,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
     const mine = who ? who.id === me?.id : me?.team === s.turn;
     $('#turn').innerHTML = s.over ? '' : busy && r.kind === 'flat' ? 'Đang xem lại nước vừa đi'
       : `${dot(s.turn)}Lượt đội ${TEAMS[s.turn].name}${who && !mine ? `: ${escapeHtml(who.name)}` : ''}${mine ? ' (bạn)' : ''}${s.turnLeft ? ` · ${Math.ceil(s.turnLeft)}s` : ''}`;
-    if (r.me || (r.free && !mine && !busy)) $('#carry').innerHTML = r.me ? ABOUT.on : ABOUT.off;
+    if (r.me || (r.free && !mine && !busy)) $('#carry').innerHTML = r.me ? ABOUT.on : r.kind === 'board' ? ABOUT.seat : ABOUT.off;
     else $('#carry').textContent = !me ? '' : r.kind === 'arena' ? (me.carry ? `Đang cầm: ${itemName(me.carry)}` : `Đi tìm đồ màu ${TEAMS[me.team].name}`)
       : r.kind === 'board' ? (busy ? 'Đối thủ đang đi, chạm để xem nhanh' : how.hint3d) : busy ? 'Đang rải… chạm để xem nhanh' : how.hint;
   }

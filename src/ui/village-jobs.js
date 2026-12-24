@@ -76,7 +76,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
     for (const P of PROPS) {
       const use = USES[P.kind]; if (use && Math.hypot(P.x - p.x, P.z - p.z) < use.range) return { label: use.label, run: () => {
         if (use.sound) sound(use.sound, 0.6); if (use.say) say('me', use.say, 2); if (P.kind === 'bell') { const b = live.bells.find((x) => x.P === P); if (b) b.ring = true; }
-        if (use.act) act(use.act, { x: p.x, z: p.z, rot: Math.atan2(P.x - p.x, P.z - p.z) }); if (use.sit) { s.seat = { kind: use.sit, P, face: (P.rot || 0) + (use.sit === 'boat' ? 0 : Math.PI) }; if (use.sit !== 'swing') s.player = { ...p, x: P.x, z: P.z, on: null, swim: false, wade: false }; }
+        if (use.act) act(use.act, { x: p.x, z: p.z, rot: Math.atan2(P.x - p.x, P.z - p.z) }); if (use.sit) { s.seat = { kind: use.sit, P, face: (P.rot || 0) + (use.sit === 'boat' ? 0 : Math.PI) }; if (use.sit !== 'swing') s.player = { ...p, x: P.x + Math.sin(P.rot || 0) * (use.at || 0), z: P.z + Math.cos(P.rot || 0) * (use.at || 0), on: null, swim: false, wade: false }; }
       } };
     }
     if (life.route) for (const h of J.HOUSES) if (life.route.left.includes(h.id) && Math.hypot(h.x - p.x, h.z - p.z) < J.DOOR_RANGE) {

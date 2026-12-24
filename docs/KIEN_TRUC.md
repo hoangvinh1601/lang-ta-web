@@ -20,6 +20,12 @@ Mỗi tầng chỉ dùng các tầng đứng trước nó. `tests/layers.test.js
 
 **Đứng lên, đụng vào, làm việc:** `FLOORS` trong `village.js` ghi độ cao của mọi thứ đứng lên được (nền nhà, cầu, sân khấu, bến câu); người chơi, dân làng và vòng dưới chân cùng đọc qua `groundY`. `FURNISHED` và `FOOT` ghi đồ đạc chắn đường. `game/acts.js` ghi động tác của từng việc làng. Bản Godot đọc cả ba từ `village.json`, không viết lại số.
 
-**Thêm một trò:** luật ở `src/games/<trò>.js` kèm bài kiểm, hình ở `src/render`, màn ở `src/ui`, thêm màn vào `tests/visual/shoot.mjs` và `budget.json`.
+**Mặt đất:** `PATCHES` và `SOIL` trong `village.js` là danh sách duy nhất của nước, bờ, luống rau, thửa ruộng; `soilAt` nói chân đang ở đâu. Hình, bước đi, bơi, lội, tiếng động và bản đồ nhỏ đều đọc nó, nên không thể có chỗ nhìn là nước mà đi được. Cây leo được (`TREES`) lấy từ chính cây đã trồng.
+
+**Làng đáp lại:** `game/react.js` gồm các bảng: ai nói gì, làm gì khi có chuyện (`ANSWERS`), đồ vật rung và kêu (`THINGS`), đồ dùng được (`USES`), con vật (`ANIMALS`). Thêm một phản ứng là thêm một dòng. Mỗi người có thời gian nghỉ riêng, cả làng có khoảng lặng chung, nên không ai nói chồng lên ai.
+
+**Quanh sân chơi:** `game/yard.js` ghi chỗ đứng của người cổ vũ, họ reo khi nào, và lúc nào bạn được đi lại. Nó chỉ đọc tình hình ván, không sửa luật trò nào. `render/crowd.js` dựng người, dùng chung cho cả sáu trò.
+
+**Thêm một trò:** thêm chỗ đứng vào `STANDS`, lúc rảnh vào `atLarge`; luật ở `src/games/<trò>.js` kèm bài kiểm, hình ở `src/render`, màn ở `src/ui`, thêm màn vào `tests/visual/shoot.mjs` và `budget.json`.
 
 **Nợ đang có:** bốn chỗ gọi ngược từ `render` sang `ui` ghi trong bài kiểm, chỉ được giảm.

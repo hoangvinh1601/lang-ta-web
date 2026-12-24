@@ -147,7 +147,7 @@ const things = (p, list) => list.flatMap(([foot, x, z, turn = 0]) => foot.map(([
 export const FLOORS = {
   house: [[-3.5, 3.5, -3.4, 3.4, 0.35], [-1.1, 1.1, 3.4, 3.9, 0.35, 0, 'z']], dinh: [[-6, 6, -4.7, 4.7, 0.73], [-2, 2, 4.7, 5.6, 0.73, 0, 'z']], school: [[-6.5, 6.5, -3.7, 3.7, 0.5]],
   bridge: [[-4.5, 4.5, -2.2, 2.2, 0.475], [4.5, 5.6, -2.2, 2.2, 0.475, 0, 'x'], [-5.6, -4.5, -2.2, 2.2, 0, 0.475, 'x']], stage: [[-3.5, 3.5, -2.5, 2.5, 1], [-1.2, 1.2, 2.5, 3.75, 1, 0, 'z']],
-  fish: [[-0.6, 0.6, -0.2, 1.4, 0.175]], // piers
+  fish: [[-0.6, 0.6, -0.2, 1.4, 0.175]], boat: [[-0.7, 0.7, -1.8, 1.8, 0.12]], // piers, and the bottom of a boat
 };
 FLOORS.home = FLOORS.house;
 const stands = [...PROPS, ...SPOTS].filter((p) => FLOORS[p.kind]);
