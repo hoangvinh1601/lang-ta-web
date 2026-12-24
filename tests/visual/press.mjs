@@ -89,6 +89,17 @@ check('giẫm luống rau: rau rạp, có người la', { life: {}, where: [-13.
   await g.page.evaluate(() => { langta.view.view.yaw = Math.PI; }); await g.page.keyboard.down('KeyW'); await g.run(0.8); await g.page.keyboard.up('KeyW'); is((await g.page.evaluate(YOU)).on, 'bed', 'đang đứng'); await heard(g, /rau/i); if (!(await g.page.evaluate(() => langta.s.prints.length))) throw new Error('rau không rạp');
   await g.run(8); await g.page.evaluate(() => { const { s, view } = langta; s.player = { ...s.player, x: -6.1, z: 40.2, vx: 0, vz: 0 }; view.view.yaw = 0; }); await g.run(1); await g.page.keyboard.down('KeyW'); await g.run(0.9); await g.page.keyboard.up('KeyW'); is((await g.page.evaluate(YOU)).on, 'bed', 'luống sau lưng chủ'); await heard(g, /rau/i); // the owner may stand behind you
 });
+check('giẫm rau nhà mình thuê thì không bị la là rau người ta', { life: { home: { kind: 'rent', at: 0, decor: {} } }, where: [0, 30] }, async (g) => {
+  const at = await g.page.evaluate(async () => { const V = await import('/src/game/village.js'), b = V.PATCHES.find((q) => q.kind === 'bed' && V.PROPS[q.of]?.rent); return [b.x, b.z]; }); await g.stand(at[0], at[1] + 3); await g.run(4); await g.stand(...at); await heard(g, /Rau của mình/);
+});
+check('thuyền, chõng: bấm giữa lúc nhảy thì chạm đất mới ngồi; bấm đi thì đứng dậy ở chỗ cũ', { life: {}, where: [6.3, 28.4] }, async (g) => {
+  await g.page.keyboard.press('Space'); await g.run(0.2); await g.press('#act'); is(await g.page.evaluate(() => !!langta.s.seat), false, 'còn trên không mà đã ngồi'); await g.run(1.2); is(await g.page.evaluate(() => [langta.s.seat?.kind, Math.round(langta.s.seatY * 100)]), ['bed', 54], 'ngồi trên chõng');
+  for (const [x, z] of [[6.3, 28.4], [37.6, -9]]) {
+    if (x > 30) { await g.stand(x, z); await g.press('#act'); await g.run(1); is(await g.page.evaluate(() => langta.s.seat?.kind), 'boat', 'ngồi thuyền'); }
+    const from = await g.page.evaluate(() => [langta.s.seat.from.x, langta.s.seat.from.z]); await g.page.keyboard.down('KeyS'); await g.run(0.05); await g.page.keyboard.up('KeyS'); await g.run(0.6); const y = await g.page.evaluate(YOU);
+    is([await g.page.evaluate(() => !!langta.s.seat), y.swim, Math.hypot(y.x - from[0], y.z - from[1]) < 0.6], [false, false, true], 'đứng dậy ở chỗ cũ');
+  }
+});
 check('chạy, nhảy: phím và nút trên điện thoại', { life: {}, where: [0, 30], touch: true, size: [390, 844] }, async (g) => {
   await g.page.keyboard.press('Space'); await g.run(0.25); let y = await g.page.evaluate(YOU); if (!(y.air > 0.5)) throw new Error(`phím cách: cao ${y.air}`); await g.run(1); is((await g.page.evaluate(YOU)).air, 0, 'xuống đất');
   await g.page.evaluate(() => document.querySelector('#jump-btn').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))); await g.run(0.25); if (!((await g.page.evaluate(YOU)).air > 0.5)) throw new Error('nút Nhảy không nhảy'); await g.run(1);
