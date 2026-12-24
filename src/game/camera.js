@@ -3,7 +3,7 @@
 // How it stays calm: it looks half a second ahead of your steps, moves on soft springs, stays with an angle that works,
 // and gives way at once when you turn the view by hand. Your walking direction is not its business (ui/input.js).
 // Pure numbers, tested without a screen; the Godot build reads SOLIDS from village.json and does the same sums.
-import { PROPS, NATURE, WALLED, bedSide, SPOTS } from './village.js';
+import { PROPS, NATURE, TREES, trunkAt, WALLED, bedSide, SPOTS } from './village.js';
 
 export const VIEW = { d: 8.4, tilt: 0.6, eye: 1.3, fov: 50, near: 0.45 }; // metres back, looking down 34°, height of the look-at point, lens, how close to a solid
 export const ROOM = { d: 7, tilt: 0.68 };                                 // in a room (game/door.js): from above, over the walls on your side
@@ -35,8 +35,8 @@ BUILT.home = BUILT.house;
 for (const k of ['calligraphy', 'code-stall', 'hat-rack', 'painting-stall']) BUILT[k] = BUILT.stall;
 // Upright things: [radius, from, to] of trunk and crown, as the models have them. What is lower than 1.2 m never matters.
 const UPRIGHT = {
-  dua: (s) => [[0.3, 0, 6 * s], [2.3 * s, 6.1 * s, 8.6 * s]], tron: (s) => [[0.35, 0, 2.5 * s], [2 * s, 2.5 * s, 5.8 * s]], tre: (s) => [[0.8 * s, 0, 3 * s], [2 * s, 3 * s, 8 * s]],
-  banyan: () => [[2.3, 0, 5], [5.2, 5, 11.3]], 'fruit-tree': () => [[0.35, 0, 3.5], [2.05, 3.5, 6.7]], chuoi: (s) => [[1.5 * s, 0.4 * s, 3.3 * s]], cau: (s) => [[0.16, 0, 4.1 * s], [1.3 * s, 4.4 * s, 5.9 * s]],
+  tron: (s) => [[0.35, 0, 2.5 * s], [2 * s, 2.5 * s, 5.8 * s]], tre: (s) => [[0.8 * s, 0, 3 * s], [2 * s, 3 * s, 8 * s]],
+  banyan: () => [[1.25, 0, 5], [5.2, 5, 11.3]], 'fruit-tree': () => [[0.35, 0, 3.5], [2.05, 3.5, 6.7]], chuoi: (s) => [[1.5 * s, 0.4 * s, 3.3 * s]], cau: (s) => [[0.16, 0, 4.1 * s], [1.3 * s, 4.4 * s, 5.9 * s]],
   haystack: () => [[1.3, 0, 2.8]], kiln: () => [[1.9, 0, 3]], terrace: () => [[8, 0, 4.6]], well: () => [[1.2, 0, 2.6]], loa: () => [[0.15, 0, 6]],
 };
 const upright = (kind, x, z, s = 1) => UPRIGHT[kind](s).map(([r, y0, y1]) => ({ x, z, r, y0, y1 }));
@@ -54,6 +54,7 @@ export const SOLIDS = [ // id: its place in PROPS, for buildings
   ...PROPS.filter((P) => UPRIGHT[P.kind]).flatMap((P) => upright(P.kind, P.x, P.z)),
   ...PROPS.filter((P) => P.kind === 'house').flatMap((P) => YARD.flatMap(([kind, x, z, s]) => upright(kind, ...local(P, x, z).slice(0, 2), s))),
   ...NATURE.filter((n) => UPRIGHT[n.kind]).flatMap((n) => upright(n.kind, n.x, n.z, n.scale)),
+  ...TREES.filter((t) => t.kind === 'dua').flatMap((t) => [[0.3, 0, 2], [0.3, 2, 4], [0.3, 4, 6.1], [2.3, 6.1, 8.6]].map(([r, y0, y1]) => ({ ...trunkAt(t, (y0 + y1) / 2 * t.k), r: y1 > 7 ? r * t.k : r, y0: y0 * t.k, y1: y1 * t.k }))), // a coconut palm leans: length by length
 ];
 // Thin things (porch posts, areca trunks, poles): you stay visible past them, so they are only a small reason to look elsewhere.
 const POSTS = { house: [[-3.2, -1, 1, 3.2], 3.3], home: [[-3.2, -1, 1, 3.2], 3.3], dinh: [[-5.8, -3.48, -1.16, 1.16, 3.48, 5.8], 4.4], school: [[-5.9, -2.9, 0, 2.9, 5.9], 3.6] };

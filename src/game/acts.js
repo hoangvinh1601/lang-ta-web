@@ -1,3 +1,4 @@
+import { trunkAt } from './village.js';
 // What you do with your body at a place: where it stands and how it turns, second by second, which move it makes and what
 // it holds (render/tools3d.js), and which villagers perform with you (cast). Plain numbers; the Godot build reads ACTS from village.json and does the same sums.
 export const ACTS = {
@@ -5,18 +6,22 @@ export const ACTS = {
   plough: { clip: 'push', hold: 'plough', out: 0.4, loop: [4.2, 1.5], speed: 1.1 }, // one furrow, round, and the next; the buffalo goes ahead
   transplant: { clip: 'plant', hold: 'seedlings', out: -1.2, speed: -0.24 },  // backwards, a tuft at every step
   dance: { clip: 'dance', hold: 'fans', cast: ['lien-anh', 'lien-chi'] }, // on the stage, between the singers
-  climb: { clip: 'climb', seconds: 3.4, out: -0.62, up: 1.3 },            // up the trunk, on the side you came from
+  climb: { clip: 'climb', rise: 1.5, fall: 2.6 },                          // up the trunk on the side you came from, and there you stay until you let go (at.off: when)
+  drink: { clip: 'eat', seconds: 1.6 },
   plot: { clip: 'plant', seconds: 1 }, harvest: { clip: 'harvest', seconds: 1 }, pile: { clip: 'pickup', seconds: 0.9 },
 };
 export const TUFT = 0.9; // seconds from one tuft of rice to the next
 
+// How high up a tree you are; at: { tree (village.js TREES), rot, off? }
+export function climbed({ tree, off }, t) { const { rise, fall } = ACTS.climb, top = tree.top * tree.k, up = (s) => Math.min(top, Math.max(0, s) * rise); return off == null ? up(t) : Math.max(0, up(off) - (t - off) * fall); }
+
 // at: the place {x, z, rot}, rot being where you face; t: seconds since the start. Returns {x, z, face, up}.
 export function pose(kind, at, t) {
   const A = ACTS[kind], s = Math.sin(at.rot), c = Math.cos(at.rot);
-  let along = A.out || 0, side = 0, turn = 0, up = 0;
+  if (at.tree) { const up = climbed(at, t), m = trunkAt(at.tree, up + 0.8), out = at.tree.thick * at.tree.k + 0.38; return { x: m.x - s * out, z: m.z - c * out, face: at.rot, up }; } // your chest against the trunk, however it leans
+  let along = A.out || 0, side = 0, turn = 0;
   if (A.loop) [along, side, turn] = furrow(A, t * A.speed); else if (A.speed) along += A.speed * t;
-  if (A.up) up = A.up * Math.min(1, t / 1.1, Math.max(0, (A.seconds - t) / 0.9));
-  return { x: at.x + s * along + c * side, z: at.z + c * along - s * side, face: at.rot + turn, up };
+  return { x: at.x + s * along + c * side, z: at.z + c * along - s * side, face: at.rot + turn, up: 0 };
 }
 // How fast it takes you along just now, for the camera: {x, y, z} in m/s.
 export function pace(kind, at, t) { const a = pose(kind, at, t), b = pose(kind, at, t + 0.2); return { x: (b.x - a.x) * 5, y: (b.up - a.up) * 5, z: (b.z - a.z) * 5 }; }

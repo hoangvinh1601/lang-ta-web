@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTS, pose, pace } from '../src/game/acts.js';
+import { ACTS, pose, pace, climbed } from '../src/game/acts.js';
 import { follow, sees } from '../src/game/camera.js';
 import { placed } from '../src/game/life.js';
-import { WORK, FRUIT_TREES } from '../src/game/jobs.js';
-import { PROPS, FLOORS, COLLIDERS, groundY, npcPos, NPCS, stepPlayer, insideOf, settle, furnish, walk, SPOTS } from '../src/game/village.js';
+import { WORK } from '../src/game/jobs.js';
+import { PROPS, FLOORS, COLLIDERS, groundY, npcPos, NPCS, stepPlayer, insideOf, settle, furnish, walk, SPOTS, TREES, trunkAt } from '../src/game/village.js';
 
 test('what you stand on holds you: along the whole bridge, on the stage, the piers and the garden beds', () => {
   for (let x = 36.6; x <= 45.4; x += 0.4) for (const z of [-1.5, 0, 1.5]) assert.equal(groundY(x, z), 0.475);
@@ -14,14 +14,15 @@ test('what you stand on holds you: along the whole bridge, on the stage, the pie
   for (let i = 0; i < 90; i++) { p = stepPlayer(p, 0, -1, 1 / 60, 0).p; const y = groundY(p.x, p.z); assert.ok(y - last < 0.12, `a jump of ${y - last}`); last = y; } assert.equal(last, 1);
 });
 
-test('up a fruit tree the camera sees you all the way, at every tree and from every side', () => {
-  let hidden = 0, longest = 0, frames = 0;
-  for (const t of FRUIT_TREES) for (let a = 0; a < 6.2; a += 0.785) for (const turn of [0, 1.2, -1.2]) {
-    const at = { x: t.x, z: t.z, rot: a }, c = {}, start = { x: t.x - Math.sin(a) * 2, y: 0, z: t.z - Math.cos(a) * 2 }; let gone = 0, me = start;
+test('up any tree the camera sees you, at every kind of tree and from every side, and you hold on to the trunk however it leans', () => {
+  let hidden = 0, longest = 0, frames = 0; const some = TREES.filter((t, i) => ['fruit-tree', 'banyan'].includes(t.kind) || i % 3 === 0); assert.ok(TREES.length > 30 && some.some((t) => t.kind === 'dua') && some.some((t) => t.kind === 'tron'));
+  for (const t of some) for (let a = 0.2; a < 6.2; a += 1.571) for (const turn of [0, 1.2]) {
+    const at = { tree: t, x: t.x, z: t.z, rot: a, off: t.top * t.k / ACTS.climb.rise + 0.5 }, c = {}, start = { x: t.x - Math.sin(a) * (t.r + 1), y: 0, z: t.z - Math.cos(a) * (t.r + 1) }; let gone = 0, me = start, s = 0;
     for (let i = 0; i < 90; i++) follow(c, start, a + turn, 1 / 60, { vel: { x: 0, z: 0 } });
-    for (let s = 0; s < ACTS.climb.seconds; s += 1 / 60) { const q = pose('climb', at, s), d = Math.hypot(q.x - me.x, q.z - me.z), k = Math.min(1, 0.05 / (d || 1)); me = { x: me.x + (q.x - me.x) * k, y: q.up, z: me.z + (q.z - me.z) * k }; follow(c, me, a + turn, 1 / 60, { vel: pace('climb', at, s) }); frames++; if (sees(c, me) && !c.close) gone = 0; else { hidden++; if (++gone > longest) { longest = gone; if (process.env.WHY) console.log(t.id, a, turn, s.toFixed(2), gone, c.close, sees(c, me), c.off, c.tilt, c.real, c.score); } } }
+    for (; s < 0.1 || climbed(at, s) > 0; s += 1 / 60) { const q = pose('climb', at, s), d = Math.hypot(q.x - me.x, q.z - me.z), k = Math.min(1, 0.05 / (d || 1)); me = { x: me.x + (q.x - me.x) * k, y: q.up, z: me.z + (q.z - me.z) * k }; follow(c, me, a + turn, 1 / 60, { vel: pace('climb', at, s) }); frames++; if (sees(c, me) && !c.close) gone = 0; else { hidden++; if (++gone > longest) { longest = gone; if (process.env.WHY) console.log(t.kind, t.k, a, turn, s.toFixed(2), gone, c.close, sees(c, me), c.off, c.tilt, c.real, c.score); } } }
+    const q = pose('climb', at, at.off), m = trunkAt(t, q.up + 0.8); assert.ok(Math.abs(q.up - t.top * t.k) < 1e-6 && Math.abs(Math.hypot(q.x - m.x, q.z - m.z) - t.thick * t.k - 0.38) < 1e-6);
   }
-  assert.ok(longest < 24 && hidden < frames * 0.02, `hidden ${hidden} of ${frames}, ${longest} frames in a row`);
+  if (process.env.WHY) console.log({ hidden, longest, frames }); assert.ok(longest < 24 && hidden < frames * 0.02, `hidden ${hidden} of ${frames}, ${longest} frames in a row`);
 });
 
 test('work stays where it belongs: the plough in its own paddy, the dancer on the stage, the angler on dry planks', () => {

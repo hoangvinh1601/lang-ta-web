@@ -106,6 +106,18 @@ export function ripples(r, count = 3) {
   return g;
 }
 
+// A puff of steam: thin, wider and fainter as it rises (f: 0 to 1 of its way).
+export function puff() { const m = new THREE.Mesh(puff.geo ||= new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false })); m.rise = (f) => { m.scale.setScalar(0.45 + f * 1.3); m.material.opacity = 0.42 * Math.min(1, f * 6) * (1 - f); }; return m; }
+
+// Rings that run out over the water from where you swim, wade or fall in.
+export function wake(n = 5) {
+  const g = new THREE.Group(), rings = Array.from({ length: n }, () => { const m = new THREE.Mesh(wake.geo ||= new THREE.RingGeometry(0.86, 1, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.08; m.visible = false; g.add(m); return m; }); let k = 0;
+  return Object.assign(g, {
+    from(x, z, size = 1) { const m = rings[k++ % n]; m.position.x = x; m.position.z = z; m.visible = true; m.age = 0; m.size = size; },
+    tick(dt) { for (const m of rings) if (m.visible) { const f = (m.age += dt) / 1.2; m.visible = f < 1; m.scale.setScalar((0.35 + f * 1.1) * m.size); m.material.opacity = 0.7 * (1 - f); } },
+  });
+}
+
 // A soft round shade under each villager, seen only while real shadows are off, so nobody seems to float.
 const blobMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0 });
 export function blob() {

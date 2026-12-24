@@ -14,12 +14,15 @@ const OUTFIT = { // clothes, trousers (men / women), and the skin that shows
 };
 const HAT = { la: 'non-la', 'quai-thao': 'non-quai-thao', khan: 'khan', coi: 'non-coi' };
 
+// l.swim: in the river hat and sandals stay on the bank; men leave the shirt there too and swim in shorts, women swim dressed.
 export function pieces(l) {
-  const nu = isFemale(l), [top, men, women, ...skin] = OUTFIT[l.outfit] || OUTFIT['ba-ba'];
-  return ['dau', ...skin, top, nu ? women : men, 'dep', `toc-${l.hairStyle || (nu ? 'bui' : 'ngan')}`,
+  const nu = isFemale(l), bare = l.swim && !nu, [top, men, women, ...skin] = OUTFIT[l.outfit] || OUTFIT['ba-ba'];
+  return ['dau', ...(bare ? ['than', 'quan-dui'] : [...skin, top, nu ? women : men]), ...(l.swim ? [] : ['dep']), `toc-${l.hairStyle || (nu ? 'bui' : 'ngan')}`,
     `mat-${l.eyes || (l.old ? 'cuoi' : nu ? 'mi' : 'tron')}`, `may-${l.brows || 'cong'}`, `mieng-${l.mouth || 'cuoi'}`,
-    ...(l.blush === false ? [] : ['ma-hong']), ...(l.beard ? ['rau'] : []), ...(HAT[l.hat] ? [HAT[l.hat]] : [])];
+    ...(l.blush === false ? [] : ['ma-hong']), ...(l.beard ? ['rau'] : []), ...(HAT[l.hat] && !l.swim ? [HAT[l.hat]] : [])];
 }
+// What lies on the bank meanwhile: the hat, on the folded shirt
+export const left = (l) => ({ hat: HAT[l.hat] || null, shirt: !isFemale(l) });
 
 const mix = (a, b, k) => [16, 8, 0].reduce((o, s) => o | Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k) << s, 0);
 export function colours(l) {
