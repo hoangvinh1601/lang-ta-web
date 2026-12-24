@@ -287,7 +287,7 @@ export const ANNOUNCEMENTS = [
 // Whoever is on their way stops for you when you stand in front of them, and goes on when the way is free: their day stands
 // still meanwhile. late: by how many seconds, waits: who waits just now.
 const late = new Map(), waits = new Set(), dayOf = (n, t) => Math.max(0, t - (late.get(n.id) || 0));
-export const inFront = (n) => BODY * 2 + 0.5 + (n.buffalo ? 3.9 : n.bicycle ? 0.9 : 0); // how far ahead they look: the buffalo and the front wheel go before them
+const inFront = (n) => BODY * 2 + 0.5 + (n.buffalo ? 3.9 : n.bicycle ? 0.9 : 0); // how far ahead they look: the buffalo and the front wheel go before them
 export function makeWay(p, t, dt) { // returns who is waiting
   const out = [];
   for (const n of NPCS) {
