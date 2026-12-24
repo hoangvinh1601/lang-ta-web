@@ -8,10 +8,11 @@ import { CHEERS } from '../game/yard.js';
 const REST = CHEERS.find((r) => r.on === 'rest');
 // scene: where they stand; ids: which villagers, the last one at the drum; stands: { seats, drum }; look: the point they watch
 export function createCrowd(scene, ids, { seats, drum }, look = [0, 0]) {
-  const fans = [], t0 = Math.random() * 9, at = new THREE.Vector3(); let t = 0, strokes = 0, sound = null, next = null, play = null;
+  const all = Object.assign(new THREE.Group(), { name: 'crowd' }), fans = [], t0 = Math.random() * 9, at = new THREE.Vector3(); let t = 0, strokes = 0, sound = null, next = null, play = null;
+  scene.add(all);
   const seat = (i) => { // one comes at a time, so a game never stops for it
     const beats = i === seats.length, [x, z] = beats ? drum : seats[i], team = beats ? 0 : i < seats.length / 2 ? 1 : 2, n = NPCS.find((q) => q.id === ids[beats ? ids.length - 1 : i]); if (!n) return;
-    const c = chibi({ ...n.look, ring: null }), H = beats ? hold('trong') : i % 2 ? null : hold(team === 1 ? 'co-xanh' : 'co-do'); c.position.set(x, 0, z); c.rotation.y = Math.atan2(look[0] - x, look[1] - z); scene.add(c);
+    const c = chibi({ ...n.look, ring: null }), H = beats ? hold('trong') : i % 2 ? null : hold(team === 1 ? 'co-xanh' : 'co-do'); c.position.set(x, 0, z); c.rotation.y = Math.atan2(look[0] - x, look[1] - z); all.add(c);
     for (const [k, o] of Object.entries(H || {})) if (k === 'body') c.add(o); else inHand(c.userData[k], o);
     fans.push({ c, i, beats, team, act: null, from: 0, until: 0, idle: t + 1 + (i * 1.7) % 5 });
   };

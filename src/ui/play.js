@@ -29,7 +29,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
     $('#shove').hidden = kind !== 'arena' || style !== 'team';
     $('#power').hidden = game !== 'nem-con';
     actBtn.hidden = !action; actBtn.disabled = false; actBtn.textContent = HOW_TO[game].button || '';
-    showHowTo(game); shout.hidden = true; free(false);
+    showHowTo(game); shout.hidden = true; free(false); home();
     // the 3D views load when first needed
     const view = kind === 'action' ? (await import('../render/action3d.js')).createActionView
       : kind === 'board' ? (await import('../render/board3d.js')).createBoard3D
@@ -63,7 +63,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
   // few times a second. Words that once took a second row keep it, or the picture would nod with every turn.
   function taken(r, dt) {
     if ((r.lookT = (r.lookT || 0) - dt) <= 0) {
-      r.lookT = 0.3; const low = [$('#play .act-row'), $('#result')].map((e) => e.getBoundingClientRect()).find((b) => b.height), right = low?.left >= innerWidth / 2;
+      r.lookT = 0.3; const low = (r.me ? [] : [$('#play .act-row'), $('#result')]).map((e) => e.getBoundingClientRect()).find((b) => b.height), right = low?.left >= innerWidth / 2;
       r.want = [Math.max(r.want?.[0] || 0, $('#play .hud').getBoundingClientRect().bottom / innerHeight), low && !right ? 1 - low.top / innerHeight : 0, right ? 1 - low.left / innerWidth : 0]; r.now ||= r.want;
     }
     r.now = r.now.map((v, i) => v + (r.want[i] - v) * Math.min(1, dt * 6)); r.view.clear?.(...r.now);
@@ -72,11 +72,11 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
 
   // ---------- The people round the yard, and you among them (game/yard.js) ----------
   // Whenever the game does not need you, you may walk about: set off, and the picture follows you; back in your place it shows the game.
-  const free = (on) => { if (run) run.free = on; $('#play').classList.toggle('large', on); }, home = () => { if (run?.me) { run.me = null; run.view.back(); } };
+  const free = (on) => { if (run) run.free = on; $('#play').classList.toggle('large', on); }, home = () => { $('#play').classList.remove('about'); backBtn.hidden = true; if (run?.me) { run.me = null; run.view.back(); } };
   function about(r, s, dt) {
-    const ok = (r.kind === 'action' || r.kind === 'board') && !r.intro && atLarge(s, r.session.me); free(ok); backBtn.hidden = !r.me; if (!ok) return home();
+    const ok = (r.kind === 'action' || r.kind === 'board') && !r.intro && atLarge(s, r.session.me); free(ok); if (!ok) return r.me && home();
     const team = s.players.find((p) => p.id === r.session.me)?.team, back = r.kind === 'board' && team === 2 ? 0 : Math.PI + (r.view.view?.yaw || 0), was = r.yaw, [mx, mz] = steer(r.me ? r : { yaw: back }, stick, r.me ? dt : 0), game = s.game, [gx, gz] = GREEN[game];
-    if (!r.me) { if (Math.hypot(mx, mz) < 0.3) return; const q = r.view.where?.(r.session.me), [x, z] = q ? [q.x, q.z] : START[game].map((v) => (team === 2 ? -v : v)); r.me = { x: gx + x, z: gz + z, face: Math.atan2(mx, mz), held: 9 }; r.yaw = back; backBtn.textContent = r.kind === 'board' ? 'Ngồi vào bàn' : 'Về chỗ'; }
+    if (!r.me) { if (Math.hypot(mx, mz) < 0.3) return; const q = r.view.where?.(r.session.me), [x, z] = q ? [q.x, q.z] : START[game].map((v) => (team === 2 ? -v : v)); r.me = { x: gx + x, z: gz + z, face: Math.atan2(mx, mz), held: 9 }; r.yaw = back; backBtn.textContent = r.kind === 'board' ? 'Ngồi vào bàn' : 'Về chỗ'; backBtn.hidden = false; $('#play').classList.add('about'); }
     const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight'), p = roam({ ...r.me, sprint, hop: r.hop }, mx, mz, dt, r.t, game), top = topSpeed(p); r.hop = false; p.vel = { x: p.vx * top, z: p.vz * top }; p.speed = Math.hypot(p.vel.x, p.vel.z);
     p.held = r.yaw === was ? r.me.held + dt : 0; p.yaw = r.yaw; r.me = p; if (p.speed > 0.3 && p.air == null && (r.stepT = (r.stepT || 0) - dt) <= 0) { sound('step', 0.25); r.stepT = sprint ? 0.26 : 0.36; }
     hear(r, r.yard.greet(p));
