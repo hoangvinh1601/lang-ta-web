@@ -124,10 +124,11 @@ export function createVillageView(place) {
       if (!g.visible) continue;
       g.position.set(q.x, groundY(q.x, q.z), q.z); const G = gestures.get(n.id), does = G && t < G.until && !(moving && (n.buffalo || n.bicycle)) ? G : null, to = Math.atan2(x - q.x, z - q.z);
       if (G && !does) gestures.delete(n.id);
-      g.rotation.y = does ? to : !moving && !busy && Math.hypot(x - q.x, z - q.z) < 6 ? to : q.face;
-      const aside = does?.act === 'dodge' ? Math.sin((t - G.from) / 0.8 * Math.PI) * 0.45 : 0; c.position.x = aside * 0.5; c.position.z = -aside; // away from you
+      const turn = does || (!moving && !busy && Math.hypot(x - q.x, z - q.z) < 6) ? to - q.face : 0, whole = n.paper || n.fishing; // to you; what they hold goes with them, what stands by them (a pot on its stones, a bicycle, the baskets) stays
+      g.rotation.y = q.face + (whole ? turn : 0); c.rotation.y = whole ? 0 : turn;
+      const aside = does?.act === 'dodge' && !n.paper ? Math.sin((t - G.from) / 0.8 * Math.PI) * 0.45 : 0, sn = Math.sin(c.rotation.y), cs = Math.cos(c.rotation.y); c.position.x = aside * (0.5 * cs - sn); c.position.z = -aside * (0.5 * sn + cs); // away from you
       if (does) g.userData.anim?.(t, false); // what is in the hands is put down meanwhile
-      animateChibi(c, t, false, does ? (does.act === 'dodge' ? 'jump' : does.act) : npcMove(n, moving, busy), !does && moving ? n.move.speed || 1 : 0);
+      animateChibi(c, t, false, does && !n.paper ? (does.act === 'dodge' ? 'jump' : does.act) : npcMove(n, moving, busy), !does && moving ? n.move.speed || 1 : 0);
       if (!does) g.userData.anim?.(t, busy);
     }
   }
@@ -356,7 +357,7 @@ function buildSpots(scene) {
 
 // What each villager's body does: the motion-capture moves (walk, carry a pole, fish, kneel at the wheel, chat…)
 export function npcMove(n, moving, busy) {
-  if (n.bicycle) return 'sit';
+  if (n.bicycle) return busy ? 'sit' : 'idle';
   if (moving) return n.carryPole ? 'carry' : n.buffalo ? 'push' : (n.move?.speed || 1) > 2 ? 'run' : 'walk';
   if (n.paper) return 'sit';
   if (n.fishing || n.kite) return 'fish';
