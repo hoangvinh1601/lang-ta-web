@@ -2,7 +2,7 @@ import { openSettings } from './settings.js';
 import { progress } from '../game/daily.js';
 // First screen: walk around the village, talk to villagers, Tí Lém opens Caro.
 import { createVillageView } from '../render/village3d.js';
-import { NPCS, PROPS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, walk, topSpeed, nearestNpc, activity, SPOTS, SPOT_RANGE, GREEN } from '../game/village.js';
+import { NPCS, PROPS, SPAWN, ANNOUNCEMENTS, LOA, npcPos, walk, topSpeed, nearestNpc, activity, SPOTS, SPOT_RANGE } from '../game/village.js';
 import { drawMinimap } from '../render/minimap.js';
 import { keys, onKey, makeStick, steer, dragToTurn } from './input.js';
 import { GAMES } from '../core/modes.js';
@@ -278,7 +278,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     pause() { running = false; cancelAnimationFrame(frame); root.hidden = true; },
     // false while a menu covers the village: it keeps living but ignores the player's keys
     setActive(on) { active = on; if (!on) { s.moving = false; race(false); soon.clear(); jobs.drop(); } },
-    setAvatar: (av) => view.setAvatar(av), yard: (where, game) => view.lend(where, GREEN[game]),
+    setAvatar: (av) => view.setAvatar(av), yard: (where, game) => view.lend(where, game),
     matchDone: (won) => { paid(matchDone(life, won)); after('won', 0.6, () => { R.quiet = 0; s.happen(won ? 'won' : 'lost'); }); },
     hasOaqSet: () => hasOaqSet(life), oaqNeed: need, say,
   };

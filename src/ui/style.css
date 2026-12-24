@@ -54,7 +54,7 @@ summary { font-weight: 800; cursor: pointer; }
 .result table { width: 100%; border-collapse: collapse; }
 .result td { padding: 2px 4px; text-align: left; }
 .toast { pointer-events: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: min(92vw, 30em); box-sizing: border-box; background: var(--ink); color: #fff; padding: .5em 1em; border-radius: 12px; z-index: 9; }
-.classic .stick, .classic #cam, .classic #drop, .classic #mini { display: none; }
+.classic:not(.large) .stick, .classic #cam, .classic #drop, .classic #mini { display: none; }
 .classic { background: var(--paper); }
 #village { position: absolute; inset: 0; }
 #village .blink { position: absolute; inset: 0; background: #2b1d13; opacity: 0; pointer-events: none; } /* on a threshold (game/door.js) */
@@ -116,6 +116,8 @@ kbd { font: inherit; } .touch kbd { display: none !important; }
 .swing b { position: absolute; top: 2px; bottom: 2px; width: 6px; margin-left: -3px; background: #eb4b3d; border-radius: 3px; }
 .act-row { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(420px, 90vw); z-index: 4; }
 @media (max-height: 480px) and (min-width: 640px) { .act-row { left: auto; right: max(12px, env(safe-area-inset-right)); transform: none; width: min(340px, 44vw); } }
+.large .act-row { left: auto; right: max(16px, env(safe-area-inset-right)); transform: none; width: auto; align-items: end; } .large .swing, .large:has(#seat-btn:not([hidden])) #act-btn { display: none; }
+@media (orientation: portrait) { .large:has(#result:not([hidden])) .stick { bottom: auto; top: 34%; } }
 .act-row .swing { width: 100%; } .play:has(#result:not([hidden])) .act-row { display: none; }
 .act-row #act-btn { font-size: 1.6em; padding: .5em 2.4em; }
 #act-btn.now { background: #7cdb5a; transform: scale(1.08); }

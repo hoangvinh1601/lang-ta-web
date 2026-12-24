@@ -19,8 +19,15 @@ export function createActionView(yard, game, avatar) {
     if (!people.has(p.id)) { const c = chibi(p.id === me && avatar ? { ...inTeam(avatar, SHIRT[p.team]), ring: 0xffd54a } : { outfit: 'ba-ba', shirt: SHIRT[p.team], hat: 'none' }); scene.add(c); people.set(p.id, c); }
     return people.get(p.id);
   };
+  // Where the game wants somebody: they walk over there, and once there do what it says. more: a last touch to the pose.
+  const want = (c, x, y, z, turn, act = null, more = null, lean = 0) => { c.userData.want = { x, y, z, turn, act, more, lean }; };
+  function goThere(c, dt) {
+    const w = c.userData.want, dx = w.x - c.position.x, dz = w.z - c.position.z, d = Math.hypot(dx, dz), near = !c.userData.came || d < 0.35 && !(c.userData.far && d > 0.08);
+    if (near) { c.userData.came = true; c.userData.far = false; c.position.set(w.x, w.y, w.z); c.rotation.set(0, w.turn, 0); if (w.lean) c.rotateX(-w.lean); animateChibi(c, t, false, w.act); w.more?.(); return; }
+    const k = Math.min(1, 6 * dt / d); c.userData.far = true; c.position.x += dx * k; c.position.z += dz * k; c.position.y = 0; c.rotation.set(0, Math.atan2(dx, dz), 0); animateChibi(c, t, true, null, 6);
+  }
   const from = new THREE.Vector3(), to = new THREE.Vector3(), p = new THREE.Vector3(), corners = [0, 1, 2, 3].map(() => new THREE.Vector3()); let t = 0, mid = null, half = 0;
-  const scene3 = game === 'keo-co' ? tug(scene) : game === 'nem-con' ? toss(scene) : rope(scene, people);
+  const scene3 = game === 'keo-co' ? tug(scene, want) : game === 'nem-con' ? toss(scene, want) : rope(scene, people, want);
   if (scene3.top) corners.push(new THREE.Vector3(...scene3.top));
   // The camera looks at the middle of everyone the game has put out here, and stands far enough back for all of them, from the
   // brim of the hat to the feet, however they lean. Room once needed is kept, so the picture never pumps in and out.
@@ -32,20 +39,22 @@ export function createActionView(yard, game, avatar) {
   }
   return {
     view,
-    draw(s, me, dt) {
+    where: (me) => people.get(me)?.position,
+    draw(s, me, dt, about = null) { // about: you walk round the yard just now (game/yard.js)
       t += dt;
-      scene3.update(s, me, t, person);
+      scene3.update(s, me, t, person); const mine = people.get(me); for (const c of people.values()) if (!(about && c === mine)) goThere(c, dt);
+      if (about) { mine.userData.far = true; yard.stroll(about, dt, mine); yard.follow(0, 0, dt); yard.render(); return; } if (mine) mine.visible = true;
       const a = view.yaw; gather(dt); from.set(mid + Math.sin(a) * scene3.dist, scene3.height, Math.cos(a) * scene3.dist + scene3.z); to.set(mid, scene3.look, scene3.z - 2);
       yard.aim(from, to, corners);
       yard.follow(0, 0, dt); yard.render();
     },
-    clear: yard.clear, resize: yard.resize, dispose: yard.dispose,
+    back: yard.back, clear: yard.clear, resize: yard.resize, dispose: yard.dispose,
   };
 }
 
 // Kéo co: two lines facing each other along x leaning back harder as the rope tightens; the straw
 // rope sags between the two front pullers when nobody heaves. Digging in crouches, a slip sits you down.
-function tug(scene) {
+function tug(scene, want) {
   const SEGS = 28, segs = [];
   for (let i = 0; i < SEGS; i++) { const m = part(new THREE.CylinderGeometry(0.06, 0.06, 1, 6), 0xd9b05a, 0, 1, 0); scene.add(m); segs.push(m); }
   const ribbon = part(new THREE.BoxGeometry(0.18, 0.55, 0.18), 0xeb4b3d, 0, 0.75, 0); scene.add(ribbon);
@@ -58,10 +67,8 @@ function tug(scene) {
       for (const p of s.players) {
         const k = side[p.team]++, dir = p.team === 1 ? -1 : 1, c = person(p, me), st = S.p?.[p.id] || {};
         const lean = 0.12 + ten * 0.4 + (st.brace ? 0.25 : 0) + (st.slip > 0 ? 0.6 : 0);
-        c.position.set(S.rope + dir * (1.7 + k * 1.25), st.slip > 0 ? -0.25 : st.brace ? -0.08 : 0, 0);
-        c.rotation.set(0, dir < 0 ? Math.PI / 2 : -Math.PI / 2, 0); c.rotateX(-lean);
-        if (k === 0) hands[p.team] = c.position.x - dir * 0.35;
-        animateChibi(c, t, false, 'holding-both');
+        want(c, S.rope + dir * (1.7 + k * 1.25), st.slip > 0 ? -0.25 : st.brace ? -0.08 : 0, 0, dir < 0 ? Math.PI / 2 : -Math.PI / 2, 'holding-both', null, lean);
+        if (k === 0) hands[p.team] = S.rope + dir * 1.35;
       }
       const a = hands[1] ?? S.rope - 1.4, b = hands[2] ?? S.rope + 1.4, sag = 0.45 + (0.04 - 0.45) * ten, pts = [];
       for (let i = 0; i <= SEGS; i++) {
@@ -81,7 +88,7 @@ function tug(scene) {
 }
 
 // Ném còn: a tall bamboo pole with the ring on top; the thrower steps up, the còn flies.
-function toss(scene) {
+function toss(scene, want) {
   const R = ACTION['nem-con'];
   const pole = part(new THREE.CylinderGeometry(0.12, 0.16, R.H + 1.5, 10), 0x9bc25a, 0, (R.H + 1.5) / 2, -R.D); pole.userData.still = true; scene.add(pole);
   const ring = part(new THREE.TorusGeometry(0.55, 0.06, 8, 28), 0xeb4b3d, 0, R.H, -R.D + 0.15); scene.add(ring);
@@ -96,8 +103,7 @@ function toss(scene) {
       for (const p of s.players) {
         const c = person(p, me), up = p.id === s.current;
         const x = p.team === 1 ? -1.5 - k1++ * 1.4 : 1.5 + k2++ * 1.4;
-        c.position.set(up ? 0 : x, 0, up ? 0 : 1.5); c.rotation.y = Math.PI; animateChibi(c, t, false);
-        if (up) c.userData.arms[1].rotation.x = s.s.ball ? -2.5 : -0.4 + Math.sin(t * 4) * 0.3;
+        want(c, up ? 0 : x, 0, up ? 0 : 1.5, Math.PI, null, up ? () => { c.userData.arms[1].rotation.x = s.s.ball ? -2.5 : -0.4 + Math.sin(t * 4) * 0.3; } : null);
       }
       const b = s.s.ball; ball.visible = shade.visible = !!b;
       if (b) { // follow the same arc the rules used, then fall
@@ -110,7 +116,7 @@ function toss(scene) {
 }
 
 // Nhảy dây: two holders turn a rope as long as the row of players needs; everyone still in jumps between them.
-function rope(scene, people) {
+function rope(scene, people, want) {
   const holders = [-1, 1].map((side) => { const h = chibi({ outfit: 'ba-ba', shirt: 0x8e5aa8, hat: 'la' }); h.rotation.y = -side * Math.PI / 2; scene.add(h); people.set(side, h); return h; });
   const arc = part(new THREE.TorusGeometry(5.2, 0.06, 6, 48, Math.PI), 0xff6b3d, 0, 1.4, 0); arc.scale.set(1, 0.25, 0.25); scene.add(arc); // sweeps from overhead to just above the ground
   const shade = shadeOf(arc, scene);
@@ -118,16 +124,15 @@ function rope(scene, people) {
     dist: 11, height: 5, look: 1, z: 0,
     update(s, me, t, person) {
       arc.rotation.x = shade.rotation.x = (s.s.phase % 1) * Math.PI * 2 + Math.PI; // bottom of the swing at whole phases
-      const reach = 2.2 + 0.45 * s.players.length; arc.scale.x = shade.scale.x = (reach - 0.3) / 5.2; holders.forEach((h, i) => { h.position.x = i ? reach : -reach; });
-      for (const h of holders) { animateChibi(h, t, false); h.userData.arms[1].rotation.x = Math.sin(s.s.phase * Math.PI * 2) * 0.9; }
+      const reach = 2.2 + 0.45 * s.players.length; arc.scale.x = shade.scale.x = (reach - 0.3) / 5.2; holders.forEach((h, i) => want(h, i ? reach : -reach, 0, 0, i ? -Math.PI / 2 : Math.PI / 2, null, () => { h.userData.arms[1].rotation.x = Math.sin(s.s.phase * Math.PI * 2) * 0.9; }));
+      
       let o = 0;
       const live = s.players.filter((p) => !s.s.out[p.id]);
       for (const p of s.players) {
         const c = person(p, me), out = s.s.out[p.id];
-        if (out) { c.position.set((o++ - (s.players.length - live.length - 1) / 2) * 1.2, 0, -3); c.rotation.y = 0; continue; } // watching from behind the rope
+        if (out) { want(c, (o++ - (s.players.length - live.length - 1) / 2) * 1.2, 0, -3, 0, 'clap'); continue; } // watching from behind the rope
         const i = live.indexOf(p);
-        c.position.set((i - (live.length - 1) / 2) * 1.2, s.s.air[p.id] > 0 ? Math.sin(s.s.air[p.id] / JUMP * Math.PI) * 0.9 : 0, 0); c.rotation.y = 0;
-        animateChibi(c, t, false);
+        const air = s.s.air[p.id] > 0; want(c, (i - (live.length - 1) / 2) * 1.2, air ? Math.sin(s.s.air[p.id] / JUMP * Math.PI) * 0.9 : 0, 0, 0, air ? 'jump' : null);
       }
     },
   };

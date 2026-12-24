@@ -2,8 +2,11 @@
 import { STYLES, TEAMS, ITEMS, GAMES } from '../core/modes.js';
 import { drawBoard } from '../render/board2d.js';
 import { createFlatBoard } from './flat-board.js';
-import { HOW_TO } from './how-to.js';
-import { makeStick, steer, dragToTurn, onKey } from './input.js';
+import { HOW_TO, ABOUT } from './how-to.js';
+import { makeStick, steer, dragToTurn, onKey, keys } from './input.js';
+import { atLarge, roam, watch, START } from '../game/yard.js';
+import { GREEN, topSpeed } from '../game/village.js';
+import { sound } from './sound.js';
 import { dot, resultHtml } from './result.js';
 import { $, escapeHtml } from './dom.js';
 
@@ -11,7 +14,7 @@ const itemName = (id) => ITEMS.find((i) => i.id === id)?.name || '';
 
 // onStop(): back to the village. onDone(won): a match was played to its end. yard(place, game): a spot in the village to play on.
 export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
-  const stick = makeStick($('#stick')), actBtn = $('#act-btn'), howto = $('#howto');
+  const stick = makeStick($('#stick')), actBtn = $('#act-btn'), backBtn = $('#seat-btn'), howto = $('#howto'), shout = $('#shout');
   let run = null, place = $('#view');
 
   // again(): starts the same match once more; left out for an online room.
@@ -19,26 +22,29 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
     stop();
     const { game, style, boardSize } = session.config, action = !!GAMES[game].action;
     const kind = action ? 'action' : GAMES[game].arena && STYLES[style].arena ? 'arena' : game !== 'caro' && view3d ? 'board' : 'flat';
-    const mine = run = { session, kind, again, view: null, tug: null, intro: action && !session.room, last: 0, frame: 0, shown: false, power: 0, powerT: 0 };
+    const mine = run = { session, kind, again, view: null, tug: null, intro: action && !session.room, last: 0, frame: 0, shown: false, power: 0, powerT: 0, seen: {}, yard: null, me: null, yaw: 0, said: null, quiet: 0, t: 0 };
     onStart();
     $('#result').hidden = true;
     $('#play').classList.toggle('classic', kind !== 'arena');
     $('#shove').hidden = kind !== 'arena' || style !== 'team';
     $('#power').hidden = game !== 'nem-con';
     actBtn.hidden = !action; actBtn.disabled = false; actBtn.textContent = HOW_TO[game].button || '';
-    showHowTo(game);
+    showHowTo(game); shout.hidden = true; free(false);
     // the 3D views load when first needed
     const view = kind === 'action' ? (await import('../render/action3d.js')).createActionView
       : kind === 'board' ? (await import('../render/board3d.js')).createBoard3D
       : kind === 'arena' ? (await import('../render/arena3d.js')).createArenaView : null;
     const hud = game === 'keo-co' ? (await import('./tug-hud.js')).createTugHud : null;
     if (run !== mine) return; // left while it was loading
-    run.view = kind === 'action' ? view(yard(place, game), game, avatar())
-      : kind === 'board' ? view(yard(place, game), place, game, { onMove: (m) => session.play(m), myTurn: () => !mine.view?.busy() })
+    if (kind === 'action' || kind === 'board') run.yard = yard(place, game);
+    run.view = kind === 'action' ? view(run.yard, game, avatar())
+      : kind === 'board' ? view(run.yard, place, game, { onMove: (m) => session.play(m), myTurn: () => !mine.me && !mine.view?.busy() })
       : kind === 'arena' ? view(place, boardSize, avatar())
       : createFlatBoard(place, { onMove: (m) => session.play(m), onCell: (c) => session.place(c) });
     if (hud) run.tug = hud($('#play'), session);
-    if (run.view.view) dragToTurn(place, () => mine.view.view, () => {});
+    if (kind === 'arena') run.yard = run.view; // it has people round its field too
+    run.yard?.hear(sound);
+    if (kind !== 'flat') dragToTurn(place, () => (mine.me ? mine : mine.view.view), () => {});
     resize();
     run.frame = requestAnimationFrame(tick);
   }
@@ -64,6 +70,24 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
   }
   addEventListener('resize', resize);
 
+  // ---------- The people round the yard, and you among them (game/yard.js) ----------
+  // Whenever the game does not need you, you may walk about: set off, and the picture follows you; back in your place it shows the game.
+  const free = (on) => { if (run) run.free = on; $('#play').classList.toggle('large', on); }, home = () => { if (run?.me) { run.me = null; run.view.back(); } };
+  function about(r, s, dt) {
+    const ok = (r.kind === 'action' || r.kind === 'board') && !r.intro && atLarge(s, r.session.me); free(ok); backBtn.hidden = !r.me; if (!ok) return home();
+    const team = s.players.find((p) => p.id === r.session.me)?.team, back = r.kind === 'board' && team === 2 ? 0 : Math.PI + (r.view.view?.yaw || 0), was = r.yaw, [mx, mz] = steer(r.me ? r : { yaw: back }, stick, r.me ? dt : 0), game = s.game, [gx, gz] = GREEN[game];
+    if (!r.me) { if (Math.hypot(mx, mz) < 0.3) return; const q = r.view.where?.(r.session.me), [x, z] = q ? [q.x, q.z] : START[game].map((v) => (team === 2 ? -v : v)); r.me = { x: gx + x, z: gz + z, face: Math.atan2(mx, mz), held: 9 }; r.yaw = back; backBtn.textContent = r.kind === 'board' ? 'Ngồi vào bàn' : 'Về chỗ'; }
+    const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight'), p = roam({ ...r.me, sprint, hop: r.hop }, mx, mz, dt, r.t, game), top = topSpeed(p); r.hop = false; p.vel = { x: p.vx * top, z: p.vz * top }; p.speed = Math.hypot(p.vel.x, p.vel.z);
+    p.held = r.yaw === was ? r.me.held + dt : 0; p.yaw = r.yaw; r.me = p; if (p.speed > 0.3 && p.air == null && (r.stepT = (r.stepT || 0) - dt) <= 0) { sound('step', 0.25); r.stepT = sprint ? 0.26 : 0.36; }
+    hear(r, r.yard.greet(p));
+  }
+  function hear(r, said, loud = false) { if (!said || (!loud && r.t < r.quiet)) return; r.said = { ...said, until: r.t + 2.4 }; r.quiet = r.t + 3.2; shout.textContent = said.text; }
+  function crowd(r, s, dt) {
+    r.t += dt; if (!r.yard) return; if (!r.view.busy?.() && !r.intro) for (const [what, team] of watch(r.seen, s)) hear(r, r.yard.cheer(what, team), what === 'won');
+    const at = r.said && r.t < r.said.until ? r.yard.words(r.said.who) : null; shout.hidden = !at?.visible; if (shout.hidden) return;
+    const half = shout.offsetWidth / 2 + 6, low = $('#play .hud').offsetHeight + shout.offsetHeight + 16; shout.style.transform = `translate(${Math.max(half, Math.min(innerWidth - half, at.x))}px, ${Math.max(low, at.y)}px) translate(-50%, -100%)`;
+  }
+
   // How to play: a card before each real-time game. A local match waits for Bắt đầu; an online room can't be paused.
   function showHowTo(game) {
     const { steps } = HOW_TO[game];
@@ -87,7 +111,8 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
         r.session.move(...steer(r.view.view, stick, dt));
         r.view.draw(s, r.session.me, dt);
         drawBoard($('#mini').getContext('2d'), s, 150, { me: r.session.me, mini: true });
-      } else r.view.draw(s, r.kind === 'action' ? r.session.me : me?.team, dt);
+      } else { about(r, s, dt); r.view.draw(s, r.kind === 'action' ? r.session.me : me?.team, dt, r.me); }
+      crowd(r, s, dt);
       if (r.kind === 'action') actionHud(r, s, me, dt); else turnHud(r, s, me);
       if (s.over && !r.shown && !r.view.busy?.()) { r.shown = true; result(r, s, me); }
     }
@@ -105,9 +130,10 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
   const put = () => { if (run?.kind === 'arena') run.session.place(); };
   const shove = () => { if (run?.kind === 'arena') run.session.shove(); }; // team play: knock the piece out of an opponent's hands
   const turnView = () => { const v = run?.kind === 'arena' && run.view?.view; if (v) v.firstPerson = !v.firstPerson; };
-  actBtn.onclick = act; $('#drop').onclick = put; $('#shove').onclick = shove; $('#cam').onclick = turnView; $('#quit').onclick = stop;
+  actBtn.onclick = act; $('#drop').onclick = put; $('#shove').onclick = shove; $('#cam').onclick = turnView; $('#quit').onclick = stop; backBtn.onclick = home;
   onKey((e) => {
     if (!run) return;
+    if (run.me) { if (e.code === 'Space') { e.preventDefault(); run.hop = !e.repeat; } if (e.code === 'Enter') { e.preventDefault(); home(); } return; } // on your feet: jump, or back to your place
     if (e.code === 'Space' && run.kind !== 'flat') { e.preventDefault(); act(); put(); }
     if (e.code === 'KeyF') shove();
     if (e.code === 'KeyV') turnView();
@@ -130,7 +156,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
     }
     const clock = s.s.pause > 0 ? ` · mini game còn ${Math.ceil(s.s.pause)}s` : left ? ` · còn ${Math.max(0, Math.ceil(left))}s` : '';
     $('#turn').innerHTML = s.over ? '' : info + clock;
-    $('#carry').textContent = HOW_TO[s.game].hint;
+    $('#carry').innerHTML = r.me ? ABOUT.on : r.free ? ABOUT.off : HOW_TO[s.game].hint;
   }
 
   function turnHud(r, s, me) {
@@ -139,7 +165,8 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
     const mine = who ? who.id === me?.id : me?.team === s.turn;
     $('#turn').innerHTML = s.over ? '' : busy && r.kind === 'flat' ? 'Đang xem lại nước vừa đi'
       : `${dot(s.turn)}Lượt đội ${TEAMS[s.turn].name}${who && !mine ? `: ${escapeHtml(who.name)}` : ''}${mine ? ' (bạn)' : ''}${s.turnLeft ? ` · ${Math.ceil(s.turnLeft)}s` : ''}`;
-    $('#carry').textContent = !me ? '' : r.kind === 'arena' ? (me.carry ? `Đang cầm: ${itemName(me.carry)}` : `Đi tìm đồ màu ${TEAMS[me.team].name}`)
+    if (r.me || (r.free && !mine && !busy)) $('#carry').innerHTML = r.me ? ABOUT.on : ABOUT.off;
+    else $('#carry').textContent = !me ? '' : r.kind === 'arena' ? (me.carry ? `Đang cầm: ${itemName(me.carry)}` : `Đi tìm đồ màu ${TEAMS[me.team].name}`)
       : r.kind === 'board' ? (busy ? 'Đối thủ đang đi, chạm để xem nhanh' : how.hint3d) : busy ? 'Đang rải… chạm để xem nhanh' : how.hint;
   }
 

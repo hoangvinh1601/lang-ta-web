@@ -8,7 +8,9 @@ import { chibi, animateChibi, inHand, wear, clothes, buffalo, dog, animateBuffal
 import { flatness, stepDuck, stepDog, PONDS } from '../game/react.js';
 import { ACTS, TUFT, pose, pace as along } from '../game/acts.js';
 import { hold } from './tools3d.js';
-import { NPCS, PROPS, settle as build, furnish, groundY, groundLie, npcPos, activity, isMoving, SPOTS, TALK_RANGE } from '../game/village.js';
+import { createCrowd } from './crowd.js';
+import { STANDS, fansFor } from '../game/yard.js';
+import { NPCS, PROPS, settle as build, furnish, groundY, groundLie, npcPos, activity, isMoving, SPOTS, TALK_RANGE, GREEN } from '../game/village.js';
 import { follow, openWalls, VIEW, raise } from '../game/camera.js';
 import { newDoor, stepDoor, facing } from '../game/door.js';
 import { CROPS, placed } from '../game/life.js';
@@ -201,16 +203,24 @@ export function createVillageView(place) {
     const far = [18, 24, 38, 44][stage.level()]; for (const m of live.small) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < far; }
   }
 
-  // A game played out here, at (x, z): what it puts in `scene` stands on the ground round that spot, and the village goes on
-  // about it without you. Nobody
-  // stands between you and the game. The rest is what a stage of its own has (models.js), so a game never knows the difference.
-  function lend(where, [x, z]) {
+  // A game played out here, on its green: what it puts in `scene` stands on the ground round that spot, some villagers come over
+  // to cheer, and the village goes on about it. Nobody stands between you and the game. stroll: you walk about meanwhile
+  // (game/yard.js). The rest is what a stage of its own has (models.js), so a game never knows the difference.
+  function lend(where, game) {
+    const [x, z] = GREEN[game], ids = fansFor(game), look = {}; let about = false;
     const here = new THREE.Group(), eye = new THREE.PerspectiveCamera(50, 1, 0.1, 170), inside = door.room; let t = now;
-    here.position.set(x, 0, z); here.add(eye); if (inside) put(null); scene.add(here); stage.hang(where); stage.redoShadows();
+    here.position.set(x, 0, z); here.add(eye); if (inside) put(null); scene.add(here); stage.hang(where); stage.redoShadows(); const crowd = createCrowd(here, ids, STANDS[game]);
     const yours = [player, mount, gems, rings, ...[...plots.values()].map((p) => p.mark).filter(Boolean)]; for (const o of yours) o.visible = false;
     return {
       scene: here, camera: eye, aim: (...a) => aim(eye, ...a), clear: (...sides) => clear(eye, ...size, ...sides),
-      follow(_x, _z, dt) { WIND.value = t += dt; folk(t, x, z); beasts(t, dt, { x, z, wet: true }); eye.getWorldPosition(v); const free = v.distanceTo(here.position) - 1; for (const g of npcs.values()) if (v.distanceTo(g.position) < free) g.visible = false; tickHerd(t); show(x, z); stage.follow(x, z, dt); },
+      follow(_x, _z, dt) { WIND.value = t += dt; folk(t, x, z); for (const id of ids) npcs.get(id).visible = false; crowd.update(dt, [4, 6, 9, 9][stage.level()]); beasts(t, dt, { x, z, wet: true }); eye.getWorldPosition(v); const free = v.distanceTo(here.position) - 1; for (const g of npcs.values()) if (v.distanceTo(g.position) < free) g.visible = false; tickHerd(t); show(x, z); stage.follow(x, z, dt); if (!about) player.visible = false; about = false; },
+      cheer: crowd.cheer, hear: crowd.hear, greet: (p) => crowd.greet(p.x - x, p.z - z), words(who) { v.copy(crowd.place(who)).project(eye); return { x: (v.x + 1) / 2 * size[0], y: (1 - v.y) / 2 * size[1], visible: v.z < 1 && Math.abs(v.x) < 1 }; },
+      // You, off the game for a while: p is where you are in the village (yard.js roam), c the body the game gave you, else your own
+      stroll(p, dt, c = player) {
+        const off = c.parent === here ? [x, z] : [0, 0], y = p.air ?? groundY(p.x, p.z); about = true; if (look.d === undefined) cam.face = p.face; cam.face += angleDiff(p.face, cam.face) * Math.min(1, dt * 12);
+        c.position.set(p.x - off[0], y, p.z - off[1]); c.rotation.set(0, cam.face, 0); animateChibi(c, t, p.speed > 0.3, p.air != null ? 'jump' : null, p.speed);
+        follow(look, { x: p.x, y, z: p.z }, p.yaw, dt, { vel: p.vel, held: p.held, wide: eye.aspect }); eye.position.set(look.x - x, look.y, look.z - z); eye.lookAt(look.tx, look.ty, look.tz); c.visible = !look.close;
+      }, back() { look.d = undefined; },
       render: () => stage.render(eye), resize(w, h) { eye.aspect = w / h; eye.updateProjectionMatrix(); resize(w, h); },
       dispose() { giveBack(here); for (const o of yours) o.visible = true; if (inside) put(inside); stage.hang(); stage.redoShadows(); },
     };
