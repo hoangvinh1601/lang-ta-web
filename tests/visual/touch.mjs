@@ -15,7 +15,7 @@ await page.click('#enter'); await run(0.5);
 const bed = PATCHES.find((p) => p.kind === 'bed'), rice = PATCHES.find((p) => p.kind === 'rice');
 for (const [name, x, z, yaw, secs] of [['luong-rau', bed.x, bed.z - 2.6, 0, 0.9], ['ruong-lua', rice.x, rice.z, 0.3, 0.6]]) {
   await page.evaluate(([x, z, yaw]) => { const { s, view } = langta; s.player = { ...s.player, x, z, vx: 0, vz: 0, face: yaw }; view.view.yaw = yaw; __step(60, 1); }, [x, z, yaw]);
-  await hold('w', secs); await page.keyboard.up('w'); await run(0.5); await snap(name); await run(1); await snap(name + '-sau-1-giay');
+  await hold('w', secs); await page.keyboard.up('w'); await run(0.3); await snap(name); await run(1); await snap(name + '-sau-1-giay'); await run(8);
 }
 const names = ['caro', 'o-an-quan', 'co-ganh', 'nhay-day', 'keo-co', 'nem-con'];
 for (let i = 0; i < names.length; i++) {

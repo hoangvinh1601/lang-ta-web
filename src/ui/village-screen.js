@@ -121,7 +121,9 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   // Something happened to you, or because of you: whoever answers (game/react.js) says so and does so.
   s.happen = (what, more, to = null) => {
     const p = s.player; for (const a of answer(R, what, { x: p.x, z: p.z, of: more }, s.t, Math.random, to)) {
-      if (a.id) view.gesture(a.id, a.act); if (a.say) { if (a.id) say(a.id, a.say, 3); else { const P = PROPS[a.house]; say('nha', a.say, 3, { x: P.x + Math.sin(P.rot || 0) * 2.5, z: P.z + Math.cos(P.rot || 0) * 2.5, y: 2.6 }); } }
+      if (a.id) view.gesture(a.id, a.act); if (!a.say) continue;
+      const n = a.id && NPCS.find((q) => q.id === a.id), P = PROPS[a.house], from = n ? { ...npcPos(n, s.t), y: 2.9 } : { x: P.x + Math.sin(P.rot || 0) * 2.5, z: P.z + Math.cos(P.rot || 0) * 2.5, y: 2.6 }, edge = view.edge(from.x, from.y, from.z); // somebody behind you is heard all the same, and named
+      if (edge) say('goi', `${n ? n.name : 'Chủ nhà'}: ${a.say}`, 3, edge); else if (n) say(a.id, a.say, 3); else say('nha', a.say, 3, from);
     }
   };
   s.heard = (kind, a) => { sound(ANIMALS[kind].sound, 0.5); if (ANIMALS[kind].say) say('vat', ANIMALS[kind].say, 1.6, { x: a.x, z: a.z, y: 1.5 }); };

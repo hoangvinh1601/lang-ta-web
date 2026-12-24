@@ -245,7 +245,13 @@ export function createVillageView(place) {
   // The angle the camera found by itself becomes yours: when you set off, or take the view in hand, nothing jumps.
   function settle() { const o = eye.off || 0; view.yaw += o; cam.yaw += o; if (eye.last !== undefined) { eye.last += o; eye.off = eye.offV = 0; eye.aim = [0, eye.aim[1], eye.aim[2]]; } }
 
-  return { opened, settle, draw, lend, resize, dispose: stage.dispose, view, door, screenPos, pickNpc, setAvatar, updatePlots, setTargets, gems, setHome, setDecor, gesture, knock, splash: (x, z) => { for (const k of [0.9, 1.5, 2.1]) rings.from(x, z, k); }, shake: (k) => { cam.shake = k; } };
+  // Words for you from somebody out of the picture: a place at its edge, on their side. Null when they are in it.
+  function edge(x, y, z) {
+    if (room || screenPos(x, y, z).visible) return null;
+    const side = v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse).x < 0 ? -1 : 1, eye = camera.getWorldPosition(new THREE.Vector3()); v.set(side, 0.35, 0.5).unproject(camera).sub(eye).normalize().multiplyScalar(8).add(eye); return { x: v.x, y: v.y, z: v.z };
+  }
+
+  return { opened, settle, edge, draw, lend, resize, dispose: stage.dispose, view, door, screenPos, pickNpc, setAvatar, updatePlots, setTargets, gems, setHome, setDecor, gesture, knock, splash: (x, z) => { for (const k of [0.9, 1.5, 2.1]) rings.from(x, z, k); }, shake: (k) => { cam.shake = k; } };
 }
 
 const AHEAD = 3.7; // the buffalo's middle, this far before the hands on the plough
