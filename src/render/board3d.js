@@ -209,7 +209,7 @@ function oaqBoard(scene) {
     for (const t of [1, 2]) scores[t].set(b.score[t]);
   }
   const square = (i, col, size = 0.85) => { const p = pitPos(i); glow.add(p.x + (OAQ.isQuan(i) ? (i ? 0.45 : -0.45) : 0), TOP + 0.1, p.z, col, size); };
-  const nextStep = () => play?.log[play.k];
+  const nextStep = () => play?.log?.[play.k]; // no steps yet while you choose the way
   function advance(ctx) { // a step of your move is done: show the board after it, go on, or finish
     const e = nextStep(); shown = e.s; lay(shown); play.k++;
     if (e.k === 'eat') ctx.shake.k = 0.8;

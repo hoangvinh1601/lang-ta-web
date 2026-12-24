@@ -230,6 +230,10 @@ check('bàn 3D: đầu ngón tay ở đúng chỗ đang trỏ', {}, async (g) =>
   await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Cờ gánh")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.until(() => document.querySelector('#turn').innerText);
   for (const [x, y] of [[640, 400], [470, 330], [820, 560]]) { await g.page.mouse.move(x, y); await g.run(1); const { tip } = await seen(g), off = Math.hypot(tip[0] - x, tip[1] - y); if (off > 25) throw new Error(`trỏ ${x},${y} mà ngón tay ở ${tip}`); }
 });
+check('ô ăn quan: đã bốc sỏi mà bấm nữa thì vẫn đợi bạn chọn hướng', {}, async (g) => {
+  await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Ô ăn quan")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.until(() => document.querySelector('#turn').innerText); await g.run(1);
+  for (let i = 0; i < 3; i++) { await g.page.mouse.click(640, 415); await g.run(0.3); } is(g.errors, [], 'lỗi trên trang');
+});
 // a second window of the same browser, open on the same page
 async function second(g) {
   const b = await g.page.context().newPage(); await b.route('**/favicon.ico', (r) => r.fulfill({ status: 204 })); await b.addInitScript(ownClock); await b.addInitScript(() => Math.random()); await b.goto(g.page.url());
