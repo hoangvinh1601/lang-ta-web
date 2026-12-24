@@ -44,7 +44,6 @@ summary { font-weight: 800; cursor: pointer; }
 .chip:empty { display: none; }
 .dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; margin-right: .3em; vertical-align: -1px; border: 2px solid var(--ink); }
 #mini { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; width: 150px; height: 150px; border: 3px solid var(--ink); border-radius: 14px; background: #fff8; }
-#stroll-btn { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; max-width: 150px; } /* where the map is in Caro: the two are never up together */
 .stick { position: absolute; left: 24px; bottom: max(24px, env(safe-area-inset-bottom)); width: 130px; height: 130px; border-radius: 50%; background: #ffffff88; border: 3px solid var(--ink); touch-action: none; }
 .stick div { position: absolute; left: 40px; top: 40px; width: 44px; height: 44px; border-radius: 50%; background: var(--sun); border: 3px solid var(--ink); }
 .actions { position: absolute; right: 20px; bottom: max(24px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: end; }
@@ -128,6 +127,7 @@ kbd { font: inherit; } .touch kbd { display: none !important; }
 .tug { position: absolute; inset: 0; pointer-events: none; z-index: 5; display: grid; place-items: center end; padding: 12px; }
 .tug > * { pointer-events: auto; }
 .classic .hud { right: 10px; }
+@media (max-height: 480px) { .seated .hud { right: 10px; flex-wrap: nowrap; } .seated .hud > :not(#carry) { flex: none; } } /* a phone held sideways: one row, the long line folds inside its own chip and hides nobody */
 .tug-top { flex: 1 1 320px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .tug-meter { position: relative; width: min(360px, 100%); height: 24px; border: 3px solid var(--ink); border-radius: 8px; background: linear-gradient(90deg, #2f80ed 50%, #eb4b3d 50%); display: flex; justify-content: space-between; color: #fff; font: 800 13px/18px sans-serif; padding: 0 6px; box-sizing: border-box; }
 .tug-meter i { position: absolute; top: -5px; bottom: -5px; width: 10px; margin-left: -5px; background: #fff; border: 2px solid var(--ink); border-radius: 4px; transition: left .1s; }

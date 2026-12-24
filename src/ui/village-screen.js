@@ -257,7 +257,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   function placeBubbles() {
     placeTags();
     for (const [id, b] of bubbles) {
-      if (s.t > b.until) { b.el.hidden = true; continue; }
+      if (s.t > b.until) { b.el.remove(); bubbles.delete(id); continue; }
       const n = NPCS.find((x) => x.id === id), q = b.at || (id === 'me' ? s.player : n ? npcPos(n, s.t) : LOA);
       const p = view.screenPos(q.x, b.at ? b.at.y : id === 'me' ? 2.9 + (s.lift || s.player.air || 0) : n ? (n.bicycle ? 3.4 : 2.9) : 6.6, q.z);
       b.el.hidden = !p.visible;
