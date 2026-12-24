@@ -122,8 +122,8 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   s.happen = (what, more, to = null) => {
     const p = s.player; for (const a of answer(R, what, { x: p.x, z: p.z, of: more }, s.t, Math.random, to)) {
       if (a.id) view.gesture(a.id, a.act); if (!a.say) continue;
-      const n = a.id && NPCS.find((q) => q.id === a.id), P = PROPS[a.house], from = n ? { ...npcPos(n, s.t), y: 2.9 } : { x: P.x + Math.sin(P.rot || 0) * 2.5, z: P.z + Math.cos(P.rot || 0) * 2.5, y: 2.6 }, edge = view.edge(from.x, from.y, from.z); // somebody behind you is heard all the same, and named
-      if (edge) say('goi', `${n ? n.name : 'Chủ nhà'}: ${a.say}`, 3, edge); else if (n) say(a.id, a.say, 3); else say('nha', a.say, 3, from);
+      const n = a.id && NPCS.find((q) => q.id === a.id), P = PROPS[a.house], from = n ? { ...npcPos(n, s.t), y: 2.9 } : { x: P.x + Math.sin(P.rot || 0) * 2.5, z: P.z + Math.cos(P.rot || 0) * 2.5, y: 2.6 };
+      if (!view.screenPos(from.x, from.y, from.z).visible) say('goi', `${n ? n.name : 'Chủ nhà'}: ${a.say}`, 3, { ...from, call: true }); else if (n) say(a.id, a.say, 3); else say('nha', a.say, 3, from); // somebody behind you is heard all the same, and named
     }
   };
   s.heard = (kind, a) => { sound(ANIMALS[kind].sound, 0.5); if (ANIMALS[kind].say) say('vat', ANIMALS[kind].say, 1.6, { x: a.x, z: a.z, y: 1.5 }); };
@@ -135,7 +135,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     if (tread(s.prints, p, s.t)) sound('rustle', 0.35);
   }
 
-  function say(id, text, secs = 4, at = null) { // at: { x, y, z }, for what is said by nobody you see
+  function say(id, text, secs = 4, at = null) { // at: { x, y, z }, for what is said by nobody you see; call: from out of the picture, shown at its edge on that side
     let b = bubbles.get(id);
     if (!b) { b = { el: Object.assign(document.createElement('div'), { className: 'bubble' }) }; layer.append(b.el); bubbles.set(id, b); }
     b.el.textContent = text; b.until = s.t + secs; b.at = at; b.el.hidden = false;
@@ -262,7 +262,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       if (s.t > b.until) { b.el.remove(); bubbles.delete(id); continue; }
       const n = NPCS.find((x) => x.id === id), q = b.at || (id === 'me' ? s.player : n ? npcPos(n, s.t) : LOA);
       const p = view.screenPos(q.x, b.at ? b.at.y : id === 'me' ? 2.9 + (s.lift || s.player.air || 0) : n ? (n.bicycle ? 3.4 : 2.9) : 6.6, q.z);
-      b.el.hidden = !p.visible;
+      b.el.hidden = !p.visible && !(b.at?.call && p.side); if (!p.visible) { p.x = p.side * Infinity; p.y = innerHeight * 0.33; }
       const half = b.el.offsetWidth / 2 + 6, x = Math.max(half, Math.min(innerWidth - half, p.x)), y = Math.max(p.y, b.el.offsetHeight + 8 + Math.max(0, ...over.filter((r) => x + half > r.left && x - half < r.right).map((r) => r.bottom))); // slides below what is at the top, and back in at the sides
       b.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
     }

@@ -87,6 +87,7 @@ check('ra sông thì bơi, áo nón để lại trên bờ, lên bờ mặc lạ
 });
 check('giẫm luống rau: rau rạp, có người la', { life: {}, where: [-13.6, -1] }, async (g) => {
   await g.page.evaluate(() => { langta.view.view.yaw = Math.PI; }); await g.page.keyboard.down('KeyW'); await g.run(0.8); await g.page.keyboard.up('KeyW'); is((await g.page.evaluate(YOU)).on, 'bed', 'đang đứng'); await heard(g, /rau/i); if (!(await g.page.evaluate(() => langta.s.prints.length))) throw new Error('rau không rạp');
+  await g.run(8); await g.page.evaluate(() => { const { s, view } = langta; s.player = { ...s.player, x: -6.1, z: 40.2, vx: 0, vz: 0 }; view.view.yaw = 0; }); await g.run(1); await g.page.keyboard.down('KeyW'); await g.run(0.9); await g.page.keyboard.up('KeyW'); is((await g.page.evaluate(YOU)).on, 'bed', 'luống sau lưng chủ'); await heard(g, /rau/i); // the owner may stand behind you
 });
 check('chạy, nhảy: phím và nút trên điện thoại', { life: {}, where: [0, 30], touch: true, size: [390, 844] }, async (g) => {
   await g.page.keyboard.press('Space'); await g.run(0.25); let y = await g.page.evaluate(YOU); if (!(y.air > 0.5)) throw new Error(`phím cách: cao ${y.air}`); await g.run(1); is((await g.page.evaluate(YOU)).air, 0, 'xuống đất');
