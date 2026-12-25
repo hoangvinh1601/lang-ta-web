@@ -5,7 +5,7 @@
 //    assets/data/chu.png     the words on the boards
 //    assets/shaders/palette.gdshaderinc   the light, the haze, the sky and the water (src/render/palette.js)
 //    web/camera.js           this build's camera, for the browser build: GDScript is too slow there
-import { writeFileSync, readFileSync } from 'node:fs';
+import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { serve, launch, open } from '../tests/visual/browser.mjs';
 
@@ -62,7 +62,7 @@ let from = 0; const where = {}; for (const k in parts) { where[k] = [from, parts
 const head = Buffer.from(JSON.stringify({ models: got.list, names: got.names, cells: got.order, moving: got.moving, drift: got.drift, rooms: got.rooms, things: got.things, holds: got.holds, furniture: got.furniture, where }, (k, v) => (typeof v === 'number' ? +v.toFixed(5) : v))), body = Buffer.concat([Buffer.alloc(4), head, ...Object.values(parts)]); body.writeUInt32LE(head.length, 0);
 const size = Buffer.alloc(4); size.writeUInt32LE(body.length, 0); writeFileSync(`${out}/assets/data/world.bin`, Buffer.concat([size, deflateSync(body, { level: 9 })])); writeFileSync(`${out}/assets/data/chu.png`, Buffer.from(got.png, 'base64'));
 const { LIGHT, HAZE, SKY, WATER } = await import('../src/render/palette.js'), hex = (c) => [c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255), lin = (v) => v.map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)), vec = (k, v) => `const vec3 ${k} = vec3(${v.map((x) => x.toFixed(4)).join(', ')});`;
-writeFileSync(`${out}/assets/shaders/palette.gdshaderinc`, `// Made by lang-ta-web/tools/export-world.mjs from src/render/palette.js: change it there. Light and haze as light, sky and water as shown.\n${[vec('SKY', LIGHT.sky), vec('GROUND', LIGHT.ground), vec('SUNLIGHT', LIGHT.sun), vec('HAZE', lin(hex(HAZE.color))), `const float HAZE_FROM = ${HAZE.from.toFixed(1)}, HAZE_TO = ${HAZE.to.toFixed(1)};`, vec('SKY_TOP', SKY.top), vec('SKY_MID', SKY.mid), vec('SKY_LOW', SKY.low), vec('RIVER', hex(WATER.river)), vec('SEA', hex(WATER.sea))].join('\n')}\n`);
+mkdirSync(`${out}/assets/shaders`, { recursive: true }); writeFileSync(`${out}/assets/shaders/palette.gdshaderinc`, `// Made by lang-ta-web/tools/export-world.mjs from src/render/palette.js: change it there. Light and haze as light, sky and water as shown.\n${[vec('SKY', LIGHT.sky), vec('GROUND', LIGHT.ground), vec('SUNLIGHT', LIGHT.sun), vec('HAZE', lin(hex(HAZE.color))), `const float HAZE_FROM = ${HAZE.from.toFixed(1)}, HAZE_TO = ${HAZE.to.toFixed(1)};`, vec('SKY_TOP', SKY.top), vec('SKY_MID', SKY.mid), vec('SKY_LOW', SKY.low), vec('RIVER', hex(WATER.river)), vec('SEA', hex(WATER.sea))].join('\n')}\n`);
 console.log(`world.bin: ${got.list.length} models, ${got.P.length / 3} points, ${got.spots.length / 13} places in ${got.order.length} squares, ${(body.length / 1e6).toFixed(1)} MB unpacked`);
 
 // ---- the camera with what it imports, as one script: each file a function of its own ----
