@@ -13,7 +13,7 @@ import { $, escapeHtml } from './dom.js';
 const itemName = (id) => ITEMS.find((i) => i.id === id)?.name || '';
 
 // onStop(): back to the village. onDone(won): a match was played to its end. yard(place, game): a spot in the village to play on.
-export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
+export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
   const stick = makeStick($('#stick')), actBtn = $('#act-btn'), backBtn = $('#seat-btn'), howto = $('#howto'), shout = $('#shout');
   let run = null, place = $('#view');
 
@@ -102,10 +102,9 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
     const r = run, dt = r.last ? Math.min(0.1, (now - r.last) / 1000) : 0; // the first frame starts the clock
     r.last = now;
     if (!r.intro) r.session.update(dt);
-    const s = r.session.state();
+    const s = r.session.state(), me = s?.players.find((p) => p.id === r.session.me);
     if (s) {
-      taken(r, dt);
-      const me = s.players.find((p) => p.id === r.session.me);
+      taken(r, dt); $('#play').classList.toggle('over', s.over);
       if (r.kind === 'arena') {
         if (!r.faced && me) { r.faced = true; r.view.view.yaw = me.team === 1 ? Math.PI : 0; }
         r.session.move(...steer(r.view.view, stick, dt));
@@ -116,7 +115,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
       if (r.kind === 'action') actionHud(r, s, me, dt); else turnHud(r, s, me);
       if (s.over && !r.shown && !r.view.busy?.()) { r.shown = true; result(r, s, me); }
     }
-    r.session.events();
+    for (const e of r.session.events()) notice(e, me);
     r.frame = requestAnimationFrame(tick);
   }
 
@@ -140,6 +139,12 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
   });
 
   // ---------- What the player reads ----------
+  // What the rules did by themselves is said in words, or a turn seems to vanish.
+  function notice(e, me) {
+    const mine = e.team === me?.team, who = mine ? 'bạn' : `đội ${TEAMS[e.team]?.name}`;
+    if (e.type === 'timeout') say(`Hết giờ, ${who} mất lượt`);
+    if (e.type === 'refill') say(`Hàng của ${who} hết sỏi: lấy 5 điểm rải lại mỗi ô 1 viên`);
+  }
   function actionHud(r, s, me, dt) {
     r.tug?.update(s, r.session.me, dt);
     let info = '', left = s.seconds ? s.seconds - s.time : 0;
@@ -150,24 +155,24 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone }) {
     }
     if (s.game === 'nem-con') {
       r.powerT += dt; r.power = 0.5 + 0.5 * Math.sin(r.powerT * 1.7); $('#power b').style.left = `${r.power * 100}%`; // slow enough to aim
-      const who = s.players.find((p) => p.id === s.current), mine = who && who.id === me?.id, hits = (team) => s.s.throws.filter((x) => x.team === team && x.hit).length;
+      const who = s.players.find((p) => p.id === s.current), mine = who && who.id === me?.id && !s.s.ball, hits = (team) => s.s.throws.filter((x) => x.team === team && x.hit).length;
       $('#power').classList.toggle('idle', !mine); actBtn.disabled = !mine && !s.over;
-      info = `${mine ? '<b>Lượt của BẠN</b>: bấm Ném khi kim vào vùng xanh' : who ? `Lượt ném: ${dot(who.team)}${escapeHtml(who.name)}` : ''} · lần ${Math.floor(s.s.turn / s.players.length) + 1}/3 · trúng: Xanh ${hits(1)}, Đỏ ${hits(2)}`;
+      info = `${mine ? '<b>Lượt của BẠN</b>' : who ? `Lượt ném: ${dot(who.team)}${escapeHtml(who.name)}` : ''} · lần ${Math.floor(s.s.turn / s.players.length) + 1}/3 · trúng: Xanh ${hits(1)}, Đỏ ${hits(2)}`;
     }
     const clock = s.s.pause > 0 ? ` · mini game còn ${Math.ceil(s.s.pause)}s` : left ? ` · còn ${Math.max(0, Math.ceil(left))}s` : '';
     $('#turn').innerHTML = s.over ? '' : info + clock;
-    $('#carry').innerHTML = r.me ? ABOUT.on : r.free ? ABOUT.off : HOW_TO[s.game].hint;
+    $('#carry').innerHTML = r.me ? ABOUT.on : r.free ? ABOUT.off : s.over || actBtn.disabled ? '' : HOW_TO[s.game].hint;
   }
 
   function turnHud(r, s, me) {
     const busy = !!r.view.busy?.(), how = HOW_TO[r.session.config.game];
     const who = s.current ? s.players.find((p) => p.id === s.current) : null; // turn games rotate team members
     const mine = who ? who.id === me?.id : me?.team === s.turn;
-    $('#turn').innerHTML = s.over ? '' : busy && r.kind === 'flat' ? 'Đang xem lại nước vừa đi'
+    $('#turn').innerHTML = s.over && !busy ? '' : busy ? `${dot(s.last.team)}Đội ${TEAMS[s.last.team].name} đang ${s.game === 'o-an-quan' ? 'rải sỏi' : 'đi'}`
       : `${dot(s.turn)}Lượt đội ${TEAMS[s.turn].name}${who && !mine ? `: ${escapeHtml(who.name)}` : ''}${mine ? ' (bạn)' : ''}${s.turnLeft ? ` · ${Math.ceil(s.turnLeft)}s` : ''}`;
-    if (r.me || (r.free && !mine && !busy)) $('#carry').innerHTML = r.me ? ABOUT.on : r.kind === 'board' ? ABOUT.seat : ABOUT.off;
-    else $('#carry').textContent = !me ? '' : r.kind === 'arena' ? (me.carry ? `Đang cầm: ${itemName(me.carry)}` : `Đi tìm đồ màu ${TEAMS[me.team].name}`)
-      : r.kind === 'board' ? (busy ? 'Đối thủ đang đi, chạm để xem nhanh' : how.hint3d) : busy ? 'Đang rải… chạm để xem nhanh' : how.hint;
+    if (r.me || (r.free && !mine && !busy && !s.over)) $('#carry').innerHTML = r.me ? ABOUT.on : ABOUT.seat;
+    else $('#carry').textContent = !me || (s.over && !busy) ? '' : r.kind === 'arena' ? (me.carry ? `Đang cầm: ${itemName(me.carry)}` : `Đi tìm đồ màu ${TEAMS[me.team].name}`)
+      : r.kind === 'board' ? (busy ? 'Chạm để xem nhanh' : how.hint3d) : busy ? 'Chạm để xem nhanh' : how.hint;
   }
 
   function result(r, s, me) {

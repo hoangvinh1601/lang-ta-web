@@ -14,6 +14,7 @@ import * as GANH from '../src/games/co-ganh.js';
 import * as LIFE from '../src/game/life.js';
 import * as JOBS from '../src/game/jobs.js';
 import { SPOTS } from '../src/game/village.js';
+import { verdict } from '../src/game/verdict.js';
 import { dailyGoals, progress } from '../src/game/daily.js';
 
 const round = (v) => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === 'number' ? Math.round(x * 1e4) / 1e4 : x)));
@@ -156,6 +157,14 @@ const SAVES = [
 ];
 const saves = () => SAVES.map((text) => { let v = null; try { v = JSON.parse(text); } catch { /* not JSON */ } return { text, after: LIFE.normalizeLife(v) }; });
 
+// How it ended, in words (game/verdict.js).
+const P = [['a', 1], ['b', 1], ['c', 2], ['d', 2]].map(([id, team]) => ({ id, team })), T = (...hits) => hits.map(([team, hit]) => ({ team, hit: !!hit }));
+const ENDS = [
+  ['keo-co', 1, { rope: -3 }], ['keo-co', 2, { rope: 1.26 }], ['keo-co', 0, { rope: 0.01 }], ['nem-con', 1, { throws: T([1, 1], [2, 0], [1, 1], [2, 1]) }], ['nhay-day', 2, { jumps: 9, out: { a: true, b: true } }], ['nhay-day', 1, { jumps: 40, out: { c: true } }], ['nhay-day', 0, { jumps: 3, out: { a: true, b: true, c: true, d: true } }],
+  ['o-an-quan', 1, { score: { 1: 41, 2: 29 } }], ['co-ganh', 2, { b: [2, 2, 0, 2] }], ['co-ganh', 1, { b: [1, 2, 0, 1] }], ['caro', 2, {}], ['caro', 0, {}],
+];
+const ends = () => ENDS.map(([game, winner, s]) => ({ game, winner, s, players: P, says: verdict({ game, winner, s, players: P }) }));
+
 export const cases = () => round({
   caro: caro(), arena: ARENA.map(arena),
   oaq: boardGame(OAQ, OAQ.sow, OAQ.refill, OAQ.isOver), ganh: boardGame(GANH, GANH.apply, () => true, GANH.winner),
@@ -164,7 +173,7 @@ export const cases = () => round({
     action('nhay-day', { a: 22, b: 30, c: 24, d: 1 }, 200),
   ],
   throws: Array.from({ length: 11 }, (_, i) => ACTION['nem-con'].height(i / 10)),
-  mat: mat(), knot: knot(), day: day(), goals: goals(), pay: pay(), home: home(), next: next(), saves: saves(),
+  mat: mat(), knot: knot(), day: day(), goals: goals(), pay: pay(), home: home(), next: next(), saves: saves(), ends: ends(),
 });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) for (const out of [new URL('../tests/rule-cases.json', import.meta.url), ...process.argv.slice(2)]) { writeFileSync(out, JSON.stringify(cases()) + '\n'); console.log('wrote', String(out)); }

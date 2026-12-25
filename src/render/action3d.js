@@ -93,9 +93,9 @@ function toss(scene, want) {
   const R = ACTION['nem-con'];
   const pole = part(new THREE.CylinderGeometry(0.12, 0.16, R.H + 1.5, 10), 0x9bc25a, 0, (R.H + 1.5) / 2, -R.D); pole.userData.still = true; scene.add(pole);
   const ring = part(new THREE.TorusGeometry(0.55, 0.06, 8, 28), 0xeb4b3d, 0, R.H, -R.D + 0.15); scene.add(ring);
-  const paper = part(new THREE.CircleGeometry(0.5, 24), 0xffd54a, 0, R.H, -R.D + 0.12); scene.add(paper);
-  const ball = new THREE.Group(); ball.add(part(new THREE.SphereGeometry(0.2, 12, 10), 0xeb4b3d, 0, 0, 0));
-  for (let i = 0; i < 5; i++) { const tail = part(new THREE.BoxGeometry(0.05, 0.5, 0.02), [0xffd54a, 0x3fae4f, 0x2f80ed, 0xff8fb1, 0xffffff][i], Math.cos(i) * 0.08, -0.35, Math.sin(i) * 0.08); ball.add(tail); }
+  const paper = part(new THREE.CircleGeometry(0.5, 24), 0xfff3d0, 0, R.H, -R.D + 0.12); scene.add(paper);
+  const ball = new THREE.Group(); ball.add(part(new THREE.SphereGeometry(0.3, 12, 10), 0xffe14a, 0, 0, 0)); // yellow, with a long tail: against the red roof behind it and against the sky
+  for (let i = 0; i < 5; i++) { const tail = part(new THREE.BoxGeometry(0.1, 1.1, 0.03), [0xffffff, 0x3fae4f, 0x2f80ed, 0xff8fb1, 0xffffff][i], Math.cos(i * 1.257) * 0.12, -0.75, Math.sin(i * 1.257) * 0.12); tail.rotation.set(Math.sin(i * 1.257) * -0.15, 0, Math.cos(i * 1.257) * 0.15); ball.add(tail); }
   scene.add(ball); ball.visible = false; const shade = shadeOf(ball, scene);
   return {
     dist: 9, height: 4.5, look: 2, z: 3, top: [0, R.H + 0.8, -R.D],
@@ -108,10 +108,10 @@ function toss(scene, want) {
       }
       const b = s.s.ball; ball.visible = shade.visible = !!b;
       if (b) { // follow the same arc the rules used, then fall
-        const v = 6 + b.power * 10, a = 1.0, f = Math.min(1, b.t / 1.1), dz = R.D * f * (b.hit ? 1 : 1.08), tt = dz / (v * Math.cos(a));
-        ball.position.set(0, Math.max(0.2, 1.5 + v * Math.sin(a) * tt - 4.9 * tt * tt), -dz); ball.rotation.x = t * 6; shade.position.copy(ball.position); shade.rotation.copy(ball.rotation);
-        paper.material.color.set(b.hit && f >= 1 ? 0x3fae4f : 0xffd54a);
-      } else paper.material.color.set(0xffd54a);
+        const v = 6 + b.power * 10, a = 1.0, f = Math.min(1, b.t / R.FLIGHT), dz = R.D * f * (b.hit ? 1 : 1.08), tt = dz / (v * Math.cos(a));
+        ball.position.set(0, Math.max(0.2, 1.5 + v * Math.sin(a) * tt - 4.9 * tt * tt), -dz); ball.rotation.x = Math.atan2(v * Math.sin(a) - 9.8 * tt, v * Math.cos(a)) - Math.PI / 2; shade.position.copy(ball.position); shade.rotation.copy(ball.rotation);
+        paper.material.color.set(b.hit && f >= 1 ? 0x3fae4f : 0xfff3d0);
+      } else paper.material.color.set(0xfff3d0);
     },
   };
 }

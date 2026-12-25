@@ -16,6 +16,7 @@ test('every game says how it is played', () => {
 test('the result card: names cannot carry code, and Ô ăn quan ends with the stones each side has', () => {
   const me = { id: 'me', name: '<img src=x onerror="alert(1)">&', team: 1, points: 30 }, s = { winner: 1, players: [me, { id: 'b', name: 'Bà Năm', team: 2, points: 41, bot: true }], s: { score: { 1: 38, 2: 32 } } };
   const html = resultHtml(s, me);
-  assert.ok(!/<img|"alert/.test(html), html); assert.match(html, /&#60;img/); assert.match(html, /Đội bạn thắng!.*5 xu.*Xanh 38 – 32 Đỏ.*ăn 41 điểm.*ăn 30 điểm/);
+  assert.ok(!/<img|"alert/.test(html), html); assert.match(html, /&#60;img/); assert.match(html, /Đội bạn thắng!.*5 xu.*>38 điểm.*>32 điểm/);
   assert.doesNotMatch(resultHtml({ ...s, winner: 2 }, me), /xu/); assert.match(resultHtml({ winner: 0, players: [me], s: {} }, me), /Hòa.*>30 điểm/);
+  const tug = resultHtml({ game: 'keo-co', winner: 2, players: [me, { id: 'b', name: 'Bin', team: 2, points: 21, bot: true }], s: { rope: 1.3 } }, me); assert.match(tug, /Hết giờ, dây lệch 1,3 m về phía đội Đỏ.*Bin.*30 điểm/); // the winner on top, though who lost pressed better
 });

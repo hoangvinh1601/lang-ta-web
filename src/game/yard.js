@@ -39,7 +39,7 @@ export const CHEERS = [
 export function watch(w, s) {
   const S = s.s || {}, count = (f) => s.players.filter(f).length, now = { over: s.over, moves: s.moveNo };
   if (s.game === 'keo-co') { now.beat = S.pause > 0 ? w.beat : Math.floor(S.beat); now.rope = Math.trunc(S.rope); now.slip = s.players.filter((p) => S.p?.[p.id]?.slip > 0).map((p) => p.team); }
-  if (s.game === 'nem-con') { now.landed = S.throws.length - (S.ball && S.ball.t < 1.1 ? 1 : 0); }
+  if (s.game === 'nem-con') { now.landed = S.throws.length; }
   if (s.game === 'nhay-day') { now.out = count((p) => S.out[p.id]); now.jumps = S.jumps; }
   if (s.game === 'o-an-quan') now.score = { ...S.score }; if (s.game === 'co-ganh') now.score = [0, 1, 2].map((t) => S.b.filter((v) => v === t).length);
   if (s.board) now.stones = [...s.board].filter((c) => c !== '0' && c !== '.').length;

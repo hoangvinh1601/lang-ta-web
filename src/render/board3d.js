@@ -235,6 +235,7 @@ function oaqBoard(scene) {
         if (s.last.team === myTeam && mine > 0) { mine--; shown = s.s; lay(shown); } // you already sowed it by hand
         else { const log = []; OAQ.sow(OAQ.clone(s.last.before), s.last.team, s.last.move, log); steps = log; stepT = 0; shown = s.last.before; lay(shown); }
       }
+      if (!steps.length && !play && !mine && s.moveNo === seen && JSON.stringify(shown) !== JSON.stringify(s.s)) { shown = s.s; lay(shown); } // what is no move: an empty row sown again, the last stones counted
       glow.clear(); tip.visible = false; count.visible = false;
       if (steps.length) { // the other side's hand plays its move
         const e = steps[0], DUR = { pick: 0.9, drop: 0.42, eat: 1.1, end: 0.8 }[e.k], p = pitPos(e.i);

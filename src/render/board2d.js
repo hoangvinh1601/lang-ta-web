@@ -2,7 +2,7 @@
 import { drawItem } from './items2d.js';
 import { MARGIN } from '../game/arena.js';
 
-export function drawBoard(ctx, s, size, { me = null, mini = false } = {}) {
+export function drawBoard(ctx, s, size, { me = null, mini = false, aim = -1 } = {}) { // aim: the square under your finger
   // The minimap also shows the grass ring where items lie (pad cells each side).
   const n = s.n, pad = mini ? MARGIN : 0, cell = size / (n + 2 * pad);
   ctx.clearRect(0, 0, size, size);
@@ -12,7 +12,8 @@ export function drawBoard(ctx, s, size, { me = null, mini = false } = {}) {
   size = n * cell;
   ctx.fillStyle = mini ? 'rgba(255,248,225,.92)' : '#fff8e1';
   ctx.fillRect(0, 0, size, size);
-  ctx.strokeStyle = mini ? 'rgba(120,90,50,.35)' : '#e3cf9f'; ctx.lineWidth = 1;
+  if (aim >= 0) { ctx.fillStyle = '#ffd54a55'; ctx.fillRect(0, Math.floor(aim / n) * cell, size, cell); ctx.fillRect(aim % n * cell, 0, cell, size); }
+  ctx.strokeStyle = mini ? 'rgba(120,90,50,.35)' : '#cfb47c'; ctx.lineWidth = 1;
   ctx.beginPath();
   for (let i = 0; i <= n; i++) { ctx.moveTo(i * cell, 0); ctx.lineTo(i * cell, size); ctx.moveTo(0, i * cell); ctx.lineTo(size, i * cell); }
   ctx.stroke();

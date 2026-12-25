@@ -41,7 +41,8 @@ const same = (a, b) => Object.keys(a).every((k) => a[k] === b[k]);
 export function stepTurnGame(g, dt, inputs = {}) {
   if (g.over) return;
   const { rules } = g;
-  if (!rules.before(g.s, g.turn)) return end(g);
+  const row = String(g.s.c); if (!rules.before(g.s, g.turn)) return end(g);
+  if (String(g.s.c) !== row) g.events.push({ type: 'refill', team: g.turn });
   const cur = currentPlayer(g);
   let move = null;
   if (cur.bot) {

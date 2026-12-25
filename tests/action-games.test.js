@@ -4,6 +4,7 @@ import { makeConfig } from '../src/core/modes.js';
 import { makeRng } from '../src/core/rng.js';
 import { createGame, stepGame } from '../src/game/game.js';
 import { snapshot } from '../src/net/protocol.js';
+import { localSession } from '../src/net/session.js';
 import { ACTION } from '../src/game/action-game.js';
 import { tugPlayer } from '../src/game/tug.js';
 import { createMini, swap3, placePiece, fits, tapKnot, stepMini } from '../src/game/minis.js';
@@ -19,7 +20,7 @@ test('kéo co: pulling on the "Dô ta" beat wins; mashing runs you out of breath
     return g;
   };
   assert.equal(play('beat', 1).winner, 1);
-  assert.equal(play('mash', 2).winner, 2);
+  assert.equal(play('mash', 2).winner, 2); const beginner = [...Array(40)].filter((_, i) => { const rng = makeRng(i + 1), h = createGame(makeConfig({ game: 'keo-co', level: 1 }), [{ id: 'me', name: 'A' }], i + 9); let b = -1, off = 0; run(h, 120, () => { const beat = Math.round(h.s.beat), go = !(h.s.pause > 0) && beat !== b && h.s.beat - beat >= off; if (go) { b = beat; off = (rng() - 0.5) * 0.4; } return go ? { me: { move: { tap: true } } } : {}; }); return h.winner === 1; }).length; assert.ok(beginner >= 10, `Dễ: người mới thắng ${beginner} trên 40`);
   assert.equal(play('idle', 2).winner, 2);
 });
 
@@ -84,6 +85,7 @@ test('ném còn: about 0.55 power goes through the ring; three throws each, most
   assert.equal(g.over, true); assert.equal(g.s.throws.length, 6);
   assert.equal(g.s.throws.filter((x) => x.player === 'me' && x.hit).length, 3);
   assert.ok(snapshot(g).action);
+  const h = createGame(makeConfig({ game: 'nem-con', level: 1 }), [{ id: 'me', name: 'A' }], 5); stepGame(h, 0.05, { me: { move: { power: 0.55 } } }); run(h, 0.9); assert.equal(h.s.throws.length, 0); run(h, 0.2); assert.deepEqual([h.s.throws.length, h.players[0].points], [1, 1]); // it counts when it gets there
 });
 
 test('nhảy dây: who never jumps is out at the first sweep; good jumping keeps you in', () => {
@@ -111,4 +113,9 @@ test('Nhảy dây: the computer trips now and then, as often on a fast screen as
     }
     const usual = sweeps * (1 - skill); assert.ok(trips > usual * 0.5 && trips < usual * 1.6, `mức ${level}, ${hz} hình/giây: vấp ${trips} trong ${sweeps} lượt dây`);
   }
+});
+
+test('two commands in one frame both count: let go of Ghì and pull', () => {
+  const s = localSession(makeConfig({ game: 'keo-co', level: 1 }), 'A'), me = () => s.state().s.p.me; s.update(0.05);
+  s.play({ brace: true }); s.update(0.05); assert.equal(me().brace, true); s.play({ brace: false }); s.play({ tap: true }); s.update(0.05); assert.deepEqual([me().brace, !!me().hit], [false, true]);
 });

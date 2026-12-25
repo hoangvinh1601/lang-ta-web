@@ -121,3 +121,10 @@ test('turn games report the last move so screens can replay it', async () => {
   const s = turnSnapshot(g);
   assert.equal(s.moveNo, 1); assert.deepEqual(s.last.move, { pit: 3, dir: -1 }); assert.equal(s.last.before.c[3], 5);
 });
+
+test('Ô ăn quan, Dễ: a beginner who goes first wins about every other game', () => {
+  const rng = makeRng(5); let won = 0;
+  const beginner = (g) => { let best = -1, move; for (const m of oaq.legal(g, 1)) { const h = oaq.clone(g), v = oaq.sow(h, 1, m) + rng() * 6; if (v > best) { best = v; move = m; } } return move; };
+  for (let i = 0; i < 300; i++) { const g = oaq.initial(); let t = 1; for (let k = 0; k < 400 && !oaq.isOver(g) && oaq.refill(g, t); k++) { oaq.sow(g, t, t === 1 ? beginner(g) : oaq.aiMove(g, 2, 1, rng)); t = 3 - t; } won += oaq.finish(g) === 1; }
+  assert.ok(won > 120 && won < 190, `${won} trên 300`);
+});

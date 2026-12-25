@@ -235,7 +235,7 @@ export function buildWorld(scene) {
   for (let i = 0; i < 13; i++) { const f = i / 12, M = flat([[disc(0, 0, 0.42 + (i % 2) * 0.08, 9), 0xbdb3a2]], 0.05); big.add(M, place(6 + f * 13 + Math.sin(i * 1.7) * 0.3, 0, -20 - f * 14, i)); } // stepping stones to the pagoda
   // festival bunting over the main road
   const flag = new THREE.ConeGeometry(0.22, 0.45, 3), bunting = new THREE.Group(); for (let i = 0; i <= 14; i++) { const k = i / 14, f = part(flag, [0xeb4b3d, 0xffd54a, 0x2f80ed, 0x3fae4f, 0xff8fb1][i % 5], -4.6 + 9.2 * k, 3.7 - Math.sin(k * Math.PI) * 0.6, 0); f.rotation.x = Math.PI; bunting.add(f); }
-  bunting.add(post(-4.7, 3.9, 0), post(4.7, 3.9, 0)); add(bunting, place(0, 0, 3.4));
+  bunting.add(post(-4.7, 3.9, 0), post(4.7, 3.9, 0)); add(bunting, place(0, 0, 31.3)); // between the first houses: before a yard it would hang into the picture of its game
   // soft hills far away, so the view ends in country
   const hills = new THREE.Group(); for (let i = 0; i < 26; i++) { const t = (i / 26) * 6.2832 + (i % 3) * 0.05, r = 132 + (i % 4) * 6, h = part(new THREE.SphereGeometry(1, 14, 8), i % 2 ? 0x9fcb78 : 0x8bbd6c, Math.cos(t) * r, -2, Math.sin(t) * r); h.scale.set(16 + (i % 5) * 5, 8 + (i % 3) * 4, 12); h.rotation.y = -t; hills.add(h); }
   for (const m of new Batch(Infinity).add(gather(hills), new THREE.Matrix4()).build(false)) { m.name = 'hills'; scene.add(m); }

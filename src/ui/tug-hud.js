@@ -68,7 +68,7 @@ export function createTugHud(host, session) {
       if (st.slip > 0 && !this.slipped) say('Hết hơi, trượt chân!', '#eb4b3d');
       this.slipped = st.slip > 0;
       $('.tug-meter i').style.left = `${50 + (S.rope / TUG.WIN) * 50}%`;
-      const r = $('.tug-ring'); r.style.setProperty('--k', 1 + (1 - ph) * 1.2); r.classList.toggle('now', ph < 0.1 || ph > 0.9);
+      const r = $('.tug-ring'); r.style.setProperty('--k', 1 + (1 - ph) * 0.8); r.classList.toggle('now', ph < 0.1 || ph > 0.9);
       $('.tug-breath i').style.width = `${(st.stam ?? 1) * 100}%`; $('.tug-breath').classList.toggle('low', st.stam < 0.25);
       $('.tug-role').textContent = st.role ? `${TUG.ROLE_NAME[st.role]} · thắng mini game: ${TUG.BOOST[st.role]}` : '';
       bb.classList.toggle('on', !!st.brace);

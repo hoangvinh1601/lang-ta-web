@@ -274,6 +274,14 @@ check('ô ăn quan: đã bốc sỏi mà bấm nữa thì vẫn đợi bạn ch�
   await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Ô ăn quan")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.until(() => document.querySelector('#turn').innerText); await g.run(1);
   for (let i = 0; i < 3; i++) { await g.page.mouse.click(640, 415); await g.run(0.3); } is(g.errors, [], 'lỗi trên trang');
 });
+check('ô ăn quan 3D: hàng mình hết sỏi thì bàn có 5 viên mới và chơi tiếp được', {}, async (g) => {
+  await g.page.evaluate(async () => { const { RULES } = await import('/src/game/turn-game.js'), R = RULES['o-an-quan']; // one stone left on each side: both rows are empty after one move each
+    R.initial = () => ({ c: [0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], big: { 0: 1, 6: 1 }, score: { 1: 20, 2: 20 } }); R.ai = () => ({ pit: 9, dir: -1 }); });
+  await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Ô ăn quan")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.until(() => document.querySelector('#turn').innerText); await g.run(1);
+  const to = (x, z) => g.page.evaluate(async ([x, z]) => { __step(1, 1); const { scene, camera } = __drawn, v = camera.position.clone().set(x + 12, 1, z - 14).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, [x, z]), go = async (x, z) => { await g.page.mouse.move(...await to(x, z)); await g.run(0.4); };
+  const sow = async () => { await go(-3.07, 0.85); await g.page.mouse.down(); await g.page.mouse.up(); await g.run(0.3); await go(-4.95, 0); await go(-4.95, 0.1); }, turn = () => g.text('#turn'); // from the first square into the quan square on the left
+  await sow(); is(/bạn/.test(await turn()), false, 'đã đi nước đầu'); await g.run(6); is(/bạn/.test(await turn()), true, 'tới lượt mình'); await sow(); is(/bạn/.test(await turn()), false, 'đi được bằng sỏi mới');
+});
 // a second window of the same browser, open on the same page
 async function second(g) {
   const b = await g.page.context().newPage(); await b.route('**/favicon.ico', (r) => r.fulfill({ status: 204 })); await b.addInitScript(ownClock); await b.addInitScript(() => Math.random()); await b.goto(g.page.url());

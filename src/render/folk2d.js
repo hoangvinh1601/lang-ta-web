@@ -6,8 +6,10 @@ import { SIZE, neighbours } from '../games/co-ganh.js';
 const INK = '#3b2a1e', TEAM = { 1: '#2f80ed', 2: '#eb4b3d' };
 
 // ---------- Ô ăn quan: quan at both ends, team 1's row at the bottom ----------
+const words = (r, px) => Math.round(Math.max(px, r.least || 0)); // r.least: words are never smaller than this, however small the board
+// r.tall: how much taller than wide a square is, so that a phone held upright is filled
 function oaqLayout(r) {
-  const cw = r.size / 7, ch = cw * 1.1, top = r.y + (r.size - ch * 2) / 2;
+  const cw = r.size / 7, ch = cw * (r.tall || 1.1), top = r.y + (r.size - ch * 2) / 2;
   const cellOf = (i) => {
     if (i === 0) return { x: r.x, y: top, w: cw, h: ch * 2 };
     if (i === 6) return { x: r.x + cw * 6, y: top, w: cw, h: ch * 2 };
@@ -20,11 +22,11 @@ function oaqLayout(r) {
 // Arrow buttons beside the chosen pit: which way the stones go, in screen terms.
 // On the bottom row +1 runs rightwards; on the top row +1 runs leftwards.
 export function oaqArrows(r, pit) {
-  const L = oaqLayout(r), c = L.cellOf(pit), bottom = pit < 6, w = L.cw * 0.95, h = L.ch * 0.42;
+  const L = oaqLayout(r), c = L.cellOf(pit), bottom = pit < 6, px = words(r, L.cw * 0.19), w = Math.max(L.cw * 0.95, px * 6.4), h = Math.max(L.cw * 0.46, px * 2.4), x = Math.min(Math.max(c.x + c.w / 2 - w - 4, r.x), r.x + r.size - 2 * w - 8);
   const y = bottom ? c.y + c.h + 10 : c.y - h - 10;
   return [
-    { dir: bottom ? -1 : 1, x: c.x + c.w / 2 - w - 4, y, w, h, label: '◀ Rải trái' },
-    { dir: bottom ? 1 : -1, x: c.x + c.w / 2 + 4, y, w, h, label: 'Rải phải ▶' },
+    { dir: bottom ? -1 : 1, x, y, w, h, label: '◀ Rải trái' },
+    { dir: bottom ? 1 : -1, x: x + w + 8, y, w, h, label: 'Rải phải ▶' },
   ];
 }
 
@@ -45,27 +47,28 @@ export function drawOaq(ctx, s, r, myTeam, ui = {}) {
     }
     if (g.big[i]) { ctx.fillStyle = '#6b5a4a'; ctx.beginPath(); ctx.arc(c.x + c.w / 2, c.y + c.h * 0.35, c.w * 0.16, 0, 7); ctx.fill(); }
     for (let k = 0; k < g.c[i]; k++) {
-      const a = k * 2.4, d = Math.min(c.w, c.h) * (0.08 + (k % 6) * 0.045);
+      const a = k * 2.4, d = Math.min(c.w, c.h) * (0.08 + (k % 6) * (r.tall > 1.5 ? 0.055 : 0.045));
       ctx.fillStyle = ['#8d8d96', '#a39a8a', '#7a7a84'][k % 3];
-      ctx.beginPath(); ctx.arc(c.x + c.w / 2 + Math.cos(a) * d, c.y + c.h * (isQuan(i) ? 0.62 : 0.5) + Math.sin(a) * d, c.w * 0.055, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(c.x + c.w / 2 + Math.cos(a) * d, c.y + c.h * (isQuan(i) ? 0.62 : 0.5) + Math.sin(a) * d, c.w * (r.tall > 1.5 ? 0.08 : 0.055), 0, 7); ctx.fill();
     }
-    ctx.fillStyle = INK; ctx.font = `bold ${Math.round(L.cw * 0.18)}px system-ui`; ctx.textAlign = 'right';
-    ctx.fillText(String(g.c[i] + (g.big[i] ? 10 : 0)), c.x + c.w - 8, c.y + c.h - 8);
+    ctx.fillStyle = INK; ctx.font = `bold ${words(r, L.cw * 0.18)}px system-ui`; ctx.textAlign = 'center'; // in a quan square, which is round, in the middle at the bottom
+    ctx.fillText(String(g.c[i] + (g.big[i] ? 10 : 0)), c.x + c.w * (isQuan(i) ? 0.5 : 0.82), c.y + c.h * (isQuan(i) ? 0.9 : 1) - 8);
   }
   // the hand: stones still to drop, floating over the current square
   if (step) {
     const c = L.cellOf(step.i), x = Math.min(Math.max(c.x + c.w / 2, r.x + L.cw), r.x + r.size - L.cw), y = L.top + L.ch; // on the line between the rows, by the current square
     const text = { pick: `Bốc ${step.hand} viên`, drop: step.hand ? `Còn ${step.hand} viên` : 'Hết sỏi trên tay', eat: `Ăn ${step.v} điểm!`, end: step.why === 'quan' ? 'Gặp ô quan, dừng' : 'Hai ô trống, mất lượt' }[step.k];
-    bubble(ctx, x, y, text, Math.round(L.cw * 0.15), step.k === 'eat' ? '#eb4b3d' : '#3b2a1e');
+    bubble(ctx, x, y, text, words(r, L.cw * 0.15), step.k === 'eat' ? '#eb4b3d' : '#3b2a1e');
   }
   if (myTurn && ui.sel >= 0) for (const a of oaqArrows(r, ui.sel)) {
     ctx.fillStyle = '#2f80ed'; roundRect(ctx, a.x, a.y, a.w, a.h, 14); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = `bold ${Math.round(a.h * 0.42)}px system-ui`; ctx.fillText(a.label, a.x + a.w / 2, a.y + a.h * 0.64);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = `bold ${words(r, L.cw * 0.19)}px system-ui`; ctx.fillText(a.label, a.x + a.w / 2, a.y + a.h * 0.64);
   }
-  ctx.textAlign = 'center'; ctx.font = `bold ${Math.round(L.cw * 0.22)}px system-ui`;
-  ctx.fillStyle = TEAM[2]; ctx.fillText(`Đội Đỏ: ${g.score[2]} điểm`, r.x + r.size / 2, L.top - 18 - (myTeam === 2 && ui.sel >= 0 ? L.ch * 0.5 : 0));
-  ctx.fillStyle = TEAM[1]; ctx.fillText(`Đội Xanh: ${g.score[1]} điểm`, r.x + r.size / 2, L.top + L.ch * 2 + 34 + (myTeam === 1 && ui.sel >= 0 ? L.ch * 0.5 : 0));
-  if (myTurn && !(ui.sel >= 0)) { ctx.fillStyle = INK; ctx.font = `${Math.round(L.cw * 0.17)}px system-ui`; ctx.fillText('Chạm một ô sáng của bạn để bốc sỏi', r.x + r.size / 2, L.top + L.ch * 2 + 34 + L.cw * 0.3); }
+  const say = words(r, L.cw * 0.22), low = say * 1.6, side = ui.sel >= 0 && myTurn ? oaqArrows(r, ui.sel)[0].h + 12 : 0; // under the arrows while they are there
+  ctx.textAlign = 'center'; ctx.font = `bold ${say}px system-ui`;
+  ctx.fillStyle = TEAM[2]; ctx.fillText(`Đội Đỏ: ${g.score[2]} điểm`, r.x + r.size / 2, L.top - 18 - (myTeam === 2 ? side : 0));
+  ctx.fillStyle = TEAM[1]; ctx.fillText(`Đội Xanh: ${g.score[1]} điểm`, r.x + r.size / 2, L.top + L.ch * 2 + 12 + say + (myTeam === 1 ? side : 0));
+  if (myTurn && !(ui.sel >= 0)) { ctx.fillStyle = INK; ctx.font = `${words(r, L.cw * 0.17)}px system-ui`; ctx.fillText('Chạm một ô sáng của bạn để bốc sỏi', r.x + r.size / 2, L.top + L.ch * 2 + 12 + say + low); }
 }
 
 // Tap: an arrow (play), or one of your pits with stones (choose it). Returns { move } or { sel }.

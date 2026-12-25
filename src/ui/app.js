@@ -11,6 +11,12 @@ import { readyWorld } from '../render/world3d.js';
 import { loadAvatar, saveAvatar, DEFAULT_AVATAR } from '../game/avatar.js';
 import { SET_XU } from '../game/life.js';
 
+// No village without 3D: say so at once, and what helps, instead of a button that waits for ever.
+if (!document.createElement('canvas').getContext('webgl2')) {
+  $('.tagline').textContent = 'Trình duyệt này chưa bật được đồ họa 3D (WebGL 2) nên chưa vào làng được. Bạn thử cập nhật trình duyệt, bật "Tăng tốc phần cứng" trong cài đặt của nó, hoặc mở bằng Chrome, Edge hay Safari mới.';
+  $('#quick').hidden = true; $('#enter').textContent = 'Thử lại'; $('#enter').disabled = false; $('#enter').onclick = () => location.reload();
+  throw new Error('không có WebGL 2');
+}
 // Every screen has villagers in it, so nothing is built before their models are here.
 await Promise.all([readyPeople(), readyWorld()]).catch((e) => {
   $('#enter').textContent = 'Chưa tải xong làng, bấm để thử lại'; $('#enter').disabled = false; $('#enter').onclick = () => location.reload();
@@ -37,8 +43,8 @@ const village = createVillage({ onGame: openModes, onMenu: () => show('games'), 
 function wear(av) { avatar = av; village.setAvatar(av); form.name.value = av.name; }
 
 const match = createPlay({
-  avatar: () => avatar, yard: village.yard, onStart: () => { lobby = null; show('play'); }, onStop: () => show('village'),
-  onDone: (won) => village.matchDone(won), // winning earns xu to spend in the village
+  avatar: () => avatar, yard: village.yard, onStart: () => { lobby = null; $('#toast').hidden = true; show('play'); }, onStop: () => show('village'),
+  onDone: (won) => village.matchDone(won), say: toast, // winning earns xu to spend in the village
 });
 
 // ---------- Which game, and how ----------

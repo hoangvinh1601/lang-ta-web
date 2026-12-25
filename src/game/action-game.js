@@ -20,19 +20,21 @@ export const ACTION = {
   // Turns go round the players; a throw's power decides the arc. The ring is 6 m up a pole 7 m
   // away: about 0.6 power goes through. 3 throws each; most hits wins.
   'nem-con': {
-    seconds: 0, THROWS: 3, D: 7, H: 6, HIT: 0.9, // the ring's paper is big: powers 0.47–0.62 go through
+    seconds: 0, THROWS: 3, D: 7, H: 6, HIT: 0.9, FLIGHT: 1.1, // the ring's paper is big: powers 0.47–0.62 go through
     init: () => ({ turn: 0, throws: [], ball: null }),
     current(g) { const n = g.players.length; const k = g.s.turn % n, team1 = g.players.filter((p) => p.team === 1), team2 = g.players.filter((p) => p.team === 2); return (k % 2 ? team2 : team1)[Math.floor(k / 2) % team1.length]; },
     height(power) { const v = 6 + power * 10, a = 1.0, t = 7 / (v * Math.cos(a)); return 1.5 + v * Math.sin(a) * t - 4.9 * t * t; },
     act(g, p, move) {
       if (g.s.ball || p !== this.current(g) || !(move.power >= 0)) return;
-      const power = Math.min(1, Math.max(0, +move.power)), y = this.height(power), hit = Math.abs(y - this.H) < this.HIT;
-      g.s.ball = { player: p.id, power, y, hit, t: 0 }; g.s.throws.push({ player: p.id, team: p.team, hit });
-      if (hit) p.points += 1;
+      const power = Math.min(1, Math.max(0, +move.power)), y = this.height(power);
+      g.s.ball = { player: p.id, power, y, hit: Math.abs(y - this.H) < this.HIT, t: 0 };
     },
     bot(g, p, dt) { if (p !== this.current(g) || g.s.ball) return; g.wait = (g.wait || 0) + dt; if (g.wait < 1) return; g.wait = 0; const best = 0.55, noise = g.config.level === 2 ? 0.1 : 0.2; this.act(g, p, { power: best + (g.rng() - 0.5) * 2 * noise }); },
     tick(g, dt) {
-      if (g.s.ball && (g.s.ball.t += dt) > 1.6) { g.s.ball = null; g.s.turn++; }
+      const b = g.s.ball; if (b) { // it counts when it gets there, not when it leaves the hand
+        const air = b.t < this.FLIGHT; b.t += dt; if (air && b.t >= this.FLIGHT) { const p = g.players.find((q) => q.id === b.player); g.s.throws.push({ player: p.id, team: p.team, hit: b.hit }); if (b.hit) p.points += 1; }
+        if (b.t > 1.6) { g.s.ball = null; g.s.turn++; }
+      }
       if (g.s.turn >= g.players.length * this.THROWS && !g.s.ball) { const h = (t) => g.s.throws.filter((x) => x.team === t && x.hit).length; return h(1) === h(2) ? -1 : h(1) > h(2) ? 1 : 2; }
       return 0;
     },

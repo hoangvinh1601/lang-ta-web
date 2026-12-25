@@ -15,7 +15,7 @@ export function createFlatBoard(place, { onMove, onCell }) {
   // Square boards fit the height; Ô ăn quan is a long strip, so it fits the width.
   function rect() {
     const w = canvas.width, h = canvas.height, d = devicePixelRatio;
-    if (s.game === 'o-an-quan') { const size = Math.min(w * 0.94, (h - 170 * d) / 0.45); return { x: (w - size) / 2, y: (h - size) / 2 - 10 * d, size }; } // room for arrows and scores
+    if (s.game === 'o-an-quan') { const size = Math.min(w * 0.94, (h - 170 * d) / 0.45), room = (h - 330 * d) / 2 / (size / 7); return { x: (w - size) / 2, y: (h - size) / 2 - 10 * d, size, least: 15 * d, tall: Math.min(2.2, Math.max(1.1, room)) }; } // room for arrows and scores
     const size = Math.min(w, h - 80 * d) * 0.94;
     return { x: (w - size) / 2, y: (h - size) / 2 + 30 * d, size };
   }
@@ -45,11 +45,15 @@ export function createFlatBoard(place, { onMove, onCell }) {
       if (i < 0) return;
       if (s.s.b[i] === team) sel = i;
       else if (sel >= 0) { onMove({ from: sel, to: i }); sel = -1; }
-    } else {
-      const x = Math.floor((px - b.x) / b.size * s.n), y = Math.floor((py - b.y) / b.size * s.n);
-      if (x >= 0 && y >= 0 && x < s.n && y < s.n && !+s.board[y * s.n + x]) onCell(y * s.n + x);
     }
   };
+  // Caro: the squares are small under a finger, so its row and column light up while you hold, and the piece goes down where you let go.
+  let aim = -1; const aimAt = (e) => {
+    aim = -1; if (!s?.board || s.over || s.turn !== team) return; const b = rect(), x = Math.floor((e.clientX * devicePixelRatio - b.x) / b.size * s.n), y = Math.floor((e.clientY * devicePixelRatio - b.y) / b.size * s.n);
+    if (x >= 0 && y >= 0 && x < s.n && y < s.n && !+s.board[y * s.n + x]) aim = y * s.n + x;
+  };
+  canvas.onpointerdown = canvas.onpointermove = aimAt; canvas.onpointerleave = canvas.onpointercancel = () => { aim = -1; };
+  canvas.onpointerup = (e) => { aimAt(e); if (aim >= 0) onCell(aim); aim = -1; };
 
   return {
     busy: () => queue.length > 0,
@@ -59,7 +63,7 @@ export function createFlatBoard(place, { onMove, onCell }) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (s.game === 'o-an-quan') return drawOaq(ctx, s, b, team, { sel, anim: queue[0] });
       if (s.game === 'co-ganh') return drawGanh(ctx, s, b, sel, fx);
-      ctx.translate(b.x, b.y); drawBoard(ctx, s, b.size);
+      ctx.translate(b.x, b.y); drawBoard(ctx, s, b.size, { aim });
     },
     resize(w, h) { canvas.width = w * devicePixelRatio; canvas.height = h * devicePixelRatio; },
     dispose() { canvas.remove(); },

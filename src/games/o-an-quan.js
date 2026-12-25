@@ -63,6 +63,7 @@ export function finish(g) {
   return g.score[1] === g.score[2] ? 0 : g.score[1] > g.score[2] ? 1 : 2;
 }
 
+const LUCK = { 1: 30, 2: 0.5 }; // how much of the choice is chance: at 30 a beginner wins about every other game although going first is a drawback here
 export function aiMove(g, team, level = 1, rand = Math.random) {
   const search = (s, t, depth) => {
     let best = -1e9, move = null;
@@ -70,7 +71,7 @@ export function aiMove(g, team, level = 1, rand = Math.random) {
       const h = clone(s);
       let v = sow(h, t, m);
       if (depth > 1 && !isOver(h) && refill(h, 3 - t)) v -= 0.9 * search(h, 3 - t, depth - 1).v;
-      v += rand() * (level === 2 ? 0.5 : 6);
+      v += rand() * (LUCK[level] ?? LUCK[1]);
       if (v > best) { best = v; move = m; }
     }
     return { v: move ? best : 0, move };

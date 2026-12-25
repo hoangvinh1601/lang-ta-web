@@ -5,17 +5,17 @@ import { snapshot } from './protocol.js';
 
 export function localSession(config, name) {
   const me = 'me';
-  const g = createGame(config, [{ id: me, name, team: 1 }]);
+  const g = createGame(config, [{ id: me, name, team: 1 }]), moves = []; // several in one frame all count, in their order (let go of Ghì and pull)
   let input = {};
   return {
     me, config,
-    update(dt) { stepGame(g, Math.min(dt, 0.1), { [me]: input }); input = { mx: input.mx, mz: input.mz }; },
+    update(dt) { while (moves.length) stepGame(g, 0, { [me]: { move: moves.shift() } }); stepGame(g, Math.min(dt, 0.1), { [me]: input }); input = { mx: input.mx, mz: input.mz }; },
     state: () => snapshot(g),
     events() { const e = g.events; g.events = []; return e; },
     move(mx, mz) { input.mx = mx; input.mz = mz; },
     place(cell) { if (cell === undefined) input.place = true; else input.cell = cell; },
     shove() { input.shove = true; },
-    play(move) { input.move = move; },
+    play(move) { moves.push(move); },
     close() {},
   };
 }
