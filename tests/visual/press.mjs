@@ -183,7 +183,7 @@ check('xoá dữ liệu thì hỏi lại', { life: { xu: 77 } }, async (g) => {
 // ---------- small windows ----------
 for (const size of [[390, 844], [320, 568], [844, 390], [667, 375], [568, 320], [1280, 600]]) check(`màn ${size[0]}x${size[1]}: thấy đủ trò và lời chào`, { size, touch: true }, async (g) => {
   await g.press('#menu-btn'); const n = await g.page.locator('#game-cards button').count(), all = await g.fits('#game-cards button'), cut = await g.page.evaluate(() => [...document.querySelectorAll('#game-cards button')].filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
-  is([n, cut], [6, []], 'số trò, trò bị cắt chữ'); if (all[0] < 8 || all[2] > size[0] - 8) throw new Error(`thẻ sát mép: ${all}`);
+  is([n, cut], [6, []], 'số trò, trò bị cắt chữ'); await g.page.waitForFunction(() => [...document.querySelectorAll('#game-cards img')].every((i) => i.naturalWidth), null, { timeout: 5000 }); if (all[0] < 8 || all[2] > size[0] - 8) throw new Error(`thẻ sát mép: ${all}`);
   await g.page.evaluate(() => { document.querySelector('.intro-card').parentNode.classList.add('intro'); document.querySelectorAll('.screen').forEach((s) => { s.hidden = true; }); }); const t = await g.box('.tagline'); if (!t || t[0] < 12 || t[2] > size[0] - 12) throw new Error(`lời chào sát mép: ${t}`); await g.fits('.intro-card :is(.logo, button)');
 });
 for (const size of [[390, 844], [844, 390], [1280, 720]]) check(`múa quạt ${size[0]}x${size[1]}: thấy cả liền anh liền chị, chỉ một nút`, { life: {}, where: at('dance'), size, touch: size[0] < 1000 }, async (g) => {

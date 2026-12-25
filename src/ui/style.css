@@ -1,15 +1,16 @@
 @font-face { font-family: Nunito; src: url(../../assets/fonts/nunito.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; } /* the same letters on every machine, so what fits here fits there */
-:root { --sky: #8fd8ff; --grass: #7fd26a; --sun: #ffd54a; --ink: #3b2a1e; --paper: #fff8e1; --blue: #2f80ed; --red: #eb4b3d; --r: 18px; font-family: Nunito, system-ui, sans-serif; color: var(--ink); }
+:root { --sky: #8fd8ff; --grass: #7fd26a; --sun: #ffd54a; --ink: #3b2a1e; --paper: #fff8e1; --blue: #2f80ed; --red: #eb4b3d; --r: 18px; font-family: Nunito, system-ui, sans-serif; font-weight: 600; color: var(--ink); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: linear-gradient(var(--sky), #c9f0ff 60%, var(--grass) 60%); overflow: hidden; }
 button, input { font: inherit; color: inherit; }
-button { min-height: 44px; border: 3px solid var(--ink); border-radius: var(--r); background: #fff; padding: .55em 1em; font-weight: 700; cursor: pointer; box-shadow: 0 4px 0 var(--ink); }
+button { min-height: 44px; min-width: 44px; border: 3px solid var(--ink); border-radius: var(--r); background: #fff; padding: .55em 1em; font-weight: 800; cursor: pointer; box-shadow: 0 4px 0 var(--ink); }
+h1, h2, h3 { font-weight: 900; }
 button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 button.big { background: var(--sun); font-size: 1.15em; }
 input { border: 3px solid var(--ink); border-radius: 12px; padding: .45em .7em; background: #fff; width: 100%; }
 [hidden] { display: none !important; }
 .screen { position: absolute; inset: 0; background: rgba(40, 90, 60, .35); backdrop-filter: blur(3px); padding: max(16px, env(safe-area-inset-top)) 16px 16px; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; }
-.logo { font-size: clamp(48px, 12vw, 96px); margin: 8vh 0 0; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke; text-shadow: 0 6px 0 var(--ink); letter-spacing: 1px; }
+.logo { font-weight: 900; font-size: clamp(48px, 12vw, 96px); margin: 8vh 0 0; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke; text-shadow: 0 6px 0 var(--ink); letter-spacing: 1px; }
 .tagline { margin: 0 16px; font-weight: 700; background: #ffffffcc; padding: .3em .9em; border-radius: 20px; text-align: center; text-wrap: balance; }
 .modes { display: grid; gap: 14px; width: min(420px, 100%); margin-top: 3vh; }
 @media (max-height: 480px) { .modes { grid-template-columns: 1fr 1fr; width: min(720px, 100%); margin: 0; } }
@@ -18,7 +19,7 @@ input { border: 3px solid var(--ink); border-radius: 12px; padding: .45em .7em; 
 .foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 26px; background: linear-gradient(#fff8e100, var(--paper)); pointer-events: none; } :has(> .foot) > :nth-last-child(2) { padding-bottom: 14px; } /* lines fade out above it while there is more below; at the end the fade lies on nothing */
 .foot button { flex: 1 1 auto; } .foot:has(> [hidden]:only-child) { display: none; }
 .modes button { font-size: 1.25em; padding: .8em; text-align: left; }
-.modes button small { display: block; font-size: .65em; font-weight: 600; opacity: .75; }
+.modes button small { display: block; font-size: .65em; font-weight: 700; opacity: .75; }
 .modes button:nth-child(1) { background: var(--paper); }
 .modes button:nth-child(2) { background: #cfe5ff; }
 .modes button:nth-child(3) { background: #ffd2cc; }
@@ -79,7 +80,7 @@ main:has(> #play:not([hidden])) .toast { top: calc(max(10px, env(safe-area-inset
 .vstick { position: absolute; left: 24px; bottom: max(24px, env(safe-area-inset-bottom)); }
 /* bottom right: run and jump, over them who is near, over that what the place offers */
 .moves { position: absolute; right: 20px; bottom: max(24px, env(safe-area-inset-bottom)); display: flex; gap: 10px; touch-action: none; }
-.moves button { min-width: 84px; padding: .4em .8em; line-height: 1.15; } .moves kbd { display: block; font-size: .68em; font-weight: 600; opacity: .7; } .moves [aria-pressed="true"] { background: var(--sun); transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.moves button { min-width: 84px; padding: .4em .8em; line-height: 1.15; } .moves kbd { display: block; font-size: .68em; font-weight: 700; opacity: .7; } .moves [aria-pressed="true"] { background: var(--sun); transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 .touch .moves button { min-width: 72px; min-height: 72px; border-radius: 50%; padding: 0; background: #ffffffe0; } .touch .moves [aria-pressed="true"] { background: var(--sun); }
 .near { position: absolute; right: 20px; bottom: calc(max(24px, env(safe-area-inset-bottom)) + 72px); display: flex; flex-direction: column; align-items: end; gap: 12px; max-width: max(36vw, 180px); pointer-events: none; } .near > * { pointer-events: auto; } .touch .near button { font-size: 1em; } .touch .near { bottom: calc(max(24px, env(safe-area-inset-bottom)) + 86px); } /* never as wide as to reach the stick or you */
 .screen .modes, .screen .panel, .screen .cards { margin-top: 4vh; }
@@ -100,7 +101,7 @@ kbd { font: inherit; } .touch kbd { display: none !important; }
 .act { background: #bfe8a8; }
 .bag { position: absolute; right: 12px; top: 70px; width: min(360px, 92vw); max-height: 70vh; overflow: auto; z-index: 3; }
 .bag h3 { margin: 4px 0; }
-.item { justify-content: space-between; align-items: center; margin: 0; } .item button { flex: none; }
+.item { justify-content: space-between; align-items: center; margin: 0 0 6px; } .item button { flex: none; }
 .hint-small { margin: 0; font-size: .9em; }
 .minimap { flex: none; width: 120px; height: 120px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 4px 12px #0004; cursor: pointer; }
 .minimap.big { position: fixed; width: min(86vw, 86vh); height: min(86vw, 86vh); left: 50%; top: 50%; right: auto; transform: translate(-50%, -50%); z-index: 20; }
