@@ -1,5 +1,5 @@
 @font-face { font-family: Nunito; src: url(../../assets/fonts/nunito.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; } /* the same letters on every machine, so what fits here fits there */
-:root { --sky: #8fd8ff; --grass: #7fd26a; --sun: #ffd54a; --ink: #3b2a1e; --paper: #fff8e1; --blue: #2f80ed; --red: #eb4b3d; --r: 18px; font-family: Nunito, system-ui, sans-serif; font-weight: 600; color: var(--ink); }
+:root { --sky: #8fd8ff; --grass: #7fd26a; --sun: #ffd54a; --ink: #3b2a1e; --paper: #fff8e1; --blue: #2f80ed; --red: #eb4b3d; --r: 18px; --fade: 24px; font-family: Nunito, system-ui, sans-serif; font-weight: 600; color: var(--ink); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: linear-gradient(var(--sky), #c9f0ff 60%, var(--grass) 60%); overflow: hidden; }
 button, input { font: inherit; color: inherit; }
@@ -16,7 +16,7 @@ input { border: 3px solid var(--ink); border-radius: 12px; padding: .45em .7em; 
 @media (max-height: 480px) { .modes { grid-template-columns: 1fr 1fr; width: min(720px, 100%); margin: 0; } }
 /* what a panel is for stays in sight, however much there is above it (popup.gd's foot in the Godot build) */
 .foot { position: sticky; bottom: calc(-1 * var(--pad)); z-index: 1; grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad)); padding: 10px var(--pad) 14px; background: var(--paper); border-radius: 0 0 var(--r) var(--r); }
-.foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 26px; background: linear-gradient(#fff8e100, var(--paper)); pointer-events: none; } :has(> .foot) > :nth-last-child(2) { padding-bottom: 14px; } /* lines fade out above it while there is more below; at the end the fade lies on nothing */
+.foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: var(--fade); background: linear-gradient(#fff8e100, var(--paper)); pointer-events: none; } :has(> .foot) > :nth-last-child(2) { margin-bottom: calc(var(--fade) - 6px); } /* lines fade out above it while there is more below; at the end the fade lies on nothing */
 .foot button { flex: 1 1 auto; } .foot:has(> [hidden]:only-child) { display: none; }
 .modes button { font-size: 1.25em; padding: .8em; text-align: left; }
 .modes button small { display: block; font-size: .65em; font-weight: 700; opacity: .75; }
@@ -56,7 +56,7 @@ summary { font-weight: 800; cursor: pointer; }
 .result h3 { margin: 0; font-size: 1.6em; } .result p { margin: 0; } .result .why { font-size: .9em; text-wrap: balance; }
 .result table { width: 100%; border-collapse: collapse; }
 .result td { padding: 2px 4px; text-align: left; } .result td:last-child { white-space: nowrap; text-align: right; }
-@media (max-height: 480px) { .result { width: 270px; max-height: 98%; --pad: 10px; gap: 4px; font-size: 14px; } .result td { padding: 0 4px; } .result .foot button { padding: .3em .6em; } } /* a phone held sideways: everybody's points in sight */
+@media (max-height: 480px) { .result { width: 270px; max-height: 98%; --pad: 10px; --fade: 12px; gap: 4px; font-size: 14px; } .result td { padding: 0 4px; } .result .foot button { padding: .3em .6em; } } /* a phone held sideways: everybody's points in sight */
 .over :is(.actions, #mini, .tug-top, .tug-mini), .over:not(.classic) .stick { display: none !important; } /* the match is over: what it was played with goes */
 main:has(> #play:not([hidden])) .toast { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; } /* in a match words come from above, where no hand is */
 .toast { pointer-events: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: min(92vw, 30em); box-sizing: border-box; background: var(--ink); color: #fff; padding: .5em 1em; border-radius: 12px; z-index: 9; }
