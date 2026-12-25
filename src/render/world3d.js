@@ -143,7 +143,7 @@ const PROP = {
     g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), 0x7a4b1f, 0, 1.6, 0)); return g; },
 };
 
-export const readyWorld = () => ready(VN); // its models, before buildWorld
+export const readyWorld = () => Promise.all([ready(VN), document.fonts?.load('800 20px Nunito', 'Làng')]); // its models, before buildWorld
 export function buildWorld(scene) {
   words.start();
   const big = new Batch(), small = new Batch(24), live = { ducks: [], swings: [], bells: [], gates: [], home: null, rent: null, small: [], tall: [] };

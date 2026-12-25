@@ -54,7 +54,7 @@ check('người mới: có dấu trên đầu người được chỉ và trên 
   const go = async (f) => { await g.page.evaluate(f); await g.run(1.2); return marks(); }; const spot = (id) => { const s = SPOTS.find((q) => q.id === id); return [[s.x, s.z, 3.4]]; };
   is(await go(() => { langta.life.played = 1; langta.life.xu = 5; }), [], 'kiếm xu: nơi nào cũng được'); is(await go(() => { langta.life.xu = 20; }), spot('rent'), 'thuê nhà');
   is(await go(() => { langta.life.home = { kind: 'rent', at: 0, decor: {} }; }), ['co-lan'], 'mua đồ'); is((await go(() => { langta.life.bag = { 'den-dau': 1 }; }))[0][2], 7, 'về nhà');
-  is(await go(() => { langta.life.home.decor = { giua: 'ban-ghe' }; langta.life.daily = { ...langta.life.daily, kinds: ['fish', 'talk', 'gift'], n: {} }; }), spot('fish-river'), 'việc hôm nay');
+  is(await go(() => { langta.life.home.decor = { giua: 'ban-ghe' }; const d = new Date(); langta.life.daily = { day: `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`, kinds: ['fish', 'talk', 'gift'], n: {} }; }), spot('fish-river'), 'việc hôm nay');
 });
 // ---------- what was begun in the village ends when you leave it ----------
 check('rời làng thì lời mời chơi hết hiệu lực', {}, async (g) => {
@@ -130,9 +130,9 @@ check('dòng gợi ý theo việc tiếp theo', { life: { xu: 10 } }, async (g) 
   await g.page.evaluate(() => { langta.life.home = { kind: 'rent', at: 0, decor: {} }; }); if (!/chợ/.test(await hint())) throw new Error(await hint());
 });
 // ---------- bag, gifts, market ----------
-check('quà tới đúng người ghi trên nút', { life: { bag: { 'banh-bo': 3 } } }, async (g) => {
-  await g.beside(LEM); await g.press('#bag-btn'); is(await g.text('[data-gift]'), `Tặng ${LEM.name}`, 'nút'); await g.beside(NAM); await g.press('[data-gift]'); is(Object.keys((await g.life()).friends), [LEM.id], 'người nhận');
-  await g.stand(0, 30); await g.press('[data-gift]'); is((await g.life()).friends[LEM.id], 2, 'quà thứ hai');
+check('quà tới đúng người ghi trên nút, đi xa thì túi đóng', { life: { bag: { 'banh-bo': 3 } } }, async (g) => {
+  await g.beside(LEM); await g.press('#bag-btn'); is(await g.text('[data-gift]'), `Tặng ${LEM.name}`, 'nút'); await g.press('[data-gift]'); await g.press('[data-gift]'); is((await g.life()).friends, { [LEM.id]: 2 }, 'hai món cho cùng người');
+  await g.beside(NAM); await g.run(0.1); is(await g.shown('#bag'), false, 'túi mở cạnh người trước'); await g.press('#bag-btn'); is(await g.text('[data-gift]'), `Tặng ${NAM.name}`, 'người mới');
 });
 check('mua, bán ở chợ', { life: { xu: 9, bag: { 'ca-ro': 1 } } }, async (g) => {
   await g.beside(SHOP); await g.press('#talk'); await g.run(1); await g.press('[data-sell="ca-ro"]'); await g.press('[data-buy="ban-ghe"]'); await g.press('[data-buy="ban-ghe"]');

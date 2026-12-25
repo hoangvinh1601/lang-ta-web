@@ -28,4 +28,6 @@
 ## Còn lại
 - `assets/models/animals/cho.glb`: Shiba Inu của Quaternius (CC0), xem `cho-LICENSE.txt`.
 - three.js 0.170.0 (MIT), nằm trong `vendor/three/`, chép nguyên từ gói npm (tests/security.test.js so từng byte). Máy chủ dùng `ws` (MIT).
-- Mô hình Tripo (nón lá, ấm trà, gáo dừa, đôi guốc) chỉ có ở bản Godot: CC BY 4.0, bắt buộc ghi công trong game.
+- Mô hình Tripo (nón lá, ấm trà, gáo dừa) chỉ có ở bản Godot: CC BY 4.0, bắt buộc ghi công trong game.
+- `assets/fonts/nunito.woff2`: phông Nunito (Vernon Adams và cộng sự), giấy phép SIL OFL 1.1 kèm ở `assets/fonts/OFL.txt`; cùng phông với bản Godot, cắt còn chữ Latin và tiếng Việt.
+- `assets/icons/*.svg`: hình sáu trò, tự vẽ; bản Godot dùng đúng các file này.

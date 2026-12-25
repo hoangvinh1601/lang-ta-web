@@ -47,9 +47,9 @@ const PAINT = {
     for (let i = 0; i < 128; i += 16) { x.beginPath(); x.moveTo(0, i); x.lineTo(128, i); x.stroke(); }
     for (let i = 0; i < 40; i++) { x.fillStyle = '#ffffff14'; x.fillRect((i * 41) % 128, (i * 23) % 128, 20, 2); }
   },
-  water(x) { // soft wave lines and sparkles; scrolled every frame
+  water(x) { // two whole waves across, so tiles join; soft wave lines and sparkles; scrolled every frame
     x.strokeStyle = '#ffffff55'; x.lineWidth = 2;
-    for (let r = 8; r < 128; r += 16) { x.beginPath(); for (let c = 0; c <= 128; c += 8) x.lineTo(c, r + Math.sin((c + r * 3) / 12) * 3); x.stroke(); }
+    for (let r = 8; r < 128; r += 16) { x.beginPath(); for (let c = 0; c <= 128; c += 8) x.lineTo(c, r + Math.sin((c + r * 3) * Math.PI / 32) * 3); x.stroke(); }
     for (let i = 0; i < 30; i++) { x.fillStyle = '#ffffff88'; x.fillRect((i * 43) % 128, (i * 71) % 128, 3, 1); }
   },
   stone(x) {

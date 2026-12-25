@@ -19,12 +19,12 @@ export const ITEMS = [
 // The games, in menu order. arena: has the 3D đối kháng yard. action: real-time (game/action-game.js), else turn by turn.
 // team: can be played by teams of 2 to 4.
 export const GAMES = {
-  caro: { name: 'Caro', icon: '⭕', arena: true, team: true },
-  'o-an-quan': { name: 'Ô ăn quan', icon: '🪨' },
-  'co-ganh': { name: 'Cờ gánh', icon: '♟️' },
-  'nhay-day': { name: 'Nhảy dây', icon: '🪢', action: true, team: true },
-  'keo-co': { name: 'Kéo co', icon: '💪', action: true, team: true },
-  'nem-con': { name: 'Ném còn', icon: '🎯', action: true, team: true },
+  caro: { name: 'Caro', arena: true, team: true },
+  'o-an-quan': { name: 'Ô ăn quan' },
+  'co-ganh': { name: 'Cờ gánh' },
+  'nhay-day': { name: 'Nhảy dây', action: true, team: true },
+  'keo-co': { name: 'Kéo co', action: true, team: true },
+  'nem-con': { name: 'Ném còn', action: true, team: true },
 };
 
 export function makeConfig({ game = 'caro', style = 'classic', teamSize = 1, pk = 'solo', level = 1, boardSize = 15, turnSeconds = 25 } = {}) {

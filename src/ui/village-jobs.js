@@ -29,7 +29,8 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
   const stand = () => { const { from } = s.seat; s.player = placeAt(s.player, from.x, from.z, from.swim); s.seat = null; };
   let leave = null; // what the open panel has running, to stop when it closes
   const close = () => { leave?.(); leave = null; box.hidden = true; box.innerHTML = ''; box.onclick = null; };
-  const open = (html) => { close(); box.innerHTML = html + '<div class="foot"><button class="big" data-close>Đóng</button></div>'; box.hidden = false; };
+  let opened = null; // where you stood: walk off and the panel closes
+  const open = (html) => { close(); opened = s.player; box.innerHTML = html + '<div class="foot"><button class="big" data-close>Đóng</button></div>'; box.hidden = false; };
   box.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) close(); });
 
   // ---- the action button ----
@@ -90,6 +91,7 @@ export function createJobs({ root, s, life, say, save, goal, view, clock }) {
 
   // ---- every frame ----
   function update(dt) {
+    if (!box.hidden && Math.hypot(s.player.x - opened.x, s.player.z - opened.z) > 3) close();
     const a = s.act; if (!a) return;
     if (a.at.tree) { a.t += dt; const { tree, off } = a.at; if (a.top && climbed(a.at, a.t) >= tree.top) { a.top(); a.top = null; } if (off != null && !climbed(a.at, a.t)) { s.act = null; s.lift = 0; } return; }
     if ((a.t += dt) >= a.seconds) { s.act = null; s.lift = 0; if (a.done) { a.done(); save(); } }

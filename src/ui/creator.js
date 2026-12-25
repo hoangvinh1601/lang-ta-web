@@ -52,7 +52,8 @@ export function createCreator(root, onDone) {
   function set(k, v) { av = normalizeAvatar({ ...av, [k]: v }); preview.show(av); render(); }
 
   nameIn.oninput = () => { av = normalizeAvatar({ ...av, name: nameIn.value }); };
-  root.querySelector('.done').onclick = () => { preview.dispose(); preview = null; onDone(av); };
+  const leave = () => { preview.dispose(); preview = null; };
+  root.querySelector('.done').onclick = () => { leave(); onDone(av); }; root.querySelector('.back').onclick = leave; // back: as you were
 
   return {
     open(current) {

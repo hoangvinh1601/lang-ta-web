@@ -51,7 +51,7 @@ export function drawOaq(ctx, s, r, myTeam, ui = {}) {
       ctx.fillStyle = ['#8d8d96', '#a39a8a', '#7a7a84'][k % 3];
       ctx.beginPath(); ctx.arc(c.x + c.w / 2 + Math.cos(a) * d, c.y + c.h * (isQuan(i) ? 0.62 : 0.5) + Math.sin(a) * d, c.w * (r.tall > 1.5 ? 0.08 : 0.055), 0, 7); ctx.fill();
     }
-    ctx.fillStyle = INK; ctx.font = `bold ${words(r, L.cw * 0.18)}px system-ui`; ctx.textAlign = 'center'; // in a quan square, which is round, in the middle at the bottom
+    ctx.fillStyle = INK; ctx.font = `bold ${words(r, L.cw * 0.18)}px Nunito, system-ui`; ctx.textAlign = 'center'; // in a quan square, which is round, in the middle at the bottom
     ctx.fillText(String(g.c[i] + (g.big[i] ? 10 : 0)), c.x + c.w * (isQuan(i) ? 0.5 : 0.82), c.y + c.h * (isQuan(i) ? 0.9 : 1) - 8);
   }
   // the hand: stones still to drop, floating over the current square
@@ -62,13 +62,13 @@ export function drawOaq(ctx, s, r, myTeam, ui = {}) {
   }
   if (myTurn && ui.sel >= 0) for (const a of oaqArrows(r, ui.sel)) {
     ctx.fillStyle = '#2f80ed'; roundRect(ctx, a.x, a.y, a.w, a.h, 14); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = `bold ${words(r, L.cw * 0.19)}px system-ui`; ctx.fillText(a.label, a.x + a.w / 2, a.y + a.h * 0.64);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = `bold ${words(r, L.cw * 0.19)}px Nunito, system-ui`; ctx.fillText(a.label, a.x + a.w / 2, a.y + a.h * 0.64);
   }
   const say = words(r, L.cw * 0.22), low = say * 1.6, side = ui.sel >= 0 && myTurn ? oaqArrows(r, ui.sel)[0].h + 12 : 0; // under the arrows while they are there
-  ctx.textAlign = 'center'; ctx.font = `bold ${say}px system-ui`;
+  ctx.textAlign = 'center'; ctx.font = `bold ${say}px Nunito, system-ui`;
   ctx.fillStyle = TEAM[2]; ctx.fillText(`Đội Đỏ: ${g.score[2]} điểm`, r.x + r.size / 2, L.top - 18 - (myTeam === 2 ? side : 0));
   ctx.fillStyle = TEAM[1]; ctx.fillText(`Đội Xanh: ${g.score[1]} điểm`, r.x + r.size / 2, L.top + L.ch * 2 + 12 + say + (myTeam === 1 ? side : 0));
-  if (myTurn && !(ui.sel >= 0)) { ctx.fillStyle = INK; ctx.font = `${words(r, L.cw * 0.17)}px system-ui`; ctx.fillText('Chạm một ô sáng của bạn để bốc sỏi', r.x + r.size / 2, L.top + L.ch * 2 + 12 + say + low); }
+  if (myTurn && !(ui.sel >= 0)) { ctx.fillStyle = INK; ctx.font = `${words(r, L.cw * 0.17)}px Nunito, system-ui`; ctx.fillText('Chạm một ô sáng của bạn để bốc sỏi', r.x + r.size / 2, L.top + L.ch * 2 + 12 + say + low); }
 }
 
 // Tap: an arrow (play), or one of your pits with stones (choose it). Returns { move } or { sel }.
@@ -83,7 +83,7 @@ export function hitOaq(s, r, x, y, myTeam, sel) {
 }
 
 function bubble(ctx, x, y, text, px, color) {
-  ctx.font = `bold ${px}px system-ui`; const w = ctx.measureText(text).width + px;
+  ctx.font = `bold ${px}px Nunito, system-ui`; const w = ctx.measureText(text).width + px;
   ctx.fillStyle = '#fffdf5'; ctx.strokeStyle = color; ctx.lineWidth = 3; roundRect(ctx, x - w / 2, y - px, w, px * 1.6, px * 0.6); ctx.fill(); ctx.stroke();
   ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.fillText(text, x, y + px * 0.35);
 }

@@ -74,10 +74,10 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     save();
   };
 
-  // Bag: sell at the market, give gifts to whoever you are talking to, buy seeds from Cô Lan. It stays with whoever it was opened beside.
-  let beside = null;
+  // Bag: sell at the market, give gifts to whoever you are talking to, buy seeds from Cô Lan. It stays with whoever it was opened beside, until you walk off.
+  let beside = null, opened = s.player; // who with, and where you stood
   function openBag(who) {
-    beside = who; const atMarket = who?.shop, friend = who && !who.shop && !activity(who, s.t).busy ? who : null;
+    beside = who; opened = s.player; const atMarket = who?.shop, friend = who && !who.shop && !activity(who, s.t).busy ? who : null;
     const items = Object.entries(life.bag);
     bagBox.innerHTML = `<h3>Túi đồ · ${life.xu} xu</h3>`
       + (items.length ? items.map(([k, n]) => `<div class="row item"><span>${ITEMS[k].name} × ${n}</span>`
@@ -206,7 +206,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     // blurred view behind and the menu's own 3D preview never ask the GPU for two full scenes at once
     coveredDt += dt;
     if (active || s.intro || coveredDt > 0.12) { view.draw(s, coveredDt, !active && !s.intro); coveredDt = 0; blink.style.opacity = view.door.dark; }
-    near = s.intro || !active || s.act ? null : nearestNpc(s.player, s.t);
+    near = s.intro || !active || s.act ? null : nearestNpc(s.player, s.t); if (!bagBox.hidden && Math.hypot(s.player.x - opened.x, s.player.z - opened.z) > 3) bagBox.hidden = true; // you walked off: no buying or giving from afar
     talkBtn.hidden = !near;
     spot = s.intro || s.player.ride ? null : nearSpot(); // on the buffalo's back there is one thing to do: get off
     extra = s.intro || spot ? null : jobs.free();
@@ -217,7 +217,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     if (near) {
       const a = activity(near, s.t);
       talkBtn.classList.toggle('waiting', a.busy);
-      talkBtn.textContent = a.busy ? `Đợi ${near.name} ${near.activity.name} xong · ${Math.ceil(a.left)}s` : near.game ? `Chơi ${GAME_NAME[near.game]} với ${near.name}` : `Nói chuyện với ${near.name}`;
+      talkBtn.textContent = a.busy ? `Đợi ${near.name} · ${Math.ceil(a.left)}s` : near.game ? `Chơi ${GAME_NAME[near.game]} với ${near.name}` : `Nói chuyện với ${near.name}`;
     }
     if ((mapTimer -= dt) <= 0 && !s.intro) { mapTimer = 0.25; drawMinimap(mini, s.player, s.t, mini.classList.contains('big'), jobs.marks()); }
     placeBubbles();
@@ -226,11 +226,12 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
 
   // Villagers chat on their own and the loa xã makes announcements, so the village feels alive.
   function chatter() {
+    const talking = Math.max(0, ...[...bubbles.values()].map((b) => b.until)); if (talking > s.t) { nextChat = Math.max(nextChat, talking + 1); nextLoa = Math.max(nextLoa, talking + 1); return; } // one voice at a time
     if (s.t > nextChat) {
       // someone near the player says something
       const near = NPCS.filter((n) => { const q = npcPos(n, s.t); return Math.hypot(q.x - s.player.x, q.z - s.player.z) < 30; });
-      const n = near[Math.floor(Math.random() * near.length)], line = n && chat(R, n, s.t); if (line) say(n.id, line, 3.5);
-      nextChat = s.t + TALK.pause[0] + Math.random() * TALK.pause[1];
+      const n = near[Math.floor(Math.random() * near.length)], line = n && chat(R, n, s.t); nextChat = s.t + TALK.pause[0] + Math.random() * TALK.pause[1];
+      if (line) return say(n.id, line, 3.5);
     }
     if (s.t > nextLoa && Math.hypot(LOA.x - s.player.x, LOA.z - s.player.z) < 45) { say('loa', ANNOUNCEMENTS[Math.floor(Math.random() * ANNOUNCEMENTS.length)], 6); nextLoa = s.t + 22; }
   }

@@ -50,7 +50,7 @@ const match = createPlay({
 // ---------- Which game, and how ----------
 for (const [id, g] of Object.entries(GAMES)) {
   const b = document.createElement('button');
-  b.innerHTML = `<span>${g.icon}</span>${g.name}`;
+  b.innerHTML = `<img src="assets/icons/${id}.svg" alt="">${g.name}`;
   b.onclick = () => openModes(id);
   $('#game-cards').append(b);
 }

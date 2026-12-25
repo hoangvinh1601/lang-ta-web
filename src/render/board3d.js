@@ -295,7 +295,7 @@ function label() {
   let last = '';
   sp.set = (text) => { // a rounded tag just wide enough for the text, centred
     if (text === last) return; last = text; c.clearRect(0, 0, 384, 64);
-    let px = 34; c.font = `bold ${px}px system-ui`; while (c.measureText(text).width > 350 && px > 14) { px -= 2; c.font = `bold ${px}px system-ui`; }
+    let px = 34; c.font = `bold ${px}px Nunito, system-ui`; while (c.measureText(text).width > 350 && px > 14) { px -= 2; c.font = `bold ${px}px Nunito, system-ui`; }
     const w = c.measureText(text).width + 30;
     c.fillStyle = '#fffdf5'; c.beginPath(); c.roundRect(192 - w / 2, 4, w, 56, 20); c.fill(); c.lineWidth = 4; c.strokeStyle = '#3b2a1e'; c.stroke();
     c.fillStyle = '#3b2a1e'; c.textAlign = 'center'; c.fillText(text, 192, 44); tex.needsUpdate = true;
