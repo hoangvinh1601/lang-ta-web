@@ -2,7 +2,8 @@
 // Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
 import { THREE, part, createStage, giveBack, aim, clear, bicycle, wake, puff } from './models.js';
 import { model, gather, piece, Batch, WIND, STEPS, KNOCK, step } from './kit.js';
-import { buildWorld, buildRoom } from './world3d.js';
+import { buildWorld, buildRoom, duck } from './world3d.js';
+import { createDrift, createBursts } from './drift3d.js';
 import { sound } from '../ui/sound.js';
 import { chibi, animateChibi, inHand, wear, clothes, buffalo, dog, animateBuffalo, tickHerd } from './people.js';
 import { flatness, stepDuck, stepDog, PONDS, USES } from '../game/react.js';
@@ -37,6 +38,7 @@ export function createVillageView(place) {
   const gestures = new Map(), gesture = (id, act, secs = 2) => gestures.set(id, { act, from: now, until: now + (act === 'dodge' ? 0.8 : secs) });
   const view = { yaw: Math.PI, firstPerson: false };
   const mount = buffalo(); mount.visible = false; scene.add(mount); // the buffalo you ride
+  const drift = createDrift(scene, gather(duck())), bursts = createBursts(scene);
   let targets = []; const gems = new THREE.Group(), gem = part(new THREE.OctahedronGeometry(0.6), 0xffb300); scene.add(gems); // over where you are sent (village-jobs.js)
   function setTargets(list) { targets = list; while (gems.children.length < list.length) gems.add(gem.clone()); gems.children.forEach((g, i) => { g.visible = i < list.length; g.scale.setScalar(list[i]?.size || 1); }); }
   let home = 'none'; // 'none' | 'building' | 'built' for the build plot
@@ -134,6 +136,7 @@ export function createVillageView(place) {
   }
   // The animals that go about by themselves. p: you {x, z, race, wet}; heard(kind, x, z): one of them speaks up
   function beasts(t, dt, p, heard) {
+    drift.tick(t, dt, p, [22, 26, 40, 46][stage.level()]);
     const q = npcPos(tun, t), c = Math.cos(q.face), s = Math.sin(q.face); if (!dogAt.master) { dogAt.x = q.x; dogAt.z = q.z; }
     dogAt.master = { x: q.x - 1.4 * (c + s), z: q.z - 1.4 * (c - s) }; if (stepDog(dogAt, dogAt.master, p, t, dt)) heard?.('dog', dogAt);
     pet.position.set(dogAt.x, groundY(dogAt.x, dogAt.z), dogAt.z); pet.rotation.y = dogAt.face; pet.visible = Math.hypot(dogAt.x - p.x, dogAt.z - p.z) < 40; pet.userData.want = dogAt.speed > 2.2 ? 'Gallop' : dogAt.speed > 0.2 ? 'Walk' : 'Idle';
@@ -151,6 +154,7 @@ export function createVillageView(place) {
     const t = s.t, left = door.room, pace = s.act ? along(s.act.kind, s.act.at, s.act.t) : s.moving && !s.seat ? s.vel : undefined;
     if (!s.intro && open && stepDoor(door, s.player, pace || { x: 0, z: 0 }, dt)) goThrough(door.room, left);
     if (!room) { folk(t, s.player.x, s.player.z); beasts(t, dt, { x: s.player.x, z: s.player.z, race: s.player.sprint && s.moving, wet: s.player.swim || !!s.lift }, s.heard); trodden(s, t); }
+    bursts.tick(dt);
     for (const p of plots.values()) if (p.mark) { p.mark.rotation.y = t * 2; p.mark.position.y = 1.4 + Math.sin(t * 3) * 0.12; }
     cam.face += angleDiff(s.player.face, cam.face) * Math.min(1, dt * 12); // turn smoothly
     // swimming sits low in the water, riding sits on the buffalo, climbing lifts you up the trunk
@@ -216,8 +220,8 @@ export function createVillageView(place) {
     const yours = [player, mount, gems, rings, ...[...plots.values()].map((p) => p.mark).filter(Boolean)]; for (const o of yours) o.visible = false;
     return {
       scene: here, camera: eye, aim: (...a) => aim(eye, ...a), clear: (...sides) => clear(eye, ...size, ...sides),
-      follow(_x, _z, dt) { WIND.value = t += dt; folk(t, x, z); for (const id of ids) npcs.get(id).visible = false; crowd.update(dt, [4, 6, 9, 9][stage.level()]); beasts(t, dt, { x, z, wet: true }); eye.getWorldPosition(v); const free = v.distanceTo(here.position) - 1; for (const g of npcs.values()) if (v.distanceTo(g.position) < free) g.visible = false; tickHerd(t); show(x, z); stage.follow(x, z, dt); if (!about) player.visible = false; about = false; },
-      cheer: crowd.cheer, hear: crowd.hear, greet: (p) => crowd.greet(p.x - x, p.z - z), words(who) { v.copy(crowd.place(who)).project(eye); return { x: (v.x + 1) / 2 * size[0], y: (1 - v.y) / 2 * size[1], visible: v.z < 1 && Math.abs(v.x) < 1 }; },
+      follow(_x, _z, dt) { WIND.value = t += dt; bursts.tick(dt); folk(t, x, z); for (const id of ids) npcs.get(id).visible = false; crowd.update(dt, [4, 6, 9, 9][stage.level()]); beasts(t, dt, { x, z, wet: true }); eye.getWorldPosition(v); const free = v.distanceTo(here.position) - 1; for (const g of npcs.values()) if (v.distanceTo(g.position) < free) g.visible = false; tickHerd(t); show(x, z); stage.follow(x, z, dt); if (!about) player.visible = false; about = false; },
+      cheer(what, team) { if (what === 'won') for (const [a, b] of [[-3, -2], [3, -2], [0, -4]]) bursts.throw(x + a, 0.6, z + b); return crowd.cheer(what, team); }, hear: crowd.hear, greet: (p) => crowd.greet(p.x - x, p.z - z), words(who) { v.copy(crowd.place(who)).project(eye); return { x: (v.x + 1) / 2 * size[0], y: (1 - v.y) / 2 * size[1], visible: v.z < 1 && Math.abs(v.x) < 1 }; },
       // You, off the game for a while: p is where you are in the village (yard.js roam), c the body the game gave you, else your own
       stroll(p, dt, c = player) {
         const off = c.parent === here ? [x, z] : [0, 0], y = p.air ?? groundY(p.x, p.z); about = true; if (look.d === undefined) cam.face = p.face; cam.face += angleDiff(p.face, cam.face) * Math.min(1, dt * 12);
@@ -247,7 +251,7 @@ export function createVillageView(place) {
   // The angle the camera found by itself becomes yours: when you set off, or take the view in hand, nothing jumps.
   function settle() { const o = eye.off || 0; view.yaw += o; cam.yaw += o; if (eye.last !== undefined) { eye.last += o; eye.off = eye.offV = 0; eye.aim = [0, eye.aim[1], eye.aim[2]]; } }
 
-  return { opened, settle, draw, lend, resize, dispose: stage.dispose, view, door, screenPos, pickNpc, setAvatar, updatePlots, setTargets, gems, setHome, setDecor, gesture, knock, splash: (x, z) => { for (const k of [0.9, 1.5, 2.1]) rings.from(x, z, k); }, shake: (k) => { cam.shake = k; } };
+  return { opened, settle, draw, lend, resize, dispose: stage.dispose, view, door, screenPos, pickNpc, setAvatar, updatePlots, setTargets, gems, setHome, setDecor, gesture, knock, burst: bursts.throw, splash: (x, z) => { for (const k of [0.9, 1.5, 2.1]) rings.from(x, z, k); }, shake: (k) => { cam.shake = k; } };
 }
 
 const AHEAD = 3.7; // the buffalo's middle, this far before the hands on the plough

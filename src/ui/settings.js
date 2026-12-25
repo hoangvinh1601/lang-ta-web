@@ -25,8 +25,14 @@ const ISSUE = 'https://github.com/hoangvinh1601/lang-ta-web/issues/new';
 // Đồ họa "Thấp" keeps it at level 1: fewer pixels and no shadows, for weak phones.
 const guard = globalThis.langtaGuard || { level: 3 };
 export const level = () => (settings.quality === 'thap' ? Math.min(1, guard.level) : guard.level);
-const PIXELS = [0.6e6, 1.0e6, 1.6e6, 3.0e6]; // the most pixels a frame may have at each level, whatever the screen
-export const pixelRatio = (w = innerWidth, h = innerHeight) => Math.min(devicePixelRatio, Math.sqrt(PIXELS[level()] / Math.max(1, w * h)));
+// A pixel of ours for each one of the screen, from the level everybody starts at: a smaller picture made larger is soft all over, so a
+// slow machine first sees plants and people less far (village3d.js) and only at the last level draws fewer pixels.
+const PIXELS = [1.2e6, 2.1e6, 2.1e6, 3.0e6], LOST = 0.6e6; // the most pixels a frame may have at each level, whatever the screen; LOST: after the browser took the graphics away
+export const edges = !guard.light; // smooth edges take memory on the graphics card: not on a machine that ran out of it. Settled when the page opens
+export function pixelRatio(w = innerWidth, h = innerHeight) {
+  const all = Math.min(devicePixelRatio, level() > 2 ? 3 : 2), r = Math.sqrt((guard.light ? LOST : PIXELS[level()]) / Math.max(1, w * h));
+  return r > all * 0.9 ? all : r; // nearly all of them is the worst bargain: as soft as far fewer, and hardly quicker
+}
 export const shadows = () => settings.quality !== 'thap' && guard.level > 0;
 
 export function openSettings(box) {

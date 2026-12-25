@@ -2,6 +2,7 @@
 // assets/models/vn: our buildings (lang-ta-godot/tools/village_kit.py), assets/models/cay: our plants (plants_build.py).
 // One clay material draws all of it, so still things merge into a few big meshes (Batch).
 import { THREE, clay } from './models.js';
+import { LEAVES } from './palette.js';
 import { GLTFLoader } from '../../vendor/three/loaders/GLTFLoader.js';
 
 const BASE = new URL('../../assets/models/', import.meta.url);
@@ -27,9 +28,16 @@ export function gather(root, isRoof = () => false) {
   });
   return out;
 }
+// The same plant with its leaves in one tone: what was lighter or darker within it stays so, a third as much.
+function toned(M, tone) {
+  const leaf = [], light = (i) => M.c[i * 3] * 0.21 + M.c[i * 3 + 1] * 0.72 + M.c[i * 3 + 2] * 0.07, c = M.c.slice(); let sum = 0;
+  for (let i = 0; i < M.sway.length; i++) if (c[i * 3 + 1] > c[i * 3] * 1.04 && c[i * 3 + 1] > c[i * 3 + 2] * 1.3) { leaf.push(i); sum += light(i); }
+  color.set(tone); for (const i of leaf) { const k = 0.68 + 0.32 * Math.min(2, light(i) * leaf.length / sum); c[i * 3] = color.r * k; c[i * 3 + 1] = color.g * k; c[i * 3 + 2] = color.b * k; }
+  return { ...M, c };
+}
 export async function ready(names) { // names under assets/models, without the ending; the plants come in one file
   const load = new GLTFLoader(), get = (f) => load.loadAsync(new URL(f, BASE).href);
-  await Promise.all([get('cay/cay.glb').then((g) => { for (const m of g.scene.children) models.set(m.name, gather(m)); }), ...names.map((n) => get(`${n}.gltf`).then(({ scene }) => {
+  await Promise.all([get('cay/cay.glb').then((g) => { for (const m of g.scene.children) models.set(m.name, gather(m)); for (const f of ['', '~', '~~']) if (models.has('cay-tron' + f)) models.set('cay-tron2' + f, models.get('cay-tron' + f)); for (const [n, M] of models) { const kind = n.replace(/~/g, ''), tone = LEAVES[kind] ?? LEAVES[kind.split('-')[0]]; if (tone) models.set(n, toned(M, tone)); } }), ...names.map((n) => get(`${n}.gltf`).then(({ scene }) => {
     const apart = {}; for (const k of ['seat', 'bell']) { const o = scene.getObjectByName(k); if (o) { o.updateWorldMatrix(true, false); apart[k] = o.matrixWorld.clone(); const own = o.clone(); own.position.set(0, 0, 0); own.quaternion.identity(); own.scale.set(1, 1, 1); models.set(`${n}:${k}`, gather(own)); o.removeFromParent(); } }
     models.set(n, Object.assign(gather(scene, (o) => { for (let q = o; q; q = q.parent) if (q.name === 'roof') return true; return false; }), { apart }));
   }))]);

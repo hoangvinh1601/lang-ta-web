@@ -3,6 +3,7 @@
 //   node tools/export-world.mjs ../lang-ta-godot      (CHROMIUM=/path when Playwright's own browser is not there)
 // -> assets/data/world.bin   models (points, normals, colours) and where each copy stands, square by square
 //    assets/data/chu.png     the words on the boards
+//    assets/shaders/palette.gdshaderinc   the light, the haze, the sky and the water (src/render/palette.js)
 //    web/camera.js           this build's camera, for the browser build: GDScript is too slow there
 import { writeFileSync, readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -37,6 +38,8 @@ const got = await page.evaluate(async (map) => {
   const { around } = await import('/src/game/arena.js'); // the Caro yard is dressed with these: names, so the other build finds them
   for (const n of new Set(['co-1', 'co-2', 'rau-1', 'lua-non', 'da-1', 'da-2', 'da-3', ...around(15).map(([n]) => n)])) names[n] = model(n === 'dinh-toi' ? dim('dinh') : models.get(n));
   names['hoi-lang'] = model((await import('/src/render/arena3d.js')).festival(15));
+  // what drifts by (src/render/drift3d.js)
+  const D = await import('/src/game/drift.js'), look = await import('/src/render/drift3d.js'), W = await import('/src/render/world3d.js'), drift = { boats: D.BOATS.map((b, i) => ({ ...b, m: model(gather(look.sampan(i))) })), oar: model(gather(look.oar())), ducks: { ...D.DUCKS, m: model(gather(W.duck())) }, egrets: { ...D.EGRETS, m: model(gather(new THREE.Mesh(look.wings(), new THREE.MeshBasicMaterial({ vertexColors: true })))) }, paper: look.PAPER };
   const { PROPS, WALLED } = await import('/src/game/village.js'), at = (P) => PROPS.indexOf(P);
   const moving = { ducks: live.ducks.map(({ o, a }) => ({ i: a.i, x: a.x, z: a.z, m: own(o) })), swings: live.swings.map((w) => ({ p: at(w.P), at: mat(w.seat.parent), m: own(w.seat) })), bells: live.bells.map((w) => ({ p: at(w.P), at: mat(w.bell.parent), m: own(w.bell) })), gates: live.gates.map((g) => ({ x: g.x, z: g.z, at: mat(g.hinge), m: own(g.hinge) })), home: Object.fromEntries(Object.entries(live.home).map(([k, o]) => [k, { at: mat(o), m: own(o) }])) };
   // the rooms, one for each kind of building: floor and furniture, right, left, front and back wall
@@ -49,15 +52,17 @@ const got = await page.evaluate(async (map) => {
   const words = (m) => ({ p: [...m.geometry.attributes.position.array], uv: [...m.geometry.attributes.uv.array] }), signs = scene.children.find((m) => m.name === 'signs'), boards = { plot: words(live.home.none.children.find((m) => m.userData.loose)), free: words(live.rent.free), yours: words(live.rent.yours) };
   const png = signs.material.map.image.toDataURL('image/png').split(',')[1];
   const spots = [], order = []; for (const [k, l] of cells) { const [layer, x, z] = k.split(','); order.push([layer, +x, +z, spots.length / 13, l.length]); for (const s of l) spots.push(...s); }
-  return { list, names, order, moving, rooms, things, holds, furniture, P, N, C, I, spots, signs: words(signs), boards, png };
+  return { list, names, order, moving, drift, rooms, things, holds, furniture, P, N, C, I, spots, signs: words(signs), boards, png };
 }, map);
 await browser.close(); site.close(); if (errors.filter((e) => !/404/.test(e)).length) throw new Error(errors.join('\n'));
 // packed arrays as Godot's bytes_to_var reads them: kind, count, numbers
 const packed = (kind, per, a, T = Float32Array) => { const b = Buffer.alloc(8 + a.length * 4); b.writeUInt32LE(kind, 0); b.writeUInt32LE(a.length / per, 4); Buffer.from(T.from(a).buffer).copy(b, 8); return b; };
 const V2 = 35, V3 = 36, COL = 37, INT = 30, FLT = 32, parts = { p: packed(V3, 3, got.P), n: packed(V3, 3, got.N), c: packed(COL, 4, got.C), i: packed(INT, 1, got.I, Int32Array), at: packed(FLT, 1, got.spots), signsP: packed(V3, 3, got.signs.p), signsUV: packed(V2, 2, got.signs.uv), ...Object.fromEntries(Object.entries(got.boards).flatMap(([k, w]) => [[`${k}P`, packed(V3, 3, w.p)], [`${k}UV`, packed(V2, 2, w.uv)]])) };
 let from = 0; const where = {}; for (const k in parts) { where[k] = [from, parts[k].length]; from += parts[k].length; }
-const head = Buffer.from(JSON.stringify({ models: got.list, names: got.names, cells: got.order, moving: got.moving, rooms: got.rooms, things: got.things, holds: got.holds, furniture: got.furniture, where }, (k, v) => (typeof v === 'number' ? +v.toFixed(5) : v))), body = Buffer.concat([Buffer.alloc(4), head, ...Object.values(parts)]); body.writeUInt32LE(head.length, 0);
+const head = Buffer.from(JSON.stringify({ models: got.list, names: got.names, cells: got.order, moving: got.moving, drift: got.drift, rooms: got.rooms, things: got.things, holds: got.holds, furniture: got.furniture, where }, (k, v) => (typeof v === 'number' ? +v.toFixed(5) : v))), body = Buffer.concat([Buffer.alloc(4), head, ...Object.values(parts)]); body.writeUInt32LE(head.length, 0);
 const size = Buffer.alloc(4); size.writeUInt32LE(body.length, 0); writeFileSync(`${out}/assets/data/world.bin`, Buffer.concat([size, deflateSync(body, { level: 9 })])); writeFileSync(`${out}/assets/data/chu.png`, Buffer.from(got.png, 'base64'));
+const { LIGHT, HAZE, SKY, WATER } = await import('../src/render/palette.js'), hex = (c) => [c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255), lin = (v) => v.map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)), vec = (k, v) => `const vec3 ${k} = vec3(${v.map((x) => x.toFixed(4)).join(', ')});`;
+writeFileSync(`${out}/assets/shaders/palette.gdshaderinc`, `// Made by lang-ta-web/tools/export-world.mjs from src/render/palette.js: change it there. Light and haze as light, sky and water as shown.\n${[vec('SKY', LIGHT.sky), vec('GROUND', LIGHT.ground), vec('SUNLIGHT', LIGHT.sun), vec('HAZE', lin(hex(HAZE.color))), `const float HAZE_FROM = ${HAZE.from.toFixed(1)}, HAZE_TO = ${HAZE.to.toFixed(1)};`, vec('SKY_TOP', SKY.top), vec('SKY_MID', SKY.mid), vec('SKY_LOW', SKY.low), vec('RIVER', hex(WATER.river)), vec('SEA', hex(WATER.sea))].join('\n')}\n`);
 console.log(`world.bin: ${got.list.length} models, ${got.P.length / 3} points, ${got.spots.length / 13} places in ${got.order.length} squares, ${(body.length / 1e6).toFixed(1)} MB unpacked`);
 
 // ---- the camera with what it imports, as one script: each file a function of its own ----

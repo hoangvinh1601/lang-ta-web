@@ -1,6 +1,7 @@
-import { pixelRatio, shadows, level } from '../ui/settings.js';
+import { pixelRatio, shadows, level, edges } from '../ui/settings.js';
 // Shared art kit: every 3D screen has the same clean clay look. Smooth matte surfaces, one soft sun, a light rim on
 // round edges, no outlines. Soft shadows, sky dome, drifting clouds. Everything is built from code shapes.
+import { SKY, HAZE, LIGHT, WATER, GRASS } from './palette.js';
 import * as THREE from '../../vendor/three/three.module.min.js';
 
 export { THREE };
@@ -26,8 +27,8 @@ const texCache = new Map();
 function pattern(name, base = '#ffffff', repeat = 1) {
   const key = `${name}|${base}|${repeat}`;
   if (texCache.has(key)) return texCache.get(key);
-  const c = document.createElement('canvas'); c.width = c.height = 256; // painted at 2x for crisp patterns
-  const x = c.getContext('2d'); x.scale(2, 2);
+  const fine = name === 'water' ? 6 : 2, c = document.createElement('canvas'); c.width = c.height = 128 * fine; // painted at 2x for crisp patterns, water finer: one picture lies over a dozen metres
+  const x = c.getContext('2d'); x.scale(fine, fine);
   x.fillStyle = base; x.fillRect(0, 0, 128, 128);
   PAINT[name](x);
   const t = new THREE.CanvasTexture(c);
@@ -48,9 +49,9 @@ const PAINT = {
     for (let i = 0; i < 40; i++) { x.fillStyle = '#ffffff14'; x.fillRect((i * 41) % 128, (i * 23) % 128, 20, 2); }
   },
   water(x) { // two whole waves across, so tiles join; soft wave lines and sparkles; scrolled every frame
-    x.strokeStyle = '#ffffff55'; x.lineWidth = 2;
-    for (let r = 8; r < 128; r += 16) { x.beginPath(); for (let c = 0; c <= 128; c += 8) x.lineTo(c, r + Math.sin((c + r * 3) * Math.PI / 32) * 3); x.stroke(); }
-    for (let i = 0; i < 30; i++) { x.fillStyle = '#ffffff88'; x.fillRect((i * 43) % 128, (i * 71) % 128, 3, 1); }
+    x.strokeStyle = '#ffffff66'; x.lineWidth = 1.6;
+    for (let r = 16; r < 128; r += 32) { x.beginPath(); for (let c = 0; c <= 128; c += 8) x.lineTo(c, r + Math.sin((c + r * 3) * Math.PI / 32) * 3); x.stroke(); }
+    for (let i = 0; i < 12; i++) { x.fillStyle = '#ffffffcc'; x.fillRect((i * 43) % 120, (i * 71) % 128, 7, 1.2); }
   },
   stone(x) {
     x.strokeStyle = '#00000030'; x.lineWidth = 2;
@@ -86,8 +87,8 @@ const tickers = [];
 const onTick = (fn) => tickers.push(fn);
 
 // Flowing water: a scrolling wave texture. dir = [u, v] speed in repeats per second.
-export function waterMat(repeat, dir = [0, 0.05], base = '#3fb8e6') {
-  const t = pattern('water', base, repeat).clone(); t.needsUpdate = true; t.repeat.set(repeat, repeat);
+export function waterMat(repeat, dir = [0, 0.05], base = WATER.river) {
+  const t = pattern('water', `#${base.toString(16)}`, repeat).clone(); t.needsUpdate = true; t.repeat.set(repeat, repeat);
   const m = new THREE.MeshLambertMaterial({ map: t });
   onTick((dt) => { t.offset.x += dir[0] * dt; t.offset.y += dir[1] * dt; });
   return m;
@@ -135,8 +136,8 @@ let painter = null, shown = ''; const scenes = new Set();
 export function thePainter() {
   if (painter) return painter;
   // powerPreference default: never wake a laptop's second GPU (the switch can flash the whole screen black)
-  painter = new THREE.WebGLRenderer({ antialias: level() > 0, powerPreference: 'default' });
-  painter.shadowMap.enabled = shadows(); painter.shadowMap.type = THREE.PCFSoftShadowMap; painter.shadowMap.autoUpdate = false; return painter;
+  painter = new THREE.WebGLRenderer({ antialias: edges, powerPreference: 'default' });
+  painter.shadowMap.enabled = shadows(); painter.shadowMap.type = THREE.BasicShadowMap; painter.shadowMap.autoUpdate = false; return painter;
 }
 // A second one, small and see-through, for a picture inside a panel while the village goes on behind it.
 let mini = null; export const smallPainter = () => (mini ||= new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'default' }));
@@ -160,34 +161,38 @@ export function aim(camera, from, to, points, rise = false) {
 
 // Sky, light and shadows shared by every 3D screen.
 // where the sun stands, and the two axes of its shadow map
-THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('bool frustumTest = inFrustum &&', 'bool frustumTest = shadowIntensity > 0. && inFrustum &&'); // shadows off: skip their texture reads too
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('bool frustumTest = inFrustum &&', 'bool frustumTest = shadowIntensity > 0. && inFrustum &&') // shadows off: skip their texture reads too
+  .replace('#else\n\t\t\tshadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );', `#else // nine points weighed by where it lies between them, as in the Godot build: a clean edge for a third of what three.js's soft shadow reads
+      vec2 at = shadowCoord.xy * shadowMapSize, f = fract( at ), o = floor( at ) + .5; vec3 across = vec3( 1. - f.x, 1., f.x ), down = vec3( 1. - f.y, 1., f.y ); shadow = 0.;
+      for ( int i = 0; i < 3; i ++ ) shadow += down[ i ] * dot( across, vec3( texture2DCompare( shadowMap, ( o + vec2( -1., i - 1 ) ) / shadowMapSize, shadowCoord.z ), texture2DCompare( shadowMap, ( o + vec2( 0., i - 1 ) ) / shadowMapSize, shadowCoord.z ), texture2DCompare( shadowMap, ( o + vec2( 1., i - 1 ) ) / shadowMapSize, shadowCoord.z ) ) );
+      shadow /= 4.;`);
 const SUN = new THREE.Vector3(18, 30, 12), SIDE = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(), UP = SUN.clone().normalize().cross(SIDE);
 // still: the place's shadows are drawn once and kept until you have walked a few metres (people get a soft round one under
 // their feet), so they cost next to nothing and every machine can have them. Used by the village.
 export function createStage(place, { shadowSpan = 24, warm = false, still = false } = {}) { // place: the element it is seen in; warm: golden afternoon light (the village)
   const renderer = thePainter(), before = renderer.domElement.parentNode, scene = new THREE.Scene(); scenes.add(scene); place.append(renderer.domElement);
-  scene.fog = new THREE.Fog(warm ? 0xf1ead0 : 0xbfe9ff, 55, 150);
+  scene.fog = new THREE.Fog(HAZE.color, HAZE.from, HAZE.to);
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 170); // nothing past the fog is drawn
   const sky = new THREE.Mesh(new THREE.SphereGeometry(160, 24, 12), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: 'varying float h; void main(){ vec3 top=vec3(.32,.66,.98), mid=vec3(.62,.86,1.), low=WARM; gl_FragColor=vec4(mix(mix(low,mid,smoothstep(0.,.25,h)),top,smoothstep(.25,.9,h)),1.); }',
+    fragmentShader: 'varying float h; void main(){ vec3 top=vec3(TOP), mid=vec3(MID), low=vec3(LOW); gl_FragColor=vec4(mix(mix(low,mid,smoothstep(0.,.25,h)),top,smoothstep(.25,.9,h)),1.); }',
   }));
-  sky.material.fragmentShader = sky.material.fragmentShader.replace('WARM', warm ? 'vec3(.99,.9,.74)' : 'vec3(.93,.97,1.)');
+  sky.material.fragmentShader = sky.material.fragmentShader.replace(/TOP|MID|LOW/g, (k) => SKY[k.toLowerCase()].map((v) => v.toFixed(2)));
   sky.frustumCulled = false; sky.onBeforeRender = (r, sc, cam) => { sky.position.copy(cam.position); sky.updateMatrixWorld(); }; // centred on the camera, so the far plane never cuts a hole in it
-  scene.add(sky); scene.background = new THREE.Color(0x52a8f5);
-  scene.add(new THREE.HemisphereLight(warm ? 0xfff4e2 : 0xf0f8ff, warm ? 0xe2cf9c : 0xa9cf8a, warm ? 2.15 : 1.75));
-  const sun = new THREE.DirectionalLight(warm ? 0xffe8c4 : 0xfff1d6, warm ? 2 : 2.1);
+  sky.renderOrder = 3; scene.add(sky); scene.background = new THREE.Color(0x52a8f5);
+  const lamp = (k) => new THREE.Color().setRGB(...LIGHT[k]); scene.add(new THREE.HemisphereLight(lamp('sky'), lamp('ground'), Math.PI));
+  const sun = new THREE.DirectionalLight(lamp('sun'), Math.PI);
   sun.castShadow = true;
   const size = still || level() > 2 ? 2048 : 1024; sun.shadow.mapSize.set(size, size); // stays this size: a new map in the middle of play is a stutter
   sun.shadow.intensity = still || level() > 1 ? 1 : 0;
   Object.assign(sun.shadow.camera, { left: -shadowSpan, right: shadowSpan, top: shadowSpan, bottom: -shadowSpan, near: 1, far: 120 });
-  sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3; // clean shadows: no stripes, no gaps
+  sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.035; // clean shadows: no stripes, no gaps
   scene.add(sun, sun.target);
   const clouds = [], puffs = new THREE.InstancedMesh(sph(1, 12, 8), clay({ color: 0xffffff, emissive: 0x8fa3b0, fog: false }), 36), pm = new THREE.Matrix4(); puffs.frustumCulled = false; scene.add(puffs); // nine clouds of four puffs, drawn as one
   for (let i = 0; i < 9; i++) clouds.push({ x: Math.random() * 160 - 80, y: 30 + Math.random() * 10, z: Math.random() * 160 - 80, puffs: [0, 1, 2, 3].map((k) => [k * 2.2 - 3, Math.random(), Math.random() * 1.5, 2 + Math.random() * 1.5]) });
-  const sea = new THREE.Mesh(new THREE.CircleGeometry(220, 48), waterMat(60, [0.02, 0.012], '#2fa8dc'));
-  sea.rotation.x = -Math.PI / 2; sea.position.y = -0.7;
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(220, 48), waterMat(60, [0.02, 0.012], WATER.sea));
+  sea.rotation.x = -Math.PI / 2; sea.position.y = -0.7; sea.renderOrder = 2; // the widest things last, sky after all: what is hidden behind the village is then not painted first
   scene.add(sea);
   let t = 0, w = 1, h = 1, stale = true, mid = null, inRoom = false; const from = tickers.length;
   return {
@@ -212,7 +217,7 @@ export function createStage(place, { shadowSpan = 24, warm = false, still = fals
     // shown empty; shadows fade in or out by a number the shaders read, so nothing is compiled again while you play.
     render(eye = camera) {
       const now = level(), size = `${now} ${w} ${h}`, sh = sun.shadow, want = inRoom ? 0 : still ? (now > 0 ? 1 : 0) : now > 1 ? 1 : 0;
-      if (shown !== size) { shown = size; renderer.setPixelRatio(pixelRatio(w, h)); renderer.setSize(w, h, false); }
+      if (shown !== size) { shown = size; const r = pixelRatio(w, h), to = r / devicePixelRatio, W = Math.ceil(w * devicePixelRatio), H = Math.ceil(h * devicePixelRatio); renderer.setSize(Math.ceil(W * to), Math.ceil(H * to), false); Object.assign(renderer.domElement.style, { width: `${W / devicePixelRatio}px`, height: `${H / devicePixelRatio}px` }); } // whole pixels of the screen, or at 125% every one of them is a mix of two of ours
       sh.intensity += Math.sign(want - sh.intensity) * Math.min(0.04, Math.abs(want - sh.intensity));
       blobMat.opacity = 0.4 * (1 - (renderer.shadowMap.enabled && !still ? sh.intensity : 0)); blobMat.visible = blobMat.opacity > 0;
       renderer.shadowMap.needsUpdate = sh.intensity > 0 && (!still || stale);
@@ -236,7 +241,7 @@ export function createStage(place, { shadowSpan = 24, warm = false, still = fals
 export function island(r, cx = 0, cz = 0) {
   const g = new THREE.Group();
   const sand = part(cyl(r + 2, r + 3.5, 1, 48), 0xf7e0a3, 0, -0.75, 0);
-  const grass = part(cyl(r, r + 1, 0.9, 48), 0x9dcf5e, 0, -0.45, 0);
+  const grass = part(cyl(r, r + 1, 0.9, 48), GRASS[0], 0, -0.45, 0);
   sand.castShadow = grass.castShadow = false;
   g.add(sand, grass);
   g.position.set(cx, 0, cz);

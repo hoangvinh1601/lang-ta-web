@@ -4,12 +4,14 @@ import { THREE, part, tpart, waterMat, ripples } from './models.js';
 import { ready, model, sizeOf, gather, piece, portion, Batch } from './kit.js';
 import { PROPS, ROADS, RIVER, RADIUS, LAND, PLOT, NATURE, WALLED, FLOORS, SOIL, PATCHES, PLANTED, isFree, distSeg, bedSide, SPOTS } from '../game/village.js';
 import { signAt } from '../game/camera.js';
+import { GRASS, EARTH, BORDER, SAND, WATER } from './palette.js';
+import { festival } from './drift3d.js';
+import { FLAGS } from '../game/drift.js';
 import { FURNITURE } from './furniture3d.js';
 import { YARD } from '../game/camera.js';
 
 const VN = ['nha-ngoi', 'nha-tranh', 'dinh', 'truong', 'cong-lang', 'gieng', 'sap-cho-0', 'sap-cho-1', 'sap-cho-2', 'sap-cho-3', 'san-khau', 'lo-gom', 'mieu', 'cay-rom', 'chong-tre', 'xich-du', 'gac-chuong', 'hang-rao', 'chua', 'ruong-bac-thang'].map((n) => 'vn/' + n);
 const KIT = { dinh: 'vn/dinh', school: 'vn/truong', gate: 'vn/cong-lang', well: 'vn/gieng', stage: 'vn/san-khau', kiln: 'vn/lo-gom', mieu: 'vn/mieu', haystack: 'vn/cay-rom', bench: 'vn/chong-tre', chong: 'vn/chong-tre', swing: 'vn/xich-du', bell: 'vn/gac-chuong', terrace: 'vn/ruong-bac-thang' };
-const GRASS = [0x9dcf5e, 0x8dc555, 0xafd96a], DIRT = 0xdcb27c, DIRT_EDGE = 0xc39a63;
 const JOB_SIGN = { plough: 'CÀY RUỘNG', transplant: 'CẤY LÚA', ride: 'CƯỠI TRÂU', paper: 'NHẬN BÁO ĐI GIAO', dance: 'SÂN KHẤU MÚA', catch: 'BẮT CÁ' };
 const up = new THREE.Vector3(0, 1, 0), one = (k) => new THREE.Vector3(k, k, k);
 export const place = (x, y, z, rot = 0, k = 1, kx = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, rot), one(k).setX(k * kx));
@@ -42,11 +44,11 @@ function flat(list, y) {
   return M;
 }
 const disc = (x, z, r, n = 28) => Array.from({ length: n }, (_, k) => [x + Math.cos(k / n * 6.2832) * r, z + Math.sin(k / n * 6.2832) * r]);
-// a path of beaten earth: a clean edge that wanders a little, round ends, a darker rim
+// a path of beaten earth: a clean edge that wanders a little, round ends, a light border
 function road(x1, z1, x2, z2, w, out, i) {
   const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(2, Math.round(len / 0.8)), fx = (x2 - x1) / len, fz = (z2 - z1) / len;
   const edge = (k, s) => w / 2 + 0.07 * Math.sin(k * 0.8 + s * 2 + i) + 0.05 * Math.sin(k * 0.33 + s + i * 3);
-  for (const [more, color, lift] of [[0.16, DIRT_EDGE, 0], [0, DIRT, 0.012]]) {
+  for (const [more, color, lift] of [[0.2, BORDER, 0], [0, EARTH, 0.012]]) {
     for (let k = 0; k < n; k++) { const q = (j, s) => { const e = (edge(j, s) + more) * s; return [x1 + fx * len * j / n - fz * e, z1 + fz * len * j / n + fx * e]; }; out.push([[q(k, -1), q(k + 1, -1), q(k + 1, 1), q(k, 1)], color, lift]); }
     out.push([disc(x1, z1, w / 2 + more), color, lift], [disc(x2, z2, w / 2 + more), color, lift]);
   }
@@ -79,7 +81,7 @@ const rack = (w, z, ...bars) => { const g = new THREE.Group(); for (const x of [
 const star = (r) => new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 10 }, (_, i) => new THREE.Vector2(Math.sin(i * Math.PI / 5) * r * (i % 2 ? 0.382 : 1), Math.cos(i * Math.PI / 5) * r * (i % 2 ? 0.382 : 1)))), { depth: 0.05, bevelEnabled: false });
 
 // ---- small things drawn by code ----
-function duck() { // vịt: white body, yellow beak, its water line at 0
+export function duck() { // vịt: white body, yellow beak, its water line at 0
   const d = new THREE.Group(); d.position.y = 0.07;
   const body = part(new THREE.SphereGeometry(0.26, 12, 8), 0xffffff, 0, 0, 0); body.scale.set(0.8, 0.6, 1.2); d.add(body);
   d.add(part(new THREE.SphereGeometry(0.14, 10, 8), 0xffffff, 0, 0.22, 0.26));
@@ -161,7 +163,7 @@ export function buildWorld(scene) {
   for (let i = 1; i <= ring; i++) for (let k = 0; k < seg; k++) { const r = R * i / ring, t = k / seg * 6.2832, x = Math.cos(t) * r, z = Math.sin(t) * r; gp.push(x, 0, z); tint(x, z); const q = 1 + (i - 1) * seg + k, q1 = 1 + (i - 1) * seg + (k + 1) % seg; if (i === 1) gi.push(0, q1, q); else gi.push(q - seg, q1 - seg, q, q1 - seg, q1, q); }
   const land = new THREE.BufferGeometry(); land.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); land.setAttribute('color', new THREE.Float32BufferAttribute(gc, 3)); land.setIndex(gi); land.computeVertexNormals();
   const ground = new THREE.Mesh(land, new THREE.MeshLambertMaterial({ vertexColors: true })); ground.receiveShadow = true; ground.name = 'land';
-  const beach = part(new THREE.CylinderGeometry(R + 3, R + 7, 1, 72), 0xf3dfa8, 0, -0.55, 0, { shadow: false }); beach.name = 'land'; scene.add(ground, beach);
+  const beach = part(new THREE.CylinderGeometry(R + 3, R + 7, 1, 72), SAND, 0, -0.55, 0, { shadow: false }); beach.name = 'land'; ground.renderOrder = beach.renderOrder = 1; scene.add(ground, beach);
 
   // roads, and a footpath from every yard to the nearest one
   const ways = [], houses = PROPS.filter((p) => p.kind === 'house');
@@ -174,7 +176,7 @@ export function buildWorld(scene) {
   // water, banks, garden beds, paddies and their crops, all from the one list you walk by (village.js PATCHES)
   for (const p of PATCHES) {
     if (p.c != null) { const h = p.y ?? SOIL[p.kind].y, n = Math.ceil(p.hd / 12), d = 2 * p.hd / n; for (let i = 0; i < n; i++) { const [x, z] = at(p, 0, (i + 0.5) * d - p.hd); big.add(gather(part(new THREE.BoxGeometry(p.hw * 2, h, d), p.c, 0, h / 2, 0)), place(x, 0, z, p.rot)); } } // long ones in lengths, so only what is near is drawn
-    if (SOIL[p.kind].water) { if (p.r) pond(p, p.r, p.rim); else { const w = new THREE.Mesh(new THREE.PlaneGeometry(p.hw * 2, p.hd * 2), waterMat(1, [0, p.kind === 'deep' ? -0.25 : -0.15])); w.material.map.repeat.set(1, p.hd / (p.hw + 0.5)); w.rotation.x = -Math.PI / 2; w.position.set(p.x, 0.05, p.z); scene.add(w); } }
+    if (SOIL[p.kind].water) { if (p.r) pond(p, p.r, p.rim); else { const w = new THREE.Mesh(new THREE.PlaneGeometry(p.hw * 2, p.hd * 2), waterMat(1, [0, p.kind === 'deep' ? -0.25 : -0.15])); w.material.map.repeat.set(1, p.hd / (p.hw + 0.5)); w.rotation.x = -Math.PI / 2; w.position.set(p.x, 0.05, p.z); scene.add(w); if (p.kind === 'deep') shore(p); } }
     if (p.ripe !== undefined) { const strip = (x, z, d) => [[x - p.hw, z - d / 2], [x + p.hw, z - d / 2], [x + p.hw, z + d / 2], [x - p.hw, z + d / 2]], ploughed = p.job === 'plough'; // the paddy you plough is bare earth in furrows
       big.add(flat([[strip(0, 0, p.hd * 2), ploughed ? 0x9a7049 : p.ripe ? 0xd9bd55 : 0x8fcf9a], ...(ploughed ? Array.from({ length: 11 }, (_, k) => [strip(0, 0.575 + k * 0.52 - p.hd, 0.25), 0x83603f, 0.012]) : [])], 0.03), place(p.x, 0, p.z)); }
   }
@@ -218,16 +220,24 @@ export function buildWorld(scene) {
       live.home = { building: piece(gather(g.userData.scaffold)), built: new Batch(Infinity).add(model('vn/nha-ngoi'), new THREE.Matrix4()).add(dim('home'), new THREE.Matrix4()).build()[0], none: board }; live.home.built.matrixAutoUpdate = true; for (const k in live.home) { live.home[k].applyMatrix4(M); scene.add(live.home[k]); }
     } else if (PROP[P.kind]) add(PROP[P.kind](P), M);
   }
+  // where the river meets its banks: a pale shallow strip whose edge wanders, with a thin line of foam
+  function shore(p) {
+    const step = 1.6, wide = (z, s) => 0.5 + 0.16 * Math.sin(z * 0.9 + s) + 0.1 * Math.sin(z * 0.37 + s * 2);
+    for (let z = p.z - p.hd; z < p.z + p.hd; z += 16) { const bits = []; for (let k = 0; k < 10; k++) for (const s of [-1, 1]) { const a = z + k * step, b = a + step, band = (from, to) => [[s * (p.hw - from(a)), a - z], [s * (p.hw - to(a)), a - z], [s * (p.hw - to(b)), b - z], [s * (p.hw - from(b)), b - z]];
+      bits.push([band(() => 0, (q) => wide(q, s)), WATER.edge], [band((q) => wide(q, s), (q) => wide(q, s) + 0.09), WATER.foam]); }
+      big.add(flat(bits, 0.075), place(p.x, 0, z)); }
+  }
+  const cloth = festival(); FLAGS.forEach(([x, z], i) => big.add(cloth, place(x, 0, z, (z > 0 ? -1 : 1) * Math.PI / 2 + (i - 1.5) * 0.12))); // blown out from the bridge, never over who walks on it
   function pond(P, r, bank) {
     const w = new THREE.Mesh(new THREE.CircleGeometry(r, 40), waterMat(3, [0.01, 0.006])), g = ripples(r); w.rotation.x = -Math.PI / 2; w.position.set(P.x, 0.06, P.z); g.position.set(P.x, 0.01, P.z); scene.add(w, g);
-    big.add(flat([[disc(0, 0, r + bank, 40), 0xd9c08a]], 0.03), place(P.x, 0, P.z));
+    big.add(flat([[disc(0, 0, r + bank, 40), SAND]], 0.03), place(P.x, 0, P.z));
     for (let i = 0; i < 16; i++) { const t = i * 0.3927 + (i % 2) * 0.1; put(['da-1', 'da-2', 'da-3'][i % 3], P.x + Math.cos(t) * (r + 0.25), P.z + Math.sin(t) * (r + 0.25), i, 0.22 + (i % 3) * 0.07); }
     for (let i = 0; i < 7; i++) { const t = i * 0.9 + 0.4; put('mon', P.x + Math.cos(t) * (r + bank + 0.3), P.z + Math.sin(t) * (r + bank + 0.3), i, 0.9); }
   }
 
   for (const p of SPOTS) if (JOB_SIGN[p.kind]) { const [x, z] = signAt(p); add(signPost(JOB_SIGN[p.kind], 2.6, 2.1), place(x, 0, z)); }
   // trees, bushes, rocks and the bamboo ring: the same list the player bumps into
-  const KIND = { tron: ['cay-tron'], bui: ['bui-1', 'bui-2', 'bui-3', 'bui-1'], mon: ['mon'], da: ['da-1', 'da-2', 'da-3'], tre: ['tre-xa'] };
+  const KIND = { tron: ['cay-tron', 'cay-tron2'], bui: ['bui-1', 'bui-2', 'bui-3', 'bui-1'], mon: ['mon'], da: ['da-1', 'da-2', 'da-3'], tre: ['tre-xa'] };
   for (const n of NATURE) put(n.look || pick(KIND[n.kind]), n.x, n.z, n.rot, n.scale);
   // grass and flowers grow in little groups, more of them beside hedges and roads
   const clear = (x, z) => isFree(x, z) || (ROADS.every(([x1, z1, x2, z2, w]) => distSeg(x, z, x1, z1, x2, z2) > w / 2 + 0.35) && !PROPS.some((p) => Math.hypot(p.x - x, p.z - z) < (p.kind === 'house' ? 9.2 : p.kind === 'field' ? 34 : (p.r || p.water || p.size || 1) + 1.2)) && !(x > RIVER.x0 - 1.2 && x < RIVER.x1 + 1.2));
