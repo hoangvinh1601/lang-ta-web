@@ -12,7 +12,8 @@ export const RIVER = { x0: 38, x1: 44, bridge: 2.2 }; // river band, bridge at z
 
 // Roads as straight segments [x1, z1, x2, z2, width].
 export const ROADS = [
-  [0, 58, 0, -17.5, 3.5], [0, 0, 38, 0, 3], [44, 0, 82, 0, 3.5], [0, 53, -50, 48, 3], [0, 53, 20, 51, 3], [20, 51, 42, 68, 3], [-36, 0, 0, 0, 2.5],
+  [0, 58, 0, -17.5, 3.5], [0, 0, 38, 0, 3], [44, 0, 82, 0, 3.5], [0, 53, -50, 48, 3], [0, 53, 20, 51, 3], [20, 51, 42, 68, 3], [-31.3, 0, 0, 0, 2.5], // up to the bank of the paddies
+  [-7.5, -15.5, -10.8, -22, 2], [-10.8, -22, -10.8, -37, 2], // past the side of the đình to the houses behind it
 ];
 export const LOA = { x: -6, z: -18 };
 
@@ -54,9 +55,9 @@ export const PROPS = [
   ...[[48, -34], [52, 27], [60, 23], [68, -28], [48, 36], [-28, -42], [-38, 27], [72, 25], [76, -22]].map(([x, z]) => ({ kind: 'fruit-tree', x, z, r: 0.9 })),
   // Đường làng nghề across the bridge: try a craft at each station
   { kind: 'sign', x: 47, z: -3.5, r: 0.4, text: 'ĐƯỜNG LÀNG NGHỀ' },
-  { kind: 'kiln', x: 55, z: -9.5, r: 2.2 }, { kind: 'pots', x: 50, z: -5.5, r: 1.2 },
+  { kind: 'kiln', x: 51.6, z: -11, r: 2.2 }, { kind: 'pots', x: 50, z: -5.5, r: 1.2 },
   { kind: 'stage', x: 55, z: 10, r: 3.2 },
-  { kind: 'build-plot', x: -31, z: -14, r: 3.4 },                         // land to build your own house
+  { kind: 'build-plot', x: -28.1, z: -18.5, r: 3.4 },                         // land to build your own house
   { kind: 'calligraphy', x: 66, z: -8, r: 1.6 },
   { kind: 'code-stall', x: 66, z: 8, r: 1.6 },
   { kind: 'hat-rack', x: 77, z: -8, r: 1.4 },
@@ -83,8 +84,8 @@ export const SPOTS = [
   // jobs and pastimes (see jobs.js)
   { id: 'plough', kind: 'plough', x: -36, z: 8.6, rot: -Math.PI / 2, post: [1.6, -1.6] }, { id: 'transplant', kind: 'transplant', x: -48, z: 15, rot: -Math.PI / 2, post: [-2.5, -1.4] },
   { id: 'buffalo', kind: 'ride', x: -31, z: 24.5 }, { id: 'paper', kind: 'paper', x: -4, z: 56 },
-  { id: 'dance', kind: 'dance', x: 55, z: 10.9, rot: 0, post: [1.4, 5.1] }, { id: 'catch', kind: 'catch', x: -2.6, z: -44 },
-  { id: 'rent', kind: 'rent', x: -6.2, z: 22.3 }, { id: 'build', kind: 'build', x: -31, z: -9.6 },
+  { id: 'dance', kind: 'dance', x: 55, z: 10.9, rot: 0, post: [4.7, 2.4] }, { id: 'catch', kind: 'catch', x: -2.6, z: -44 },
+  { id: 'rent', kind: 'rent', x: -6.2, z: 22.3 }, { id: 'build', kind: 'build', x: -28.1, z: -14.1 },
 ];
 export const SPOT_NAME = {
   plot: 'Vườn rau', fish: 'Câu cá', pile: 'Đống sỏi', big: 'Đá quan', plough: 'Cày ruộng', transplant: 'Cấy lúa', ride: 'Cưỡi trâu',
@@ -141,7 +142,7 @@ export function wallPosts(p) {
 const row = (w, d) => { const r = Math.min(0.3, w, d), spread = (half, gap) => { const n = Math.ceil(2 * half / gap); return Array.from({ length: n + 1 }, (_, i) => (n ? half * (2 * i / n - 1) : 0)); }; return spread(d - r, 0.8).flatMap((z) => spread(w - r, 0.25).map((x) => [x, z, r])); };
 export const FOOT = { 'ban-ghe': row(1.6, 0.55), 'chong-tre': row(1.1, 0.65), 'ban-tho': row(0.95, 0.4), 'binh-hoa': row(0.25, 0.25) };
 const FURNISHED = { house: [[row(1.25, 0.9), -1.75, -1.15], [row(1.2, 0.3), 1.75, -1.75], [row(0.6, 0.25), 2.3, 0.2]], dinh: [[row(1.8, 0.7), 0, -2.75], [row(0.55, 0.5), 3.9, -2]],
-  school: [-3, 0, 3].flatMap((x) => [0.4, -0.8].map((z) => [row(0.6, 0.25), x, z])),
+  school: [-3, 0, 3].flatMap((x) => [0.4, -0.8].map((z) => [row(0.65, 0.44), x, z + 0.19])),
   boat: [[[-1.4, -0.7, 0, 0.7, 1.4].map((z) => [0, z, 0.6]), 0, 0]], chong: [[row(1, 0.5), 0, 0]], bench: [[row(1, 0.5), 0, 0]], swing: [-1.2, 1.2].map((x) => [[-0.6, -0.3, 0, 0.3, 0.6].map((z) => [0, z, 0.12]), x, 0]) }; // and what stands outdoors on legs of its own
 const things = (p, list) => list.flatMap(([foot, x, z, turn = 0]) => foot.map(([a, b, r]) => ({ kind: WALLED[p.kind] ? 'thing' : p.kind, ...world(p, x + a * Math.cos(turn) + b * Math.sin(turn), z - a * Math.sin(turn) + b * Math.cos(turn)), r, thin: true, of: PROPS.indexOf(p) })));
 // Everything you can stand on, once, in its own frame: [x from, to, z from, to, height]. With two more, a slope: the height
@@ -219,7 +220,7 @@ export function insideOf(x, z) {
 export const NPCS = [
   { id: 'ti-lem', name: 'Tí Lém', look: { outfit: 'ba-lo', shirt: 0x3fae4f, hat: 'none', hairStyle: 'dinh', mouth: 'ha' }, move: { type: 'still', x: -3, z: -8.5 }, game: 'caro',
     lines: ['Ê, làm ván caro không? Chơi bàn giấy hay ra sân đối kháng đều được!'] },
-  { id: 'ba-nam', name: 'Bà Năm', look: { body: 'nu', outfit: 'ba-ba', shirt: 0x8e5aa8, hair: 0xdddddd, old: true, hairStyle: 'bui', hat: 'khan', scarf: 0x5b3a6e }, move: { type: 'still', x: 24, z: -9 }, game: 'o-an-quan',
+  { id: 'ba-nam', name: 'Bà Năm', look: { body: 'nu', outfit: 'ba-ba', shirt: 0x8e5aa8, hair: 0xc9c5bd, old: true, hairStyle: 'bui', hat: 'khan', scarf: 0x5b3a6e }, move: { type: 'still', x: 24, z: -9 }, game: 'o-an-quan',
     lines: ['Ngồi xuống gốc đa chơi ô ăn quan với bà nghen cháu!'] },
   { id: 'be-sen', name: 'Bé Sen', look: { outfit: 'ao-dai', shirt: 0xff8fb1, hat: 'none', body: 'nu', hairStyle: 'bim', mouth: 'ha' }, move: { type: 'still', x: 7.6, z: 52 }, jump: true, game: 'nhay-day',
     activity: { name: 'nhảy dây', busy: 14, free: 9 }, wait: 'Đợi tụi em nhảy xong lượt này đã nha!',
@@ -247,7 +248,7 @@ export const NPCS = [
   { id: 'tun', name: 'Tũn', look: { outfit: 'ba-lo', shirt: 0xeb4b3d, hat: 'none', scale: 0.85, hairStyle: 'dinh', mouth: 'ha', brows: 'rau' }, move: { type: 'loop', cx: 8, cz: 5.6, r: 2.6, speed: 2.6 }, dogChase: true, game: 'keo-co',
     lines: ['Đuổi bắt nè! Chạy lẹ lên!'] },
   // craft villages
-  { id: 'bac-gom', name: 'Bác Gốm', look: { outfit: 'ba-ba', shirt: 0xb5652e, hat: 'khan', beard: 0x5a4030, scarf: 0x7a4a2a, brows: 'rau' }, move: { type: 'still', x: 52, z: -10, face: Math.PI / 2 }, craft: 'pottery',
+  { id: 'bac-gom', name: 'Bác Gốm', look: { outfit: 'ba-ba', shirt: 0xb5652e, hat: 'khan', beard: 0x5a4030, scarf: 0x7a4a2a, brows: 'rau' }, move: { type: 'still', x: 51.5, z: -6.5 }, craft: 'pottery',
     activity: { name: 'nặn gốm', busy: 14, free: 10 }, wait: 'Bàn xoay đang chạy, đợi bác nặn xong cái bình đã.',
     lines: ['Đất sét sông Hồng dẻo lắm. Lại đây bác chỉ cách nặn bình nè!'] },
   { id: 'lien-anh', name: 'Liền anh', look: { body: 'nam', outfit: 'ao-dai', shirt: 0x2b2b3a, hat: 'khan', scarf: 0x1f1d26, pants: 0xf5f0e4 }, move: { type: 'still', x: 53.7, z: 9.6 }, singing: true,
@@ -256,7 +257,7 @@ export const NPCS = [
   { id: 'lien-chi', name: 'Liền chị', look: { outfit: 'tu-than', hat: 'quai-thao', hairStyle: 'dai', eyes: 'dai', shirt: 0x9a4a2f }, move: { type: 'still', x: 56.3, z: 9.6 }, singing: true,
     activity: { name: 'hát quan họ', busy: 16, free: 9, offset: 4 }, wait: 'Chị đang đáp câu hát, đợi chị chút nghen.',
     lines: ['Người ơi người ở đừng về… à, câu này để lần sau chị dạy em hát nha!'] },
-  { id: 'ong-do', name: 'Ông Đồ', look: { body: 'nam', outfit: 'ao-dai', shirt: 0x6d4c8a, hat: 'khan', hair: 0xdddddd, beard: 0xf2f2f2, old: true, scarf: 0x1f1d26 }, move: { type: 'still', x: 66, z: -5.5 }, craft: 'calligraphy',
+  { id: 'ong-do', name: 'Ông Đồ', look: { body: 'nam', outfit: 'ao-dai', shirt: 0x6d4c8a, hat: 'khan', hair: 0xc9c5bd, beard: 0xf2f2f2, old: true, scarf: 0x1f1d26 }, move: { type: 'still', x: 66, z: -5.5 }, craft: 'calligraphy',
     activity: { name: 'viết thư pháp', busy: 12, free: 10, offset: 2 }, wait: 'Nét chữ phải liền một hơi, đợi ông viết xong chữ này.',
     lines: ['Cháu muốn xin chữ gì? Chữ Phúc, chữ Lộc hay chữ Nhẫn?'] },
   { id: 'anh-code', name: 'Anh Tèo Code', look: { outfit: 'ba-lo', shirt: 0x2f80ed, hat: 'none', hairStyle: 'ngan', eyes: 'dai' }, move: { type: 'still', x: 66, z: 5.5 }, craft: 'code',
@@ -271,7 +272,7 @@ export const NPCS = [
   { id: 'bac-chai', name: 'Bác Chài', look: { outfit: 'ba-ba', shirt: 0x4f6f8f, hat: 'la', beard: 0x6b6b6b, old: true }, move: { type: 'still', x: 46.5, z: 70 },
     activity: { name: 'vá lưới', busy: 14, free: 10 }, wait: 'Bác vá xong mắt lưới này đã nha.',
     lines: ['Sáng mai bác ra khơi, con muốn theo bác đi đánh cá hông?'] },
-  { id: 'ba-sau', name: 'Bà Sáu', look: { body: 'nu', outfit: 'ba-ba', shirt: 0x8a5a2b, hat: 'khan', hair: 0xdddddd, old: true, hairStyle: 'bui', scarf: 0x6b4a2a }, move: { type: 'still', x: -53, z: 45 },
+  { id: 'ba-sau', name: 'Bà Sáu', look: { body: 'nu', outfit: 'ba-ba', shirt: 0x8a5a2b, hat: 'khan', hair: 0xc9c5bd, old: true, hairStyle: 'bui', scarf: 0x6b4a2a }, move: { type: 'still', x: -53, z: 45 },
     lines: ['Làng Bên chào cháu! Miếu làng này có từ hồi bà còn nhỏ xíu.'] },
   { id: 'co-lan', name: 'Cô Lan', look: { outfit: 'ao-dai', shirt: 0xffffff, hat: 'la', hairStyle: 'dai' }, move: { type: 'still', x: 27.5, z: 17 }, shop: true,
     lines: ['Chợ quê có đủ thứ nè! Bán cá, bán rau, mua hạt giống thì lại đây.'] },

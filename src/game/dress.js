@@ -15,10 +15,12 @@ const OUTFIT = { // clothes, trousers (men / women), and the skin that shows
 };
 const HAT = { la: 'non-la', 'quai-thao': 'non-quai-thao', khan: 'khan', coi: 'non-coi' };
 
+// under a wound scarf a short cut lies flat: its tuft would stand out of the top
+const hair = (l, nu) => { const h = l.hairStyle || (nu ? 'bui' : 'ngan'); return h === 'ngan' && l.hat === 'khan' && !l.swim ? 'dinh' : h; };
 // l.swim: in the river hat and sandals stay on the bank; men leave the shirt there too and swim in shorts, women swim dressed.
 export function pieces(l) {
   const nu = isFemale(l), bare = l.swim && takesOff(l), [top, men, women, ...skin] = OUTFIT[l.outfit] || OUTFIT['ba-ba'];
-  return ['dau', ...(bare ? ['than', 'quan-dui'] : [...skin, top, nu ? women : men]), ...(l.swim ? [] : ['dep']), `toc-${l.hairStyle || (nu ? 'bui' : 'ngan')}`,
+  return ['dau', ...(bare ? ['than', 'quan-dui'] : [...skin, top, nu ? women : men]), ...(l.swim ? [] : ['dep']), `toc-${hair(l, nu)}`,
     `mat-${l.eyes || (l.old ? 'cuoi' : nu ? 'mi' : 'tron')}`, `may-${l.brows || 'cong'}`, `mieng-${l.mouth || 'cuoi'}`,
     ...(l.blush === false ? [] : ['ma-hong']), ...(l.beard ? ['rau'] : []), ...(HAT[l.hat] && !l.swim ? [HAT[l.hat]] : [])];
 }

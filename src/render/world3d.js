@@ -20,7 +20,8 @@ export const at = (P, x, z) => { const c = Math.cos(P.rot || 0), s = Math.sin(P.
 const WALLS = ['right', 'left', 'front', 'back'];
 export function buildRoom(P, decor = null) { // decor: this one is yours, with what you put in it and nothing else
   const M = model(P.kind === 'house' || P.kind === 'home' ? (P.roof === 'thatch' ? 'vn/nha-tranh' : 'vn/nha-ngoi') : KIT[P.kind]), W = WALLED[P.kind], w = W.w / 2 - 0.3, d = W.d / 2 - 0.3, wall = W.d / 2 - 0.251, floor = FLOORS[P.kind][0][4], low = floor + 0.06, g = new THREE.Group();
-  const which = (x, y, z, roof) => (roof ? 'roof' : y < low ? 'floor' : z > d || (y < 2.6 && z > d - W.door && Math.abs(x) < W.door / 2 + 0.25) ? 'front' : z < -wall ? 'back' : x > w ? 'right' : x < -w ? 'left' : z < d ? 'things' : 'floor');
+  // outside: the porch, whose posts and lanterns would hang in the dark
+  const which = (x, y, z, roof) => (roof ? 'roof' : z > W.d / 2 + 0.3 || Math.abs(x) > W.w / 2 + 0.3 ? 'outside' : y < low ? 'floor' : z > d || (y < 2.6 && z > d - W.door && Math.abs(x) < W.door / 2 + 0.25) ? 'front' : z < -wall ? 'back' : x > w ? 'right' : x < -w ? 'left' : z < d ? 'things' : 'floor');
   for (const name of ['floor', ...WALLS, ...(decor ? [] : ['things'])]) { const o = piece(portion(M, (...a) => which(...a) === name), false); o.name = name; o.receiveShadow = false; g.add(o); }
   if (decor?.length) { const all = new THREE.Group(); for (const { item, x, y, z, turn } of decor) { const o = FURNITURE[item](); o.position.set(x, floor + y, z); o.rotation.y = turn; all.add(o); } g.add(piece(gather(all), false)); }
   g.applyMatrix4(place(P.x, 0, P.z, P.rot)); g.userData.walls = WALLS.map((n) => g.getObjectByName(n)); return g;
@@ -72,7 +73,10 @@ export function signBoard(text, w, x, y, z, h = w * 0.25, bg = '#fff3c4', fg = '
   const b = part(new THREE.BoxGeometry(w + 0.15, h + 0.15, 0.12), 0x8a5a34, x, y, z); b.userData.words = [text, w, h, bg, fg]; return b;
 }
 const post = (x, h, z) => part(new THREE.CylinderGeometry(0.06, 0.07, h, 7), 0x8a5a34, x, h / 2, z);
-export const signPost = (text, w, y) => { const g = new THREE.Group(); g.add(signBoard(text, w, 0, y, 0.06), post(0, y + 0.2, -0.06)); return g; };
+export const signPost = (text, w, y) => { const g = new THREE.Group(); g.add(signBoard(text, w, 0, y, 0), post(0, y - w * 0.125, 0)); return g; }; // the board stands on its post: words on both sides, nothing before them
+// What hangs or leans at a stall has something to hang on: two posts on feet, and a bar at each height
+const rack = (w, z, ...bars) => { const g = new THREE.Group(); for (const x of [-w / 2, w / 2]) g.add(post(x, Math.max(...bars) + 0.08, z), part(new THREE.BoxGeometry(0.1, 0.08, 0.7), 0x7a4b1f, x, 0.04, z)); for (const y of bars) g.add(part(new THREE.BoxGeometry(w, 0.08, 0.08), 0x7a4b1f, 0, y, z)); return g; };
+const star = (r) => new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 10 }, (_, i) => new THREE.Vector2(Math.sin(i * Math.PI / 5) * r * (i % 2 ? 0.382 : 1), Math.cos(i * Math.PI / 5) * r * (i % 2 ? 0.382 : 1)))), { depth: 0.05, bevelEnabled: false });
 
 // ---- small things drawn by code ----
 function duck() { // vịt: white body, yellow beak, its water line at 0
@@ -96,7 +100,7 @@ const PROP = {
   'oaq-board'() { const g = new THREE.Group(); g.add(tpart(new THREE.BoxGeometry(1.8, 0.1, 0.7), 'planks', '#b7793f', 0, 0.1, 0)); for (let i = 0; i < 5; i++) for (const z of [-0.15, 0.15]) g.add(part(new THREE.SphereGeometry(0.05, 6, 4), 0x777777, -0.6 + i * 0.3, 0.18, z)); return g; },
   loa() { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.1, 0.12, 6, 8), 0x8a8a8a, 0, 3, 0)); for (const r of [0.6, -0.6]) { const h = part(new THREE.ConeGeometry(0.35, 0.8, 12, 1, true), 0xdddddd, r * 0.5, 5.8, 0), mouth = part(new THREE.CircleGeometry(0.33, 12), 0x5d6066, 0, -0.36, 0); mouth.rotation.x = Math.PI / 2; h.add(mouth); h.rotation.z = r * 2.2; g.add(h); } return g; },
   stove() { const g = new THREE.Group(); for (const x of [-0.3, 0.3]) g.add(tpart(new THREE.BoxGeometry(0.2, 0.4, 0.5), 'stone', '#a89f90', x, 0.2, 0)); return g; },
-  flag() { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 6, 6), 0xdddddd, 0, 3, 0)); const f = part(new THREE.BoxGeometry(1.4, 0.9, 0.03), 0xda251d, 0.72, 5.4, 0); g.add(f); const st = part(new THREE.OctahedronGeometry(0.2, 0), 0xffde00, 0.72, 5.4, 0.03); st.scale.z = 0.1; g.add(st); return g; },
+  flag() { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 6, 6), 0xdddddd, 0, 3, 0)); const f = part(new THREE.BoxGeometry(1.4, 0.9, 0.03), 0xda251d, 0.72, 5.4, 0); g.add(f); g.add(part(star(0.28), 0xffde00, 0.72, 5.4, -0.025)); return g; },
   bridge() {
     const g = new THREE.Group(), w = RIVER.x1 - RIVER.x0 + 3;
     g.add(tpart(new THREE.BoxGeometry(w, 0.25, RIVER.bridge * 2), 'planks', '#b7793f', 0, 0.35, 0));
@@ -114,11 +118,11 @@ const PROP = {
     g.userData.scaffold = scaffold;
     return g;
   },
-  pots() { const g = new THREE.Group(); for (let i = 0; i < 5; i++) { const p = part(new THREE.SphereGeometry(0.28 + (i % 2) * 0.08, 12, 10), [0xc4703a, 0x2f6f9e, 0xd9c39a][i % 3], (i % 3) * 0.6 - 0.6, 0.3, Math.floor(i / 3) * 0.6); p.scale.y = 1.3; g.add(p); } g.add(part(new THREE.CylinderGeometry(0.4, 0.4, 0.15, 14), 0x7a4b1f, 1.2, 0.5, 0)); return g; },
+  pots() { const g = new THREE.Group(); for (let i = 0; i < 5; i++) { const p = part(new THREE.SphereGeometry(0.28 + (i % 2) * 0.08, 12, 10), [0xc4703a, 0x2f6f9e, 0xd9c39a][i % 3], (i % 3) * 0.6 - 0.6, 0.3, Math.floor(i / 3) * 0.6); p.scale.y = 1.3; g.add(p); } for (const [r, h, y, c] of [[0.3, 0.08, 0.04, 0x7a4b1f], [0.07, 0.4, 0.25, 0x8a5a34], [0.4, 0.09, 0.47, 0x9b6b3d], [0.15, 0.24, 0.63, 0xc4703a]]) g.add(part(new THREE.CylinderGeometry(r, r, h, 14), c, 1.5, y, 0)); return g; }, // jars, and the wheel on its foot with a pot begun on it,
   calligraphy() {
     const g = new THREE.Group();
     g.add(part(new THREE.BoxGeometry(2.4, 0.04, 1.4), 0xd94b3d, 0, 0.03, 0));
-    g.add(tpart(new THREE.BoxGeometry(1.2, 0.3, 0.6), 'planks', '#b7793f', 0, 0.15, 0));
+    g.add(tpart(new THREE.BoxGeometry(1.2, 0.3, 0.6), 'planks', '#b7793f', 0, 0.15, 0), rack(3.1, -0.9, 1.84));
     for (let i = 0; i < 3; i++) g.add(signBoard(['Phúc', 'Lộc', 'Nhẫn'][i], 0.7, -1 + i, 1.1, -0.9, 1.3, '#fff3c4', '#1d1d1d'));
     return g;
   },
@@ -128,11 +132,11 @@ const PROP = {
     for (const x of [-0.7, 0.7]) g.add(part(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 6), 0x6a9a2a, x, 0.37, 0));
     g.add(part(new THREE.BoxGeometry(0.7, 0.55, 0.5), 0xe8e0c8, 0, 1.12, -0.1));
     g.add(signBoard('> chạy test… OK', 0.6, 0, 1.15, 0.16, 0.42, '#123d1a', '#7dff8a'));
-    g.add(signBoard('CODE TRUYỀN THỐNG', 2.6, 0, 2.2, -0.6));
+    g.add(signBoard('CODE TRUYỀN THỐNG', 2.6, 0, 2.2, -0.6), post(-1, 1.86, -0.6), post(1, 1.86, -0.6));
     return g;
   },
-  'hat-rack'() { const g = new THREE.Group(); for (let i = 0; i < 6; i++) { const h = tpart(new THREE.ConeGeometry(0.45, 0.28, 20), 'straw', '#f3d27a', -1 + (i % 3) * 1, 0.6 + Math.floor(i / 3) * 0.6, 0); h.rotation.x = -0.8; g.add(h); } g.add(part(new THREE.BoxGeometry(3, 0.08, 0.08), 0x7a4b1f, 0, 1.2, -0.2)); return g; },
-  'painting-stall'() { const g = new THREE.Group(); const cols = ['#eb4b3d', '#3fae4f', '#ffd54a']; for (let i = 0; i < 3; i++) g.add(signBoard(['Gà', 'Lợn', 'Chuột'][i], 0.8, -1 + i, 1.2, 0, 1.1, cols[i], '#1d1d1d')); g.add(part(new THREE.BoxGeometry(3, 0.08, 0.08), 0x7a4b1f, 0, 1.85, 0)); return g; },
+  'hat-rack'() { const g = new THREE.Group(); for (let i = 0; i < 6; i++) { const h = tpart(new THREE.ConeGeometry(0.45, 0.28, 20), 'straw', '#f3d27a', -1 + (i % 3) * 1, 0.62 + Math.floor(i / 3) * 0.7, 0.06); h.rotation.x = 0.95; g.add(h); } g.add(rack(3.1, -0.12, 0.72, 1.42)); return g; },
+  'painting-stall'() { const g = new THREE.Group(); const cols = ['#eb4b3d', '#3fae4f', '#ffd54a']; for (let i = 0; i < 3; i++) g.add(signBoard(['Gà', 'Lợn', 'Chuột'][i], 0.8, -1 + i, 1.2, 0, 1.1, cols[i], '#1d1d1d')); g.add(rack(3.2, 0, 1.84)); return g; },
   boat() { const g = new THREE.Group(); const b = tpart(new THREE.SphereGeometry(1.6, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 'planks', '#2f6f9e', 0, 0.6, 0); b.scale.set(0.6, 0.5, 1.6); g.add(b);
     const inside = part(new THREE.LatheGeometry([[1.6, 0], [1.44, 0], [1.34, -0.5], [1.02, -0.9], [0, -1.02]].map(([x, y]) => new THREE.Vector2(x, y)), 14, Math.PI / 2), 0x9a6a3c, 0, 0.6, 0); inside.scale.copy(b.scale); g.add(inside); // an empty half ball has no inside when you look into it
     for (const z of [-1.2, 1.1]) g.add(part(new THREE.BoxGeometry(1.36, 0.06, 0.34), 0xb98352, 0, 0.42, z));
