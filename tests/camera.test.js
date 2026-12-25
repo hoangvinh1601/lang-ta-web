@@ -126,6 +126,10 @@ test('no roof, wall or tree takes a large part of the picture', () => {
   seen.sort((a, b) => b[0] - a[0]); assert.ok(seen.length > 300 && seen[0][0] < 0.42 && seen.filter((s) => s[0] > 0.3).length <= seen.length * 0.03, `${JSON.stringify(seen.slice(0, 8))}`); // share of the picture
 });
 
+test('before a door you see the house straight on, not from a corner: the porch posts you may walk between turn nothing', () => {
+  for (const P of PROPS.filter((q) => WALLED[q.kind])) for (const far of [2, 3.5, 4.5, 6]) { const d = WALLED[P.kind].d / 2 + far, r = P.rot || 0, { c } = settle(P.x + d * Math.sin(r), P.z + d * Math.cos(r), r + Math.PI); assert.ok(Math.abs(c.off) < 0.35, `${P.kind} ${P.x},${P.z}, ${far} m before it: turned ${c.off}`); }
+});
+
 test('nothing in the village turns see-through any more', () => {
   const src = ['village3d', 'world3d', 'kit'].map((f) => readFileSync(new URL(`../src/render/${f}.js`, import.meta.url), 'utf8')).join('\n');
   assert.ok(!/veil|opacity|alphaHash|discard/.test(src)); assert.ok(SOLIDS.length > 100); assert.equal(hit({ x: 0, z: 0, r: 1, y0: 0, y1: 3 }, { x: 0, y: 1, z: -5 }, { x: 0, y: 0, z: 1 }, 0), 4);
