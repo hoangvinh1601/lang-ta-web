@@ -157,7 +157,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
       r.powerT += dt; r.power = 0.5 + 0.5 * Math.sin(r.powerT * 1.7); $('#power b').style.left = `${r.power * 100}%`; // slow enough to aim
       const who = s.players.find((p) => p.id === s.current), mine = who && who.id === me?.id && !s.s.ball, hits = (team) => s.s.throws.filter((x) => x.team === team && x.hit).length;
       $('#power').classList.toggle('idle', !mine); actBtn.disabled = !mine && !s.over;
-      info = `${mine ? '<b>Lượt của BẠN</b>' : who ? `Lượt ném: ${dot(who.team)}${escapeHtml(who.name)}` : ''} · lần ${Math.floor(s.s.turn / s.players.length) + 1}/3 · trúng: Xanh ${hits(1)}, Đỏ ${hits(2)}`;
+      info = `${mine ? `<b style="color:${TEAMS[who.team].color}">Lượt của BẠN</b>` : who ? `Lượt ném: ${dot(who.team)}${escapeHtml(who.name)}` : ''} · lần ${Math.floor(s.s.turn / s.players.length) + 1}/3 · trúng: Xanh ${hits(1)}, Đỏ ${hits(2)}`;
     }
     const clock = s.s.pause > 0 ? ` · mini game còn ${Math.ceil(s.s.pause)}s` : left ? ` · còn ${Math.max(0, Math.ceil(left))}s` : '';
     $('#turn').innerHTML = s.over ? '' : info + clock;

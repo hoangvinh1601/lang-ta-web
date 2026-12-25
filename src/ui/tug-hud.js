@@ -26,7 +26,8 @@ export function createTugHud(host, session) {
   addEventListener('keydown', shift); addEventListener('keyup', shift);
 
   function drawMini() {
-    const box = $('.tug-mini'); if (!mini) { box.hidden = true; return; }
+    const box = $('.tug-mini'); left.style.visibility = row.style.visibility = mini ? 'hidden' : ''; // your hands are full: no pulling meanwhile
+    if (!mini) { box.hidden = true; return; }
     box.hidden = false;
     let body = '';
     if (mini.kind === 'ghep') body = `<div class="m3">${mini.grid.flatMap((r, y) => r.map((k, x) => `<button data-x="${x}" data-y="${y}" style="background:${ITEMS[k][1]}"${sel && sel[0] === x && sel[1] === y ? ' class="on"' : ''}>${ITEMS[k][0]}</button>`)).join('')}</div>`;
