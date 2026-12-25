@@ -8,15 +8,15 @@ import { createPlay } from './play.js';
 import { $, escapeHtml } from './dom.js';
 import { readyPeople } from '../render/people.js';
 import { readyWorld } from '../render/world3d.js';
+import { thePainter } from '../render/models.js';
 import { loadAvatar, saveAvatar, DEFAULT_AVATAR } from '../game/avatar.js';
 import { SET_XU } from '../game/life.js';
 
 // No village without 3D: say so at once, and what helps, instead of a button that waits for ever.
-const trial = document.createElement('canvas').getContext('webgl2'); trial?.getExtension('WEBGL_lose_context')?.loseContext(); // only to ask: given back at once
-if (!trial) {
+try { thePainter(); } catch (e) {
   $('.tagline').textContent = 'Trình duyệt này chưa bật được đồ họa 3D (WebGL 2) nên chưa vào làng được. Bạn thử cập nhật trình duyệt, bật "Tăng tốc phần cứng" trong cài đặt của nó, hoặc mở bằng Chrome, Edge hay Safari mới.';
   $('#quick').hidden = true; $('#enter').textContent = 'Thử lại'; $('#enter').disabled = false; $('#enter').onclick = () => location.reload();
-  throw new Error('không có WebGL 2');
+  throw e;
 }
 // Every screen has villagers in it, so nothing is built before their models are here.
 await Promise.all([readyPeople(), readyWorld()]).catch((e) => {

@@ -132,7 +132,7 @@ export function blob() {
 // One renderer for the whole game: its canvas hangs in the place of the screen that is open. A renderer for each match never
 // went away again, because the materials that all screens share remember every renderer that has drawn them.
 let painter = null, shown = ''; const scenes = new Set();
-function thePainter() {
+export function thePainter() {
   if (painter) return painter;
   // powerPreference default: never wake a laptop's second GPU (the switch can flash the whole screen black)
   painter = new THREE.WebGLRenderer({ antialias: level() > 0, powerPreference: 'default' });
