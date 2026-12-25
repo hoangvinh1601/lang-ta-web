@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { follow, sees, hit, openWalls, crowded, BUILT, SOLIDS, VIEW } from '../src/game/camera.js';
+import { follow, sees, hit, openWalls, crowded, BUILT, SOLIDS, VIEW, YARD } from '../src/game/camera.js';
 import { newDoor, stepDoor, facing } from '../src/game/door.js';
 import { PROPS, RADIUS, WALLED, groundY, insideOf, stepPlayer, behindHedge } from '../src/game/village.js';
 
@@ -24,11 +24,21 @@ test('beside, under the eaves of and inside every building you are in plain view
     const W = WALLED[P.kind] || { w: 3, d: 2.4 }, c0 = Math.cos(P.rot || 0), s0 = Math.sin(P.rot || 0), hx = W.w / 2 + 1.2, hz = W.d / 2 + 1.3;
     const spots = [[0, hz], [hx, 0], [0, -hz], [-hx, 0], [hx, hz], [-hx, -hz], [1.4, hz - 0.5], [0, hz + 4]]; if (WALLED[P.kind]) spots.push([0, 0], [W.w / 2 - 0.8, W.d / 2 - 0.8], [0, W.d / 2]);
     for (const [ox, oz] of spots) for (let a = 0; a < 6.2; a += 0.785) {
-      const x = P.x + ox * c0 + oz * s0, z = P.z - ox * s0 + oz * c0; if (behindHedge(x, z) || (!WALLED[P.kind] && Math.hypot(ox, oz) < (P.r || 0))) continue; // where nobody can stand
+      const x = P.x + ox * c0 + oz * s0, z = P.z - ox * s0 + oz * c0; if (!WALLED[P.kind] && Math.hypot(ox, oz) < (P.r || 0)) continue; // where nobody can stand
       const { c, at } = settle(x, z, a); n++; if (!sees(c, at)) bad.push(`${P.kind} ${ox.toFixed(1)},${oz.toFixed(1)} yaw ${a.toFixed(1)}`);
     }
   }
   assert.ok(n > 900 && bad.length <= n * 0.005, `${bad.length} of ${n}: ${bad.slice(0, 8).join('; ')}`);
+});
+
+// The garden behind the hedge is shut, but a jump takes you in. There the leaves are all round you, so what counts is how many of them the camera looks through.
+test('in the garden of every house, among its bananas: no trunk before you and hardly any leaves, wherever you look', () => {
+  const bad = []; let n = 0;
+  for (const P of PROPS.filter((q) => q.kind === 'house')) for (const [, bx, bz, s] of YARD.filter(([kind]) => kind === 'chuoi')) for (let b = 0; b < 6.2; b += 0.785) for (const far of [0.7, 1.1]) {
+    const c0 = Math.cos(P.rot || 0), s0 = Math.sin(P.rot || 0), ox = bx + Math.sin(b) * far, oz = bz + Math.cos(b) * far, x = P.x + ox * c0 + oz * s0, z = P.z - ox * s0 + oz * c0, me = stand(x, z); if (Math.hypot(me.x - x, me.z - z) > 0.05) continue;
+    for (let a = 0; a < 6.2; a += 1.57) { const { c, at } = settle(x, z, a); n++; const trunk = { x: P.x + bx * c0 + bz * s0, z: P.z - bx * s0 + bz * c0 }, dx = c.x - at.x, dz = c.z - at.z, l = Math.hypot(dx, dz), k = Math.max(0, Math.min(1, ((trunk.x - at.x) * dx + (trunk.z - at.z) * dz) / l / l)), off = Math.hypot(at.x + dx * k - trunk.x, at.z + dz * k - trunk.z); if (off < 0.35 * s) bad.push(`${P.x},${P.z} ${ox.toFixed(1)},${oz.toFixed(1)} yaw ${a.toFixed(1)}: ${off.toFixed(2)} m past the trunk`); }
+  }
+  assert.ok(n > 400 && !bad.length, `${bad.length} of ${n}: ${bad.slice(0, 6).join('; ')}`);
 });
 
 test('anywhere in the village: in plain view and never closer than a room\'s width', () => {

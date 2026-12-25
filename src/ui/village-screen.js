@@ -124,7 +124,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     for (const a of answer(R, what, { x: p.x, z: p.z, of: more }, s.t, Math.random, to)) {
       if (a.id) view.gesture(a.id, a.act); if (!a.say) continue;
       const n = a.id && NPCS.find((q) => q.id === a.id), P = PROPS[a.house], from = n ? { ...npcPos(n, s.t), y: 2.9 } : { x: P.x + Math.sin(P.rot || 0) * 2.5, z: P.z + Math.cos(P.rot || 0) * 2.5, y: 2.6 };
-      if (!view.screenPos(from.x, from.y, from.z).visible) say('goi', `${n ? n.name : 'Chủ nhà'}: ${a.say}`, 3, { ...from, call: true }); else if (n) say(a.id, a.say, 3); else say('nha', a.say, 3, from); // somebody behind you is heard all the same, and named
+      if (!view.screenPos(from.x, from.y, from.z).visible) say('goi', `${n ? n.name : 'Chủ nhà'}: ${a.say}`, 3, { ...from, call: true }); else if (n) say(a.id, a.say, 3); else say('nha', a.say, 3, { ...from, call: true }); // somebody behind you is heard all the same, and named
     }
   };
   s.heard = (kind, a) => { sound(ANIMALS[kind].sound, 0.5); if (ANIMALS[kind].say) say('vat', ANIMALS[kind].say, 1.6, { x: a.x, z: a.z, y: 1.5 }); };

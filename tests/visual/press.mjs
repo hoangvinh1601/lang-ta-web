@@ -239,12 +239,12 @@ for (const [name, size] of [['cầm dọc', [390, 844]], ['cầm ngang', [844, 3
   if (wrong.length) throw new Error(wrong.join('; '));
 });
 // ---------- buttons a finger can hit, and see ----------
-for (const size of [[390, 844], [320, 568], [844, 390], [667, 375], [1280, 600]]) check(`màn ${size[0]}x${size[1]}: nút nào cũng đủ cao, nút chính luôn trong màn mà không phải cuộn, không che lời nói`, { life: { bag: { 'banh-bo': 1 } }, size, touch: true }, async (g) => {
+for (const size of [[390, 844], [320, 568], [844, 390], [667, 375], [1280, 600]]) check(`màn ${size[0]}x${size[1]}: nút nào cũng đủ cao và ôm hết chữ, nút chính luôn trong màn mà không phải cuộn, không che lời nói`, { life: { bag: { 'banh-bo': 1 } }, size, touch: true }, async (g) => {
   const wrong = [], look = async (where, ...main) => {
-    await g.run(0.1); const { low, out } = await g.page.evaluate((main) => {
+    await g.run(0.1); const { low, wide, out } = await g.page.evaluate((main) => {
       const seen = (e) => { const r = e.getBoundingClientRect(); if (!r.width) return null; const x = r.left + r.width / 2, hit = (y) => { const h = document.elementFromPoint(x, y); return h === e || e.contains(h); }; return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && hit(r.top + 6) && hit(r.bottom - 6); };
-      return { low: [...document.querySelectorAll('button')].filter((b) => b.offsetWidth && !b.closest('.tug-mini') && (b.offsetHeight < 44 || b.offsetWidth < 44)).map((b) => `${b.textContent || b.className} ${b.offsetWidth}x${b.offsetHeight}`), out: main.filter((q) => { const all = [...document.querySelectorAll(q)].filter((e) => e.offsetWidth); return !all.length || !all.every(seen); }) };
-    }, main); if (low.length || out.length) wrong.push(`${where}: nhỏ ${low.slice(0, 3)}, không thấy ${out}`);
+      return { low: [...document.querySelectorAll('button')].filter((b) => b.offsetWidth && !b.closest('.tug-mini') && (b.offsetHeight < 44 || b.offsetWidth < 44)).map((b) => `${b.textContent || b.className} ${b.offsetWidth}x${b.offsetHeight}`), wide: [...document.querySelectorAll('button')].filter((b) => { if (!b.offsetWidth || !b.textContent.trim()) return false; const r = document.createRange(); r.selectNodeContents(b); const t = r.getBoundingClientRect(), e = b.getBoundingClientRect(); return t.left < e.left + 3 || t.right > e.right - 3 || t.top < e.top || t.bottom > e.bottom; }).map((b) => b.textContent), out: main.filter((q) => { const all = [...document.querySelectorAll(q)].filter((e) => e.offsetWidth); return !all.length || !all.every(seen); }) };
+    }, main); if (low.length || wide.length || out.length) wrong.push(`${where}: nhỏ ${low.slice(0, 3)}, chữ tràn ra ngoài nút ${wide.slice(0, 5)}, không thấy ${out}`);
   };
   const tap = async (q) => { await g.page.locator(q).first().scrollIntoViewIfNeeded(); await g.press(q); }, aside = async (q) => { if (await g.shown('#more-btn')) await g.press('#more-btn'); await g.press(q); };
   await g.run(1.2); await look('làng', '.vhud .row > button', '#more-btn, #set-btn');

@@ -23,8 +23,8 @@ export function pose(kind, at, t) {
   if (A.loop) [along, side, turn] = furrow(A, t * A.speed); else if (A.speed) along += A.speed * t;
   return { x: at.x + s * along + c * side, z: at.z + c * along - s * side, face: at.rot + turn, up: 0 };
 }
-// How fast it takes you along just now, for the camera: {x, y, z} in m/s.
-export function pace(kind, at, t) { const a = pose(kind, at, t), b = pose(kind, at, t + 0.2); return { x: (b.x - a.x) * 5, y: (b.up - a.up) * 5, z: (b.z - a.z) * 5 }; }
+// How far it takes you in the next second, for the camera, which looks ahead: {x, y, z}. Not how fast you go just now: near the top of a tree that would place you up in the crown.
+export function pace(kind, at, t) { const a = pose(kind, at, t), b = pose(kind, at, t + 1); return { x: b.x - a.x, y: b.up - a.up, z: b.z - a.z }; }
 // A place d metres along the furrows: straight, a half circle to the left, straight back, and round again.
 export function furrow({ out, loop: [len, r] }, d) {
   const half = len + Math.PI * r, k = d % (2 * half), back = k >= half, e = back ? k - half : k, a = Math.max(0, e - len) / r;

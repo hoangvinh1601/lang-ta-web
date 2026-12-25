@@ -3,7 +3,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: linear-gradient(var(--sky), #c9f0ff 60%, var(--grass) 60%); overflow: hidden; }
 button, input { font: inherit; color: inherit; }
-button { min-height: 44px; min-width: 44px; border: 3px solid var(--ink); border-radius: var(--r); background: #fff; padding: .55em 1em; font-weight: 800; cursor: pointer; box-shadow: 0 4px 0 var(--ink); }
+button { min-height: 44px; min-width: min-content; border: 3px solid var(--ink); border-radius: var(--r); background: #fff; padding: .55em 1em; font-weight: 800; cursor: pointer; box-shadow: 0 4px 0 var(--ink); }
+.back { min-width: 44px; }
 h1, h2, h3 { font-weight: 900; }
 button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 button.big { background: var(--sun); font-size: 1.15em; }
@@ -24,7 +25,7 @@ input { border: 3px solid var(--ink); border-radius: 12px; padding: .45em .7em; 
 .modes button:nth-child(2) { background: #cfe5ff; }
 .modes button:nth-child(3) { background: #ffd2cc; }
 .bar { width: min(560px, 100%); display: flex; align-items: center; gap: 12px; }
-.bar .back { flex: none; min-width: 44px; }
+.bar .back { flex: none; }
 .bar h2 { margin: 0; background: #fff; padding: .2em .8em; border-radius: 99px; border: 3px solid var(--ink); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; width: min(560px, 100%); }
 .cards button { aspect-ratio: 1; font-size: 1.2em; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; background: var(--paper); }
@@ -35,7 +36,7 @@ input { border: 3px solid var(--ink); border-radius: 12px; padding: .45em .7em; 
 fieldset { border: 0; padding: 0; margin: 0; }
 legend { font-weight: 800; margin-bottom: 6px; }
 .seg { display: flex; gap: 8px; flex-wrap: wrap; }
-.seg button { flex: 1; box-shadow: 0 3px 0 var(--ink); padding: .45em .6em; }
+.seg button { flex: 1; box-shadow: 0 3px 0 var(--ink); padding: .45em .6em; } @media (max-width: 640px) { .tabs button { flex-basis: 28%; } } /* five of them: three and two, never one alone */
 .seg button[aria-pressed="true"] { background: var(--sun); }
 .row { display: flex; gap: 8px; margin-top: 8px; }
 summary { font-weight: 800; cursor: pointer; }
