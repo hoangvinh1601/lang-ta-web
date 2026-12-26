@@ -325,7 +325,7 @@ export function extras(n, g, c) {
 
 // Garden plots and fishing piers from SPOTS.
 function buildSpots(scene) {
-  const plots = new Map();
+  const plots = new Map(), PEBBLES = [0xb8b0a2, 0x9f988b, 0xcbc4b6].map((c, i) => { const p = part(new THREE.IcosahedronGeometry(0.13 + i * 0.015, 1), c, 0, 0.08, 0); p.scale.set(1.1, 0.72, 1); return gather(p); }); // eighty faces each: a whole heap is less than one of the big stones was
   for (const sp of SPOTS) {
     if (sp.kind === 'rent' || sp.kind === 'build') continue; // their signs stand in world3d.js
     const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z); scene.add(g);
@@ -338,7 +338,7 @@ function buildSpots(scene) {
     if (sp.kind === 'pile' || sp.kind === 'big') { // pebbles to pick for Ô ăn quan, with a little marker
       const heap = new THREE.Group(), all = new Batch(Infinity), M = new THREE.Matrix4(), q = new THREE.Quaternion(), k1 = (k) => new THREE.Vector3(k, k, k);
       if (sp.kind === 'big') all.add(model('da-2'), M.compose(new THREE.Vector3(), q, k1(0.85)));
-      else for (let k = 0; k < 11; k++) { const top = k >= 7, r = top ? 0.12 : 0.18 + k * 0.05; all.add(model(`da-${1 + k % 3}`), M.compose(new THREE.Vector3(Math.cos(k * 2.4) * r, top ? 0.12 : 0, Math.sin(k * 2.4) * r), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), k), k1(0.17))); } // a small heap, not a flat patch
+      else for (let k = 0; k < 11; k++) { const top = k >= 7, r = top ? 0.12 : 0.18 + k * 0.05; all.add(PEBBLES[k % 3], M.compose(new THREE.Vector3(Math.cos(k * 2.4) * r, top ? 0.12 : 0, Math.sin(k * 2.4) * r), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), k), k1(1))); } // a small heap, not a flat patch
       heap.add(...all.build());
       const mark = part(new THREE.OctahedronGeometry(0.18), 0xffd54a, 0, 1.4, 0);
       heap.add(mark); g.add(heap);

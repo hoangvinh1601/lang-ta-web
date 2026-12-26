@@ -1,5 +1,6 @@
 // Village map (1975–2000 countryside): layout, villagers, their daily activities, collisions.
 // Pure data + maths so it runs in tests and in every client. World units are metres; x east, z south.
+import { KITES, WHEELS } from './drift.js';
 export const RADIUS = 86;            // how far you can walk
 export const LAND = 104;             // the island itself: the bamboo ring grows on the strip nobody walks, so the camera behind you never stands in it
 export const SPAWN = { x: 0, z: 46, face: Math.PI }; // just inside the gate, looking down the main road
@@ -15,6 +16,12 @@ export const ROADS = [
   [0, 58, 0, -17.5, 3.5], [0, 0, 38, 0, 3], [44, 0, 82, 0, 3.5], [0, 53, -50, 48, 3], [0, 53, 20, 51, 3], [20, 51, 42, 68, 3], [-31.3, 0, 0, 0, 2.5], // up to the bank of the paddies
   [-7.5, -15.5, -10.8, -22, 2], [-10.8, -22, -10.8, -37, 2], // past the side of the đình to the houses behind it
 ];
+// Bare ground where people gather, joined to the roads: discs [x, z, radius, paved in the middle] and the ways that lead to them.
+// Only looks: you walk on them as on any earth, and no grass grows there.
+export const GROUNDS = [[27.5, 17, 9, 6.4], [55, 17, 4.4, 3.2], [51, -8.4, 4.2], [66, -7.6, 2.9], [66, 7.6, 2.9], [77, -7.6, 2.9], [77, 7.6, 2.9], [83, 0, 3.6, 2.2], [-6.5, 8.5, 2.6, 2.1], [-56, 56, 4]];
+export const LANES = [[27.5, 0, 27.5, 10, 2.4], [55, 0, 55, 14, 2.2], [51, 0, 51, -6, 2.2], [66, 0, 66, -7, 1.6], [66, 0, 66, 7, 1.6], [77, 0, 77, -7, 1.6], [77, 0, 77, 7, 1.6], [0, 8.5, -5, 8.5, 1.5], [-56, 56, -47.5, 48.3, 1.8]];
+// Lines of little flags from pole to pole: the middle [x, z], which way it runs, how long, how high.
+export const GARLANDS = [[0, 31.3, 0, 9.4, 3.9], [27.5, 12.6, 0.35, 15, 3.9], [27.5, 21.4, -0.35, 15, 3.9], [49.3, 16.5, 1.57, 8.4, 3.7]]; // beside who watches the stage, never before it
 export const LOA = { x: -6, z: -18 };
 
 // A house stands on its own plot, 12.4 m wide: a brick yard in front, a hibiscus hedge round the back, bananas and areca
@@ -381,7 +388,7 @@ export const NATURE = (() => {
       put('tre', x, z, 0.85 + rnd() * 0.35);
     }
   }
-  return out.filter((n) => !PROPS.some((p) => !WALLED[p.kind] && FURNISHED[p.kind] && Math.hypot(p.x - n.x, p.z - n.z) < 1.8 + (n.r || 0))); // nothing grows up through a bed or a swing
+  return out.filter((n) => !GROUNDS.some(([x, z, r]) => Math.hypot(x - n.x, z - n.z) < r + 0.3) && !PROPS.some((p) => !WALLED[p.kind] && FURNISHED[p.kind] && Math.hypot(p.x - n.x, p.z - n.z) < 1.8 + (n.r || 0))); // nothing grows up through a bed or a swing, or where people gather
 })();
 // Every tree stout enough to climb: where its leaves begin (crown: your hat stays just under them) and where its trunk is on the way, [height, x, z] in its own frame,
 // as the models have it (lang-ta-godot/tools/plants_build.py); thick: the trunk's radius there.
@@ -403,6 +410,7 @@ export const COLLIDERS = [
   ...PROPS.flatMap((p) => things(p, FURNISHED[p.kind] || [])), ...PROPS.flatMap(wallPosts), // the walls have the last word
   ...(gate ? [-2.6, 2.6].map((dx) => ({ x: gate.x + dx, z: gate.z, r: 0.55 })) : []),
   ...NATURE.filter((n) => n.r && n.kind !== 'tre'),
+  ...[...GARLANDS.flatMap(([x, z, turn, long]) => [-1, 1].map((s) => [x + s * Math.cos(turn) * long / 2, z - s * Math.sin(turn) * long / 2])), ...KITES.map((K) => [K.x, K.z]), ...WHEELS].map(([x, z]) => ({ kind: 'post', x, z, r: 0.12, thin: true })),
 ];
 
 // Only what stands close by is looked at: solid things sorted into 6 m squares, each square also holding its neighbours' edges.

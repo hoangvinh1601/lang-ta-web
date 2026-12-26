@@ -4,6 +4,11 @@ export const DUCKS = { x: 39.7, z: 9, len: 7, r: 0.55, speed: 0.42, n: 6, gap: 0
 export const EGRETS = { x: 14, z: 2, r: 46, h: 13, speed: 4.6, n: 7 };
 export const FLAGS = [-1, 1].flatMap((s) => [-1, 1].map((e) => [41 + s * 4.5, 2.2 * e])); // poles at the four corners of the bridge
 
+// Kites over the paddies, each on a line held from (x, z); wheels of coloured paper on sticks, five to a stand.
+export const KITES = [{ x: -31.5, z: -16, dx: -9, dz: -12, y: 9.5, color: 0 }, { x: -30.5, z: 6, dx: -13, dz: -5, y: 11, color: 1 }, { x: -29, z: 28.5, dx: -12, dz: -9, y: 8, color: 2 }];
+export const WHEELS = [[84.6, 0, -1.57], [21.2, 11, -0.4], [-28.5, 43, 0.5]]; // x, z, which way they look
+export function kite(K, t) { const a = t * 0.5 + K.color * 2.1; return { x: K.x + K.dx + Math.sin(a) * 1.8, y: K.y + Math.sin(a * 1.7) * 0.9, z: K.z + K.dz + Math.cos(a * 0.8) * 1.4, roll: Math.sin(a * 1.3) * 0.3 }; }
+
 // d metres along a course: up one side, round the end, down the other side, round again. A step is as long everywhere.
 export function lap({ x, z, len, r }, d) {
   const L = len / 2, turn = Math.PI * r; d %= 2 * (len + turn); if (d < 0) d += 2 * (len + turn);
