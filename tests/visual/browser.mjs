@@ -36,8 +36,8 @@ export function ownClock() {
 }
 
 // The page, its errors, and three.js with one line added: remember who drew last.
-export async function open(browser, url, { clock = true, width = 1280, height = 720, touch = false, saved = {}, before = null } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch }), page = await ctx.newPage(), errors = [];
+export async function open(browser, url, { clock = true, width = 1280, height = 720, touch = false, dpr = 1, saved = {}, before = null } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, deviceScaleFactor: dpr }), page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(`${e.message}`)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('requestfailed', (r) => errors.push(`không tải được ${r.url()}`)); page.on('response', (r) => r.status() >= 400 && !r.url().endsWith('favicon.ico') && errors.push(`${r.status()} ${r.url()}`));
   await page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));

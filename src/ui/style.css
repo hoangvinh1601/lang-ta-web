@@ -1,8 +1,9 @@
 @font-face { font-family: Nunito; src: url(../../assets/fonts/nunito.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; } /* the same letters on every machine, so what fits here fits there */
 :root { --sky: #8fd8ff; --grass: #7fd26a; --sun: #ffd54a; --ink: #3b2a1e; --paper: #fff8e1; --blue: #2f80ed; --red: #eb4b3d; --r: 18px; --fade: 24px; font-family: Nunito, system-ui, sans-serif; font-weight: 600; color: var(--ink); }
 * { box-sizing: border-box; }
+html { touch-action: manipulation; } /* two quick taps are two presses, not a zoom */
 html, body { margin: 0; height: 100%; background: linear-gradient(var(--sky), #c9f0ff 60%, var(--grass) 60%); overflow: hidden; }
-button, input { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { min-height: 44px; min-width: min-content; border: 3px solid var(--ink); border-radius: var(--r); background: #fff; padding: .55em 1em; font-weight: 800; cursor: pointer; box-shadow: 0 4px 0 var(--ink); }
 .back { min-width: 44px; }
 h1, h2, h3 { font-weight: 900; }
@@ -135,7 +136,7 @@ kbd { font: inherit; } .touch kbd { display: none !important; }
 .act-row #act-btn { font-size: 1.6em; padding: .5em 2.4em; }
 #act-btn.now { background: #7cdb5a; transform: scale(1.08); }
 #settings { z-index: 5; } #settings label { white-space: nowrap; gap: 10px; }
-#settings textarea { width: 100%; font: inherit; border: 2px solid var(--ink); border-radius: 8px; padding: 6px; }
+#settings textarea { width: 100%; border: 2px solid var(--ink); border-radius: 8px; padding: 6px; }
 /* Kéo co: beat ring, breath bar, Ghì, mini game card */
 .tug { position: absolute; inset: 0; pointer-events: none; z-index: 5; display: grid; place-items: center end; padding: 12px; }
 .tug > * { pointer-events: auto; }

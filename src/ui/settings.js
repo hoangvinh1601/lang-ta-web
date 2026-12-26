@@ -29,7 +29,7 @@ export const level = () => (settings.quality === 'thap' ? Math.min(1, guard.leve
 // slow machine first sees plants and people less far (village3d.js) and only at the last level draws fewer pixels.
 const PIXELS = [1.2e6, 2.1e6, 2.1e6, 3.0e6], LOST = 0.6e6; // the most pixels a frame may have at each level, whatever the screen; LOST: after the browser took the graphics away
 export const edges = !guard.light; // smooth edges take memory on the graphics card: not on a machine that ran out of it. Settled when the page opens
-export function pixelRatio(w = innerWidth, h = innerHeight) {
+export function pixelRatio(w, h) {
   const all = Math.min(devicePixelRatio, level() > 2 ? 3 : 2), r = Math.sqrt((guard.light ? LOST : PIXELS[level()]) / Math.max(1, w * h));
   return r > all * 0.9 ? all : r; // nearly all of them is the worst bargain: as soft as far fewer, and hardly quicker
 }

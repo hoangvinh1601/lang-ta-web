@@ -9,7 +9,7 @@ import { GREEN, topSpeed } from '../game/village.js';
 import { JUMP } from '../game/action-game.js';
 import { sound } from './sound.js';
 import { dot, resultHtml } from './result.js';
-import { $, escapeHtml } from './dom.js';
+import { $, escapeHtml, onSize } from './dom.js';
 
 const itemName = (id) => ITEMS.find((i) => i.id === id)?.name || '';
 
@@ -59,17 +59,16 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
     onStop();
   }
 
-  const resize = () => { if (run) run.want = null; run?.view?.resize(innerWidth, innerHeight); };
+  let wide = 1, tall = 1; const resize = onSize($('#play'), (w, h) => { wide = w; tall = h; if (run) { run.want = null; run.lookT = 0; } run?.view?.resize(w, h); });
   // How much of the window the words at the top, and the buttons or the result at the bottom or at the right, take: looked at a
   // few times a second. Words that once took a second row keep it, or the picture would nod with every turn.
   function taken(r, dt) {
     if ((r.lookT = (r.lookT || 0) - dt) <= 0) {
-      r.lookT = 0.3; const low = (r.me ? [] : [$('#play .act-row'), $('#result')]).map((e) => e.getBoundingClientRect()).find((b) => b.height), right = low?.left >= innerWidth / 2; r.edge = right ? low.left : innerWidth; $('#play').style.setProperty('--low', `${low && !right ? innerHeight - low.top : 0}px`);
-      r.want = [Math.max(r.want?.[0] || 0, $('#play .hud').getBoundingClientRect().bottom / innerHeight), low && !right ? 1 - low.top / innerHeight : 0, right ? 1 - low.left / innerWidth : 0]; r.now ||= r.want;
+      r.lookT = 0.3; const low = (r.me ? [] : [$('#play .act-row'), $('#result')]).map((e) => e.getBoundingClientRect()).find((b) => b.height), right = low?.left >= wide / 2; r.edge = right ? low.left : wide; $('#play').style.setProperty('--low', `${low && !right ? tall - low.top : 0}px`);
+      r.want = [Math.max(r.want?.[0] || 0, $('#play .hud').getBoundingClientRect().bottom / tall), low && !right ? 1 - low.top / tall : 0, right ? 1 - low.left / wide : 0]; r.now ||= r.want;
     }
     r.now = r.now.map((v, i) => v + (r.want[i] - v) * Math.min(1, dt * 6)); r.view.clear?.(...r.now);
   }
-  addEventListener('resize', resize);
 
   // ---------- The people round the yard, and you among them (game/yard.js) ----------
   // Whenever the game does not need you, you may walk about: set off, and the picture follows you; back in your place it shows the game.
@@ -86,12 +85,12 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
   // A few words beside the place you pressed, or where something just happened: never silence.
   function tell(text, x, y) {
     if (!run) return; told.textContent = text; told.hidden = !text; if (!text) return; const half = told.offsetWidth / 2 + 8; run.told = 1 + text.length * 0.045;
-    told.style.transform = `translate(${Math.max(half, Math.min(innerWidth - half, x))}px, ${Math.max($('#play .hud').offsetHeight + told.offsetHeight + 16, y)}px) translate(-50%, -100%)`;
+    told.style.transform = `translate(${Math.max(half, Math.min(wide - half, x))}px, ${Math.max($('#play .hud').offsetHeight + told.offsetHeight + 16, y)}px) translate(-50%, -100%)`;
   }
   function crowd(r, s, dt) {
     r.t += dt; if (!r.yard) return; if (!r.view.busy?.() && !r.intro) for (const [what, team] of watch(r.seen, s)) hear(r, r.yard.cheer(what, team), what === 'won');
     const at = r.said && r.t < r.said.until ? r.yard.words(r.said.who) : null; shout.hidden = !at?.visible; if (shout.hidden) return;
-    const half = shout.offsetWidth / 2 + 6, low = $('#play .hud').offsetHeight + shout.offsetHeight + 16; shout.style.transform = `translate(${Math.max(half, Math.min((r.edge ?? innerWidth) - half, at.x))}px, ${Math.max(low, at.y)}px) translate(-50%, -100%)`;
+    const half = shout.offsetWidth / 2 + 6, low = $('#play .hud').offsetHeight + shout.offsetHeight + 16; shout.style.transform = `translate(${Math.max(half, Math.min((r.edge ?? wide) - half, at.x))}px, ${Math.max(low, at.y)}px) translate(-50%, -100%)`;
   }
 
   // How to play: a card before each real-time game. A local match waits for Bắt đầu; an online room can't be paused.

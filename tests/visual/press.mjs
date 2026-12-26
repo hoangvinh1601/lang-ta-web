@@ -14,9 +14,9 @@ const at = (id) => { const s = SPOTS.find((x) => x.id === id); return [s.x, s.z]
 const SECOND = { 'langta.keo-co': '1' }; // Kéo co after the first match, which waits for the player and has no mini games
 const PLOT = PROPS.find((p) => p.kind === 'build-plot');
 
-// how: { life, where: [x, z], query, before }. The player stands in the village, with a character of their own.
-async function play({ life, where = [0, 30], query = '', before, saved = {}, size = [1280, 720], touch = false } = {}) {
-  const p = await open(browser, `${site.url}?at=${where}${query}`, { saved: before ? {} : { 'langta.avatar': '{"name":"An"}', 'langta.guard': '{"level":0}', ...(life ? { 'langta.life': JSON.stringify({ xu: 10, bag: {}, ...life }) } : {}), ...saved }, before, width: size[0], height: size[1], touch });
+// how: { life, where: [x, z], query, before, opening }. The player stands in the village, with a character of their own. opening: runs in the page before the game does.
+async function play({ life, where = [0, 30], query = '', before, opening, saved = {}, size = [1280, 720], touch = false, dpr = 1 } = {}) {
+  const p = await open(browser, `${site.url}?at=${where}${query}`, { saved: before ? {} : { 'langta.avatar': '{"name":"An"}', 'langta.guard': '{"level":0}', ...(life ? { 'langta.life': JSON.stringify({ xu: 10, bag: {}, ...life }) } : {}), ...saved }, before: before || opening, width: size[0], height: size[1], touch, dpr });
   const { page } = p, outside = []; page.on('request', (r) => { if (!/^(http:\/\/localhost|data:|blob:)/.test(r.url())) outside.push(r.url()); });
   const go = {
     ...p, outside,
@@ -307,6 +307,37 @@ check('hai cửa sổ: chơi ở cửa sổ này rồi về cửa sổ kia thì 
 check('tắt nhạc thì lần sau vẫn tắt', { saved: { 'langta.music': '-1' } }, async (g) => { is(await g.text('#music-btn'), 'Nhạc: tắt', 'nút'); });
 check('trình duyệt chặn lưu dữ liệu: vẫn chơi được', { before: () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }) }, async (g) => {
   await g.press('#enter'); await g.press('#creator .done'); await g.run(1); is(await g.screen(), 'village', 'màn');
+});
+// ---------- the window ----------
+// As Safari on an iPhone: innerWidth is what a zoom leaves in sight, and zooming back out tells nobody. `zoom(1.6)` is what two quick taps do there.
+const zoomed = () => { let by = 1.6; for (const k of ['innerWidth', 'innerHeight']) { const { get } = Object.getOwnPropertyDescriptor(window, k); Object.defineProperty(window, k, { get: () => Math.floor(get.call(window) / by) }); } window.__zoom = (n) => { by = n; }; };
+// The picture covers what it lies in, whole, with one pixel of ours for each one of the screen, and words over it know where it is.
+async function covers(g, where, what) {
+  let bad; for (let i = 0; i < 20 && (!bad || bad.length); i++) { await g.page.waitForTimeout(50); bad = await g.page.evaluate((where) => {
+    __step(2); const box = document.querySelector(where).getBoundingClientRect(), c = document.querySelector(`${where} canvas`), r = c.getBoundingClientRect(), page = document.documentElement, off = [];
+    if (box.width < page.clientWidth || box.height < page.clientHeight) off.push(`khung ${box.width}x${box.height} trong trang ${page.clientWidth}x${page.clientHeight}`);
+    if (r.left > box.left || r.top > box.top || r.right < box.right - 0.05 || r.bottom < box.bottom - 0.05 || r.right > box.right + 1 || r.bottom > box.bottom + 1) off.push(`hình ${r.width}x${r.height} trong khung ${box.width}x${box.height}`);
+    if (Math.abs(c.width - box.width * devicePixelRatio) > 1 || Math.abs(c.height - box.height * devicePixelRatio) > 1) off.push(`vẽ ${c.width}x${c.height} điểm cho ${box.width * devicePixelRatio}x${box.height * devicePixelRatio}`);
+    if (where === '#village-view') { const { x, z } = langta.s.player, p = langta.view.screenPos(x, 1, z), v = __drawn.camera.position.clone().set(x, 1, z).project(__drawn.camera); if (Math.hypot(p.x - (v.x + 1) / 2 * box.width, p.y - (1 - v.y) / 2 * box.height) > 2) off.push(`chữ trên đầu lệch tới ${p.x | 0},${p.y | 0}`); }
+    return off;
+  }, where); } // the browser tells of a new size by its own clock
+  if (bad.length) throw new Error(`${what}: ${bad.join('; ')}`);
+}
+for (const [size, dpr] of [[[430, 775], 3], [[1536, 864], 1.25]]) check(`hình phủ kín màn ${size.join('x')}: mở lúc đang phóng to, thu lại, xoay, trong mọi trò`, { opening: zoomed, size, dpr, touch: true, saved: { 'langta.guard': '{"level":3}', ...SECOND } }, async (g) => {
+  const turn = async (...s) => { await g.page.setViewportSize({ width: s[0], height: s[1] }); }, [w, h] = size;
+  await g.page.evaluate(() => { langtaGuard.hold = true; __zoom(1); }); await covers(g, '#village-view', 'mở làng');
+  await g.page.evaluate(() => { __zoom(1.6); dispatchEvent(new Event('resize')); __zoom(1); }); await covers(g, '#village-view', 'phóng rồi thu');
+  await turn(h, w); await covers(g, '#village-view', 'xoay ngang'); await turn(320, 568); await covers(g, '#village-view', 'màn nhỏ'); await turn(w, h); await covers(g, '#village-view', 'xoay lại');
+  for (const [name, mode] of [['Caro', 1], ['Caro', 3], ['Ô ăn quan', 1], ['Kéo co', 1]]) {
+    await g.page.evaluate(() => __zoom(1.6)); await g.press('#menu-btn'); await g.press(`#game-cards button:has-text("${name}")`); await g.press(`#modes button:nth-child(${mode})`); await g.press('#vs-bot'); await g.page.waitForSelector('#view canvas', { state: 'attached' });
+    await g.page.evaluate(() => __zoom(1)); await covers(g, '#view', `${name} ${mode}`); await turn(h, w); await covers(g, '#view', `${name} ${mode}, xoay ngang`); is(g.errors, [], `${name} ${mode}, xoay ngang`);
+    await g.press('#quit'); await covers(g, '#village-view', `về làng từ ${name} ${mode}`); await turn(w, h);
+  }
+});
+check('điện thoại: chạm vào ô chữ hay chạm nhanh hai cái thì trang không tự phóng to', { size: [430, 775], touch: true }, async (g) => {
+  await g.press('#more-btn'); await g.press('#set-btn'); // Safari zooms in on a box whose letters are under 16 pixels
+  is(await g.page.evaluate(() => [...document.querySelectorAll('input:not([type=range]), select, textarea')].map((e) => [e.name || e.tagName, parseFloat(getComputedStyle(e).fontSize)]).filter((x) => x[1] < 16)), [], 'ô chữ nhỏ');
+  is(await g.page.evaluate(() => getComputedStyle(document.documentElement).touchAction), 'manipulation', 'chạm hai cái');
 });
 // ---------- the net ----------
 check('chưa có máy chủ thì không mời chơi mạng', {}, async (g) => {

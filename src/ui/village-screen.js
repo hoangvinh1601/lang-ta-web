@@ -1,3 +1,4 @@
+import { onSize } from './dom.js';
 import { openSettings } from './settings.js';
 import { progress } from '../game/daily.js';
 // First screen: walk around the village, talk to villagers, Tí Lém opens Caro.
@@ -252,7 +253,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       const text = a.busy ? `Đang ${n.activity.name} · ${Math.ceil(a.left)}s` : `${n.name} rảnh`;
       if (el.textContent !== text) { el.textContent = text; el.half = el.offsetWidth / 2; }
       // a name shows only whole: clear of the window's edges, the top buttons and the map
-      if (p.x < el.half + 4 || p.x > innerWidth - el.half - 4 || over.some((r) => p.y - 26 < r.bottom && p.y > r.top && p.x + el.half > r.left && p.x - el.half < r.right)) { el.hidden = true; continue; }
+      if (p.x < el.half + 4 || p.x > wide - el.half - 4 || over.some((r) => p.y - 26 < r.bottom && p.y > r.top && p.x + el.half > r.left && p.x - el.half < r.right)) { el.hidden = true; continue; }
       for (const q of placed) if (Math.abs(q.x - p.x) < q.half + el.half + 4 && Math.abs(q.y - p.y) < 26) p.y = q.y - 26; // two side by side: one above the other
       placed.push({ x: p.x, y: p.y, half: el.half });
       el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
@@ -265,21 +266,19 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
       if (s.t > b.until) { b.el.remove(); bubbles.delete(id); continue; }
       const n = NPCS.find((x) => x.id === id), q = b.at || (id === 'me' ? s.player : n ? npcPos(n, s.t) : LOA);
       const p = view.screenPos(q.x, b.at ? b.at.y : id === 'me' ? 2.9 + (s.lift || s.player.air || 0) : n ? (n.bicycle ? 3.4 : 2.9) : 6.6, q.z);
-      b.el.hidden = !p.visible && !(b.at?.call && p.side); if (!p.visible) { p.x = p.side * Infinity; p.y = innerHeight * 0.33; }
-      const half = b.el.offsetWidth / 2 + 6, x = Math.max(half, Math.min(innerWidth - half, p.x)), y = Math.max(p.y, b.el.offsetHeight + 8 + Math.max(0, ...over.filter((r) => x + half > r.left && x - half < r.right).map((r) => r.bottom))); // slides below what is at the top, and back in at the sides
+      b.el.hidden = !p.visible && !(b.at?.call && p.side); if (!p.visible) { p.x = p.side * Infinity; p.y = tall * 0.33; }
+      const half = b.el.offsetWidth / 2 + 6, x = Math.max(half, Math.min(wide - half, p.x)), y = Math.max(p.y, b.el.offsetHeight + 8 + Math.max(0, ...over.filter((r) => x + half > r.left && x - half < r.right).map((r) => r.bottom))); // slides below what is at the top, and back in at the sides
       b.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
     }
   }
 
-  let over = []; // what lies on the picture at the top: words over people keep clear of it
+  let wide = 1, tall = 1, over = []; // what lies on the picture at the top: words over people keep clear of it
   const look = () => { over = [row, hint, mini].map((e) => e.getBoundingClientRect()).filter((r) => r.width); };
   const fit = () => { row.classList.remove('fold'); row.classList.toggle('fold', row.offsetHeight > row.firstChild.offsetHeight * 1.5); look(); };
-  const resize = () => { view.resize(innerWidth, innerHeight); fit(); };
-  addEventListener('resize', resize);
-  resize();
+  const resize = onSize(place, (w, h) => { wide = w; tall = h; view.resize(w, h); fit(); });
 
   return {
-    resume() { if (running) return; running = true; root.hidden = false; fit(); keys.clear(); last = 0; frame = requestAnimationFrame(tick); },
+    resume() { if (running) return; running = true; root.hidden = false; resize(); keys.clear(); last = 0; frame = requestAnimationFrame(tick); },
     pause() { running = false; cancelAnimationFrame(frame); root.hidden = true; },
     // false while a menu covers the village: it keeps living but ignores the player's keys
     setActive(on) { active = on; if (!on) { s.moving = false; race(false); soon.clear(); jobs.drop(); } },
