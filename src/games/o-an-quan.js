@@ -78,3 +78,11 @@ export function aiMove(g, team, level = 1, rand = Math.random) {
   };
   return search(g, team, level === 2 ? 3 : 1).move;
 }
+
+// How many seconds each step of a sowing is shown: slow at first so it can be followed, then quicker and quicker so that the
+// longest one is over in 5 seconds, or 8 while the game is new (early).
+export function pace(steps, early = false) {
+  const T = steps.map((e, i) => ({ pick: i ? 0.95 : 0.6, drop: early ? 0.4 : 0.28, eat: 1.3, end: 1 })[e.k]); let gain = 0.05, all;
+  do all = T.map((t, i) => t / (1 + gain * i)); while (all.reduce((a, b) => a + b, 0) > (early ? 8 : 5) && (gain += 0.05));
+  return all;
+}

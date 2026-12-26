@@ -142,7 +142,8 @@ kbd { font: inherit; } .touch kbd { display: none !important; }
 .classic .hud { right: 10px; }
 @media (max-height: 480px) { .seated .hud { right: 10px; flex-wrap: nowrap; } .seated .hud > :not(#carry) { flex: none; } } /* a phone held sideways: one row, the long line folds inside its own chip and hides nobody */
 .tug-top { flex: 1 1 320px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.tug-meter { position: relative; width: min(360px, 100%); height: 24px; border: 3px solid var(--ink); border-radius: 8px; background: linear-gradient(90deg, #2f80ed 50%, #eb4b3d 50%); display: flex; justify-content: space-between; color: #fff; font: 800 13px/18px sans-serif; padding: 0 6px; box-sizing: border-box; }
+.tug-meter { width: min(400px, 100%); height: 24px; border: 3px solid var(--ink); border-radius: 8px; background: linear-gradient(90deg, #9cc6fb 50%, #f9aea6 50%); display: flex; color: #fff; font: 800 13px/18px sans-serif; box-sizing: border-box; }
+.tug-meter span { padding: 0 7px; background: #2f80ed; white-space: nowrap; } .tug-meter span:last-child { background: #eb4b3d; } .tug-meter div { position: relative; flex: 1; margin: 0 8px; } /* the mark runs between the names, never over them */
 .tug-meter i { position: absolute; top: -5px; bottom: -5px; width: 10px; margin-left: -5px; background: #fff; border: 2px solid var(--ink); border-radius: 4px; transition: left .1s; }
 .tug-now, .tug-feed { margin: 0; font-size: 16px; }
 .tug-left[hidden], .tug-brace[hidden] { display: none; } .tug-left { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; font-weight: 800; }
@@ -167,6 +168,7 @@ kbd { font: inherit; } .touch kbd { display: none !important; }
 .tug-mini svg { width: 100%; height: 100%; display: block; pointer-events: none; } .tug-mini .goal i { display: inline-block; width: 14px; height: 14px; margin-left: 4px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; } .tug-mini .goal i.f { background: #3fae4f; }
 .tug-mini .note { margin: 6px 0; font-weight: 800; } .tug-mini .note.bad { color: #c22f22; } .tug-mini.no { animation: tug-no .35s; } .tug-mini .hint { animation: tug-hint 1.1s infinite; position: relative; z-index: 1; }
 @keyframes tug-no { 25% { transform: translateX(-9px); } 75% { transform: translateX(9px); } }
+.tug-hand { position: fixed; left: -14px; top: -4px; width: 46px; height: 46px; z-index: 5; pointer-events: none; transform-origin: 14px 4px; } .tug-hand svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 3px 3px #0006); }
 @keyframes tug-hint { 50% { transform: scale(1.12); outline: 4px solid #ff8f1f; outline-offset: 0; } }
 .tug-mini .pieces { display: flex; gap: 8px; margin-top: 8px; }
 .tug-mini .pieces button { display: grid; gap: 2px; padding: 6px; border-radius: 10px; } .tug-mini .pieces button.on { background: var(--sun); }

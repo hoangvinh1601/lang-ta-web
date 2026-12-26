@@ -2,7 +2,7 @@
 // the lists in game/village.js, so what you see is what you bump into, and joined into a few big meshes per square.
 import { THREE, part, tpart, waterMat, ripples } from './models.js';
 import { ready, model, sizeOf, gather, piece, portion, Batch } from './kit.js';
-import { PROPS, ROADS, RIVER, RADIUS, LAND, PLOT, NATURE, WALLED, FLOORS, SOIL, PATCHES, PLANTED, isFree, distSeg, bedSide, SPOTS, GROUNDS, LANES, GARLANDS } from '../game/village.js';
+import { PROPS, RIVER, LAND, PLOT, NATURE, WALLED, FLOORS, SOIL, PATCHES, PLANTED, bedSide, SPOTS, GROUNDS, PATHS, GARLANDS, meadow } from '../game/village.js';
 import { signAt } from '../game/camera.js';
 import { GRASS, EARTH, BORDER, SAND, WATER } from './palette.js';
 import { festival, nation, garland, wheelStand } from './drift3d.js';
@@ -163,17 +163,11 @@ export function buildWorld(scene) {
   const ground = new THREE.Mesh(land, new THREE.MeshLambertMaterial({ vertexColors: true })); ground.receiveShadow = true; ground.name = 'land';
   const beach = part(new THREE.CylinderGeometry(R + 3, R + 7, 1, 72), SAND, 0, -0.55, 0, { shadow: false }); beach.name = 'land'; ground.renderOrder = beach.renderOrder = 1; scene.add(ground, beach);
 
-  // roads, and a footpath from every yard to the nearest one
+  // roads, footpaths and lanes, and the bare ground where people gather
   const ways = [], houses = PROPS.filter((p) => p.kind === 'house');
-  ROADS.forEach(([x1, z1, x2, z2, w], i) => road(x1, z1, x2, z2, w, ways, i));
-  houses.forEach((P, i) => {
-    const [fx, fz] = at(P, 0, PLOT.front - 0.4); let best = null;
-    for (const [x1, z1, x2, z2] of ROADS) { const dx = x2 - x1, dz = z2 - z1, k = Math.max(0, Math.min(1, ((fx - x1) * dx + (fz - z1) * dz) / (dx * dx + dz * dz))), px = x1 + dx * k, pz = z1 + dz * k, d = Math.hypot(px - fx, pz - fz); if (!best || d < best.d) best = { px, pz, d }; }
-    if (best.d < 26) road(fx, fz, best.px, best.pz, 1.5, ways, i + 9);
-  });
-  LANES.forEach(([x1, z1, x2, z2, w], i) => road(x1, z1, x2, z2, w, ways, i + 40));
+  for (const [x1, z1, x2, z2, w, i] of PATHS) road(x1, z1, x2, z2, w, ways, i);
   for (const [x, z, r, paved] of GROUNDS) { ways.push([disc(x, z, r + 0.22, 48), BORDER, 0], [disc(x, z, r, 48), EARTH, 0.012]); if (paved) ways.push([disc(x, z, paved, 40), BORDER, 0.016], [disc(x, z, paved - 0.2, 40), 0xe2b985, 0.02]); }
-  { const P = PROPS.find((p) => p.kind === 'school'), box = (w, a, b) => [[-w, a], [w, a], [w, b], [-w, b]].map(([x, z]) => at(P, x, z)); ways.push([box(6.42, 3.4, 11.22), BORDER, 0], [box(6.2, 3.4, 11), 0xe2b985, 0.02]); road(...at(P, 0, 10.5), -24.5, 50.4, 2, ways, 60); } // the school yard
+  { const P = PROPS.find((p) => p.kind === 'school'), box = (w, a, b) => [[-w, a], [w, a], [w, b], [-w, b]].map(([x, z]) => at(P, x, z)); ways.push([box(6.42, 3.4, 11.22), BORDER, 0], [box(6.2, 3.4, 11), 0xe2b985, 0.02]); } // the school yard
   // water, banks, garden beds, paddies and their crops, all from the one list you walk by (village.js PATCHES)
   for (const p of PATCHES) {
     if (p.c != null) { const h = p.y ?? SOIL[p.kind].y, n = Math.ceil(p.hd / 12), d = 2 * p.hd / n; for (let i = 0; i < n; i++) { const [x, z] = at(p, 0, (i + 0.5) * d - p.hd); big.add(gather(part(new THREE.BoxGeometry(p.hw * 2, h, d), p.c, 0, h / 2, 0)), place(x, 0, z, p.rot)); } } // long ones in lengths, so only what is near is drawn
@@ -244,14 +238,7 @@ export function buildWorld(scene) {
   // trees, bushes, rocks and the bamboo ring: the same list the player bumps into
   const KIND = { tron: ['cay-tron', 'cay-tron2'], bui: ['bui-1', 'bui-2', 'bui-3', 'bui-1'], mon: ['mon'], da: ['da-1', 'da-2', 'da-3'], tre: ['tre-xa'] };
   for (const n of NATURE) put(n.look || pick(KIND[n.kind]), n.x, n.z, n.rot, n.scale);
-  // grass and flowers grow in little groups, more of them beside hedges and roads
-  const clear = (x, z) => isFree(x, z) || (ROADS.every(([x1, z1, x2, z2, w]) => distSeg(x, z, x1, z1, x2, z2) > w / 2 + 0.35) && !PROPS.some((p) => Math.hypot(p.x - x, p.z - z) < (p.kind === 'house' ? 9.2 : p.kind === 'field' ? 34 : (p.r || p.water || p.size || 1) + 1.2)) && !(x > RIVER.x0 - 1.2 && x < RIVER.x1 + 1.2));
-  const bare = (x, z) => GROUNDS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 0.5) || LANES.some(([x1, z1, x2, z2, w]) => distSeg(x, z, x1, z1, x2, z2) < w / 2 + 0.35) || Math.hypot(x + 26.6, z - 40.2) < 7.5;
-  for (let i = 0; i < 900; i++) {
-    const t = rnd() * 6.283, r = 6 + Math.sqrt(rnd()) * (RADIUS + 4), x = Math.cos(t) * r, z = Math.sin(t) * r; if (!clear(x, z)) continue;
-    const kind = pick(['co-1', 'co-1', 'co-2', 'co-1', 'hoa-vang', 'hoa-hong', 'hoa-trang']), m = 4 + Math.floor(rnd() * 5);
-    for (let k = 0; k < m; k++) { const w = 0.25 + k * 0.17, t2 = k * 2.4 + i, gx = x + Math.cos(t2) * w, gz = z + Math.sin(t2) * w; if (clear(gx, gz) && !bare(gx, gz)) small.add(model(k ? kind : 'co-1'), place(gx, 0, gz, rnd() * 6.28, 1.0 + rnd() * 0.6), 0.5); }
-  }
+  for (const { kind, x, z, rot, scale } of meadow()) small.add(model(kind), place(x, 0, z, rot, scale), 0.5);
   for (let i = 0; i < 13; i++) { const f = i / 12, M = flat([[disc(0, 0, 0.42 + (i % 2) * 0.08, 9), 0xbdb3a2]], 0.05); big.add(M, place(6 + f * 13 + Math.sin(i * 1.7) * 0.3, 0, -20 - f * 14, i)); } // stepping stones to the pagoda
   for (const [x, z, turn, long, h] of GARLANDS) big.add(garland(long, h, long * 0.05), place(x, 0, z, turn)); // the one over the main road hangs between the first houses: before a yard it would hang into the picture of its game
   const stand = wheelStand(); for (const [x, z, turn] of WHEELS) add(stand, place(x, 0, z, turn)); for (const K of KITES) add(post(0, 1.15, 0), place(K.x, 0, K.z)); // what holds the paper wheels, and the kites' lines

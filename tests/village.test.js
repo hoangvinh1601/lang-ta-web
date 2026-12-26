@@ -113,6 +113,14 @@ test('nothing solid stands on a road', async () => {
   assert.deepEqual(bad, []);
 });
 
+test('no plant, tuft of grass or flower stands on a road, a lane, a footpath, a yard or bare ground', async () => {
+  const { NATURE, PATHS, GROUNDS, PROPS, YARDS, distSeg, meadow } = await import('../src/game/village.js'), grass = meadow(), bad = [];
+  assert.ok(grass.length > 2500, `only ${grass.length} tufts`); assert.ok(PATHS.length > 28);
+  const inYard = (n) => PROPS.some((p) => { const Y = YARDS[p.kind], c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0), dx = n.x - p.x, dz = n.z - p.z; return p.kind === 'yard' ? Math.hypot(dx, dz) < p.size : Y && Math.abs(dx * c - dz * s) < Y[0] && dx * s + dz * c > Y[1] && dx * s + dz * c < Y[2]; });
+  for (const n of [...NATURE, ...grass]) if (PATHS.some(([a, b, c, d, w]) => distSeg(n.x, n.z, a, b, c, d) < w / 2 + 0.3) || GROUNDS.some(([x, z, r]) => Math.hypot(n.x - x, n.z - z) < r + 0.2) || inYard(n)) bad.push(`${n.kind}@${n.x.toFixed(1)},${n.z.toFixed(1)}`);
+  assert.deepEqual(bad, []);
+});
+
 test('a slow machine covers the same ground, and no frame is so long that you pass through a wall', () => {
   const go = (rate) => { let p = { ...SPAWN }; for (let i = 0; i < 3 * rate; i++) p = walk(p, 0, -1, 1 / rate).p; return SPAWN.z - p.z; };
   for (const rate of [4, 5, 10, 30, 144]) assert.ok(Math.abs(go(rate) - go(60)) < 0.35, `${rate} frames a second: ${go(rate).toFixed(2)} m, ${go(60).toFixed(2)} m at 60`);

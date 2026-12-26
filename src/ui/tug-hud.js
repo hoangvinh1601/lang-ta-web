@@ -12,13 +12,14 @@ const ITEMS = [
   ['sen', '#ffdbe8', svg('<path d="M20 6q8 10 0 26-8-16 0-26Z" fill="#ff9dc0" stroke="#a83463" stroke-width="2"/><path d="M8 13q11 3 12 19Q6 29 8 13ZM32 13q-11 3-12 19 14-3 12-19Z" fill="#f56a9e" stroke="#a83463" stroke-width="2"/>')],
   ['cá', '#cdebfb', svg('<path d="M4 20q11-14 24-2l8-7v18l-8-7Q15 34 4 20Z" fill="#2f8fd0" stroke="#154a75" stroke-width="2"/><circle cx="12" cy="18" r="2.2" fill="#fff"/>')],
 ];
+const HAND = svg('<path d="M15 37 8 25q-2-4 1-5t5 3V6q0-3 2.5-3T19 6v10l12 3q4 1 4 5l-2 13Z" fill="#ffd9b8" stroke="#3b2a1e" stroke-width="2.4" stroke-linejoin="round"/>');
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 
 export function createTugHud(host, session, sound = () => {}) {
   const { config } = session, H = has(config), B = beatOf(config);
-  const root = el('div', 'tug', '<b class="tug-pop"></b><div class="panel tug-mini" hidden></div>'); host.append(root);
+  const root = el('div', 'tug', `<b class="tug-pop"></b><div class="panel tug-mini" hidden></div><div class="tug-hand" hidden>${HAND}</div>`); host.append(root);
   // the bars and buttons join the match's own rows, so on a narrow window they wrap instead of lying on each other
-  const top = el('div', 'tug-top', '<div class="tug-meter"><i></i><span>Đội bạn</span><span>Đội kia</span></div><p class="chip tug-now"></p><p class="chip tug-feed" hidden></p>');
+  const top = el('div', 'tug-top', '<div class="tug-meter"><span>Đội bạn</span><div><i></i></div><span>Đội kia</span></div><p class="chip tug-now"></p><p class="chip tug-feed" hidden></p>');
   const lane = el('div', 'tug-lane', `<i style="width:${B.good * 200}%"></i><i class="best" style="width:${B.best * 200}%"></i><u hidden></u><b></b>`);
   const left = el('div', 'tug-left', '<span>Hơi sức <span class="tug-breath"><i></i></span></span>'), act = host.querySelector('#act-btn'), row = el('div', 'tug-row', '<button class="tug-brace">Ghì</button>');
   host.querySelector('.hud').append(top); act.before(lane, left, row); row.append(act);
@@ -33,11 +34,12 @@ export function createTugHud(host, session, sound = () => {}) {
   addEventListener('keydown', shift); addEventListener('keyup', shift);
 
   // ---------- the mini game card ----------
+  const box = $('.tug-mini');
   const touch = () => { idle = 0; note = ''; if (!mini.go) { mini.go = true; session.play({ go: true }); } }; // your first real move starts the clock
   const wrong = (text) => { note = text; drawMini(); $('.tug-mini').classList.remove('no'); void root.offsetWidth; $('.tug-mini').classList.add('no'); };
   const cellsOf = (i, at) => (at ? mini.pieces[i].map(([a, b]) => `${at[0] + a},${at[1] + b}`) : []);
   function drawMini() {
-    const box = $('.tug-mini'); for (const e of [lane, left, row]) e.style.visibility = mini ? 'hidden' : ''; // your hands are full: no pulling meanwhile
+    for (const e of [lane, left, row]) e.style.visibility = mini ? 'hidden' : ''; // your hands are full: no pulling meanwhile
     if (!mini) { box.hidden = true; return; }
     box.hidden = false; const m = mini, show = hinted && !m.done; let body = '';
     if (m.kind === 'ghep') { const h = show ? goodSwap(m.grid).map(String) : []; body = `<div class="m3">${m.grid.flatMap((r, y) => r.map((k, x) => `<button data-x="${x}" data-y="${y}" aria-label="${ITEMS[k][0]}" style="background:${ITEMS[k][1]}" class="${String(sel) === `${x},${y}` ? 'on' : ''} ${h.includes(`${x},${y}`) ? 'hint' : ''}">${ITEMS[k][2]}</button>`)).join('')}</div>`; }
@@ -51,10 +53,19 @@ export function createTugHud(host, session, sound = () => {}) {
     box.innerHTML = `<h3>${MINI.NAME[m.kind]} <span class="goal">${done}</span></h3><p class="how">${MINI.HOW[m.kind]}</p><div class="time"><i style="width:${m.left / MINI.TIME[m.kind] * 100}%"></i></div>
       <p class="note${note ? ' bad' : ''}">${m.done ? (m.ok ? 'Xong! Đội bạn được thêm sức' : 'Hết giờ, không sao: kéo tiếp thôi') : note || (m.go ? `Còn ${m.goal - m.score} lần nữa` : 'Cứ xem kỹ đã, đồng hồ chờ bạn bấm')}</p>${body}`;
   }
+  // A hand that plays the right move over and over, until you begin and again when you stand still: from one lit thing to the next, pressing each.
+  const hand = root.lastElementChild; let handT = 0;
+  function showHow(dt) {
+    const lit = mini && hinted && !mini.done ? [...box.querySelectorAll('.hint')] : []; hand.hidden = !lit.length; if (!lit.length) { handT = 0; return; }
+    const mid = (list) => { const r = list.map((b) => b.getBoundingClientRect()); return [(Math.min(...r.map((q) => q.left)) + Math.max(...r.map((q) => q.right))) / 2, (Math.min(...r.map((q) => q.top)) + Math.max(...r.map((q) => q.bottom))) / 2]; };
+    const cells = lit.filter((b) => !b.dataset.p), stops = mini.kind === 'ghep' ? cells.map((b) => mid([b])) : [lit.filter((b) => b.dataset.p), cells].filter((l) => l.length).map(mid);
+    handT += dt; const k = handT / 1.1 % stops.length, i = Math.floor(k), f = k - i, a = stops[i], b = stops[(i + 1) % stops.length], go = Math.max(0, (f - 0.5) * 2); // half the time on a thing, half on the way to the next
+    const press = mini.kind === 'nut' ? mini.x > mini.zone && mini.x < mini.zone + mini.w : f > 0.12 && f < 0.36; // the knot is tied while the mark is in the green
+    hand.style.transform = `translate(${a[0] + (b[0] - a[0]) * go}px, ${a[1] + (b[1] - a[1]) * go}px) scale(${press ? 0.8 : 1})`;
+  }
   const near = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1;
   function trade(a, b) { touch(); sel = null; if (!swap3(mini, a, b)) return wrong('Đổi vậy chưa đủ ba món giống nhau'); sound('clink', 0.5); drawMini(); }
   const cellAt = (e) => { const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('.tug-mini [data-x]'); return b ? [+b.dataset.x, +b.dataset.y] : null; };
-  const box = $('.tug-mini');
   const shadow = (e) => { // where the piece in your hand would lie
     if (mini?.kind !== 'xep' || piece < 0) return; const c = cellAt(e), at = c && over(mini, piece, c), on = cellsOf(piece, at); for (const b of box.querySelectorAll('.mb button')) b.classList.toggle('ghost', on.includes(`${b.dataset.x},${b.dataset.y}`));
   };
@@ -119,6 +130,7 @@ export function createTugHud(host, session, sound = () => {}) {
         if (mini.done && (mini.closeT = (mini.closeT ?? 1.2) - dt) <= 0) { const ok = mini.ok; mini = null; sent = true; drawMini(); session.play({ mini: ok }); }
       }
       if (s.over && mini) { mini = null; drawMini(); }
+      showHow(dt);
     },
     busy: () => !!st.mini,
     dispose() { removeEventListener('keydown', shift); removeEventListener('keyup', shift); act.classList.remove('now'); row.before(act); for (const e of [root, top, lane, left, row]) e.remove(); },

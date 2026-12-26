@@ -369,6 +369,17 @@ const NATURE_R = { dua: 0.4, tron: 0.45, bui: 0.75, mon: 0, da: 0.75, tre: 0.45 
 const onPath = (x, z) => NPCS.some(({ move: m }) => m.type === 'line' ? distSeg(x, z, m.ax, m.az, m.bx, m.bz) < 2.5
   : m.type === 'loop' ? Math.abs(Math.hypot(x - m.cx, z - m.cz) - m.r) < 2.5 : Math.hypot(x - m.x, z - m.z) < 2.5);
 const awayFrom = (x, z, d) => ROADS.every(([a, b, c, e, w]) => distSeg(x, z, a, b, c, e) > d + w / 2) && !inPlot(x, z, 3.5);
+// Every way on the ground, [x1, z1, x2, z2, width, how its edge wanders]: the roads, a footpath from each yard to the nearest road, the lanes, the way to the school.
+export const PATHS = [...ROADS.map((r, i) => [...r, i]),
+  ...PROPS.filter((p) => p.kind === 'house').flatMap((P, i) => {
+    const f = world(P, 0, PLOT.front - 0.4), [best] = ROADS.map(([x1, z1, x2, z2]) => { const dx = x2 - x1, dz = z2 - z1, k = Math.max(0, Math.min(1, ((f.x - x1) * dx + (f.z - z1) * dz) / (dx * dx + dz * dz))), x = x1 + dx * k, z = z1 + dz * k; return { x, z, d: Math.hypot(x - f.x, z - f.z) }; }).sort((a, b) => a.d - b.d);
+    return best.d < 26 ? [[f.x, f.z, best.x, best.z, 1.5, i + 9]] : [];
+  }),
+  ...LANES.map((l, i) => [...l, i + 40]), ...PROPS.filter((p) => p.kind === 'school').map((P) => { const q = world(P, 0, 10.5); return [q.x, q.z, -24.5, 50.4, 2, 60]; })];
+export const YARDS = { house: [3.3, 3.5, 7], school: [6.2, 3.4, 11] }; // before the door: half as wide, from, to
+// Beaten earth or brick, or nearer to it than m: nothing grows there.
+export const paved = (x, z, m = 0) => PATHS.some(([a, b, c, d, w]) => distSeg(x, z, a, b, c, d) < w / 2 + 0.3 + m) || GROUNDS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 0.22 + m)
+  || PROPS.some((p) => { if (p.kind === 'yard') return Math.hypot(p.x - x, p.z - z) < p.size + m; const Y = YARDS[p.kind]; if (!Y) return false; const q = local(p, x, z); return Math.abs(q.x) < Y[0] + 0.2 + m && q.z > Y[1] - m && q.z < Y[2] + 0.2 + m; });
 export const NATURE = (() => {
   const out = []; let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const put = (kind, x, z, scale) => out.push({ kind, x, z, rot: rnd() * 6.28, scale, r: NATURE_R[kind] * scale, ...(kind === 'dua' && { look: `dua-${1 + out.length % 2}` }) });
@@ -388,7 +399,7 @@ export const NATURE = (() => {
       put('tre', x, z, 0.85 + rnd() * 0.35);
     }
   }
-  return out.filter((n) => !GROUNDS.some(([x, z, r]) => Math.hypot(x - n.x, z - n.z) < r + 0.3) && !PROPS.some((p) => !WALLED[p.kind] && FURNISHED[p.kind] && Math.hypot(p.x - n.x, p.z - n.z) < 1.8 + (n.r || 0))); // nothing grows up through a bed or a swing, or where people gather
+  return out.filter((n) => (n.kind === 'tre' || !paved(n.x, n.z, (n.r || 0.6) + 0.2)) && !PROPS.some((p) => !WALLED[p.kind] && FURNISHED[p.kind] && Math.hypot(p.x - n.x, p.z - n.z) < 1.8 + (n.r || 0))); // nothing grows up through a bed or a swing, or where people gather
 })();
 // Every tree stout enough to climb: where its leaves begin (crown: your hat stays just under them) and where its trunk is on the way, [height, x, z] in its own frame,
 // as the models have it (lang-ta-godot/tools/plants_build.py); thick: the trunk's radius there.
@@ -396,6 +407,16 @@ const TRUNK = {
   'dua-1': { crown: 6.1, thick: 0.2, lean: [[0, 0, 0], [2, 0.07, 0.11], [4, 0.26, 0.07], [5.5, 0.54, -0.07], [7, 0.77, -0.12]] }, 'dua-2': { crown: 6.1, thick: 0.2, lean: [[0, 0, 0], [2, 0.13, 0.11], [3.5, 0.33, 0.1], [5, 0.61, 0.03], [6.5, 0.95, -0.07]] },
   tron: { crown: 2.5, thick: 0.2, lean: [[0, 0, 0.06], [2.5, 0.07, -0.04]] }, 'fruit-tree': { crown: 3.5, thick: 0.2, lean: [[0, 0, 0.06], [2.5, 0.07, -0.04]] }, banyan: { crown: 4.6, thick: 0.95, lean: [[0, 0, 0], [4, 0.1, 0]] },
 };
+// Grass and flowers in little groups, more of them beside hedges and roads: only looks, so only the renderer asks for them.
+export function meadow() {
+  const out = []; let seed = 23; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), KINDS = ['co-1', 'co-1', 'co-2', 'co-1', 'hoa-vang', 'hoa-hong', 'hoa-trang'];
+  const clear = (x, z) => !paved(x, z, 0.35) && (isFree(x, z) || (!PROPS.some((p) => Math.hypot(p.x - x, p.z - z) < (p.kind === 'house' ? 9.2 : p.kind === 'field' ? 34 : (p.r || p.water || p.size || 1) + 1.2)) && !(x > RIVER.x0 - 1.2 && x < RIVER.x1 + 1.2)));
+  for (let i = 0; i < 900; i++) {
+    const t = rnd() * 6.283, r = 6 + Math.sqrt(rnd()) * (RADIUS + 4), x = Math.cos(t) * r, z = Math.sin(t) * r, kind = KINDS[Math.floor(rnd() * 7)], m = 4 + Math.floor(rnd() * 5); if (!clear(x, z)) continue;
+    for (let k = 0; k < m; k++) { const w = 0.25 + k * 0.17, a = k * 2.4 + i, gx = x + Math.cos(a) * w, gz = z + Math.sin(a) * w; if (clear(gx, gz)) out.push({ kind: k ? kind : 'co-1', x: gx, z: gz, rot: rnd() * 6.28, scale: 1 + rnd() * 0.6 }); }
+  }
+  return out;
+}
 export const TREES = [...PROPS.filter((p) => TRUNK[p.kind]).map((p) => ({ ...p, rot: p.x, scale: 1 })), ...NATURE.filter((n) => TRUNK[n.look || n.kind])].map(({ kind, look, x, z, rot, scale, r }) => { const { crown, ...T } = TRUNK[look || kind]; return { kind, x, z, rot, k: scale, r, ...T, top: crown * scale - 2.2 }; });
 export const treeNear = (p) => TREES.find((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.r + 1.7) || null;
 // The middle of the trunk at a height

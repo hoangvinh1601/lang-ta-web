@@ -59,7 +59,7 @@ export function createBoard3D(yard, place, game, opts = {}) {
   place.addEventListener('pointermove', (e) => { toWorld(e); });
   place.addEventListener('pointerup', up1(true)); place.addEventListener('pointercancel', up1(false));
   place.addEventListener('pointerleave', () => { pointer.on = false; });
-  const from = new THREE.Vector3(), to = new THREE.Vector3(), corners = [-1, 1].flatMap((x) => [-1, 1].map((z) => new THREE.Vector3(x * (oaq ? 6 : 3.7), TOP, z * (oaq ? 2.7 : 3.7)))); // the whole board
+  const from = new THREE.Vector3(), to = new THREE.Vector3(), corners = [1, -1].map((sd) => [-1, 1].flatMap((x) => [-1, 1].map((z) => new THREE.Vector3(x * (oaq ? 6 : 3.7), TOP, z * (oaq ? 2.7 : 3.7)))).concat(oaq ? [] : [-1, 1].map((x) => new THREE.Vector3(x * 3.7, TOP + 0.55, sd * 4.2)))); // the whole board, and from your side a piece of your front row held up in your hand
   let t = 0;
   return {
     busy: () => g.busy(), saying: () => g.saying(ctx), by: () => g.by(), key: (code) => !!g.key?.(ctx, code),
@@ -73,7 +73,7 @@ export function createBoard3D(yard, place, game, opts = {}) {
       // seated at the table on your side, looking down at the board like a real player
       const side = myTeam === 2 ? -1 : 1, sx = shake.k > 0 ? Math.sin(t * 70) * shake.k * 0.2 : 0; shake.k = Math.max(0, shake.k - dt * 2);
       for (const o of [me, me.arm, me.shade]) o.visible = !about; if (about) yard.stroll(about, dt);
-      else yard.aim(from.set(sx, TOP + (oaq ? 4.2 : 4.6), side * (oaq ? 5.6 : 6.2)), to.set(0, TOP, side * (oaq ? 0.4 : 0.6)), corners, true);
+      else yard.aim(from.set(sx, TOP + (oaq ? 4.2 : 4.6), side * (oaq ? 5.6 : 6.2)), to.set(0, TOP, side * (oaq ? 0.4 : 0.6)), corners[side > 0 ? 0 : 1], true);
       yard.follow(0, 0, dt); yard.render();
     },
     back: yard.back, clear: yard.clear, resize: yard.resize, dispose: yard.dispose,
@@ -254,21 +254,21 @@ function oaqBoard(scene) {
       const { me, foe, myTeam } = ctx;
       if (!shown) { seen = s.moveNo || 0; show(s.s); }
       if (!steps.length && s.moveNo > seen && s.last) {
-        seen = s.moveNo; turns++; pit = -1; steps = []; OAQ.sow(OAQ.clone(s.last.before), s.last.team, s.last.move, steps); steps[0].first = true;
-        run = { team: s.last.team, yours: s.last.team === myTeam, n: 0, fast: 1, gain: 0 }; stepT = 0; show(s.last.before);
+        seen = s.moveNo; turns++; pit = -1; steps = []; OAQ.sow(OAQ.clone(s.last.before), s.last.team, s.last.move, steps); OAQ.pace(steps, turns < 5).forEach((secs, i) => { steps[i].secs = secs; }); steps[0].first = true;
+        run = { team: s.last.team, yours: s.last.team === myTeam, fast: 1, gain: 0 }; stepT = 0; show(s.last.before);
       }
       if (!steps.length && s.moveNo === seen && JSON.stringify(shown) !== JSON.stringify(s.s)) show(s.s); // what is no move: an empty row sown again, the last stones counted
       if (pit >= 0 && (!ctx.mine() || !plenty(pit, myTeam))) pit = -1;
       glow.clear(); DOTS.clear(); RINGS.clear(); count.visible = false; const hand = steps.length ? (run.yours ? me : foe) : null;
-      if (hand) { // slow while it is new to you, quicker as you know it and the longer one move goes on
-        const e = steps[0], p = pitPos(e.i), DUR = { pick: e.first ? 0.6 : 0.95, drop: turns < 5 ? 0.4 : 0.28, eat: 1.3, end: 1 }[e.k];
-        stepT += dt * run.fast * (1 + Math.min(1.5, run.n * 0.05)); const k = Math.min(1, stepT / DUR);
+      if (hand) {
+        const e = steps[0], p = pitPos(e.i);
+        stepT += dt * run.fast; const k = Math.min(1, stepT / e.secs);
         const lift = e.k === 'eat' ? (k < 0.55 ? k / 0.55 * 1.6 : Math.max(0, 1.6 - (k - 0.55) / 0.15 * 1.6)) : e.k === 'pick' ? 1.2 - Math.sin(k * Math.PI) * 0.9 : 0.9 - Math.sin(k * Math.PI) * 0.4;
         steerHand(hand, p.x, TOP + 0.3 + lift, p.z, e.k === 'pick' ? (k > 0.5 ? 1 : 0) : e.hand ? 1 : 0, dt);
         square(e.i, e.k === 'eat' ? 0xeb4b3d : e.k === 'end' ? 0xffffff : 0xffd54a);
         if (e.k !== 'end') { count.visible = true; count.position.set(hand.position.x, hand.position.y + 0.9, hand.position.z); count.set(e.k === 'eat' ? `+${e.v}` : `${e.hand}`); }
         if (e.k === 'eat' && k > 0.7 && !e.slam) { e.slam = true; ctx.shake.k = 0.8; run.gain += e.v; }
-        if (k >= 1) { show(e.s); steps.shift(); stepT = 0; run.n++; if (!steps.length) { if (run.gain) ctx.tell(`${who(run.yours)} ăn được ${run.gain}!`, p.x, p.z); last = run.yours ? '' : run.gain ? `Đội kia ăn ${run.gain}. ` : 'Đội kia chưa ăn được. '; } }
+        if (k >= 1) { show(e.s); steps.shift(); stepT -= e.secs; if (!steps.length) { if (run.gain) ctx.tell(`${who(run.yours)} ăn được ${run.gain}!`, p.x, p.z); last = run.yours ? '' : run.gain ? `Đội kia ăn ${run.gain}. ` : 'Đội kia chưa ăn được. '; } }
       }
       if (hand !== foe) steerHand(foe, foe.rest.x, foe.rest.y, foe.rest.z, 0, dt);
       if (hand !== me) myHandFollows(ctx, dt, 0.5, 0);

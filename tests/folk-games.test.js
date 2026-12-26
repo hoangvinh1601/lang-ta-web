@@ -128,3 +128,12 @@ test('Ô ăn quan, Dễ: a beginner who goes first wins about every other game',
   for (let i = 0; i < 300; i++) { const g = oaq.initial(); let t = 1; for (let k = 0; k < 400 && !oaq.isOver(g) && oaq.refill(g, t); k++) { oaq.sow(g, t, t === 1 ? beginner(g) : oaq.aiMove(g, 2, 1, rng)); t = 3 - t; } won += oaq.finish(g) === 1; }
   assert.ok(won > 120 && won < 190, `${won} trên 300`);
 });
+
+test('ô ăn quan: the longest sowing is shown in 5 seconds, 8 while the game is new, and its first steps stay slow', async () => {
+  const O = await import('../src/games/o-an-quan.js'), { makeRng } = await import('../src/core/rng.js'), rng = makeRng(5); let most = 0;
+  for (let g = 0; g < 60; g++) { let s = O.initial(), team = 1; for (let n = 0; n < 60; n++) {
+    const all = O.legal(s, team); if (!all.length) break; const steps = [], next = O.clone(s); O.sow(next, team, all[Math.floor(rng() * all.length)], steps); most = Math.max(most, steps.length);
+    for (const early of [true, false]) { const T = O.pace(steps, early); assert.ok(T.reduce((a, b) => a + b, 0) <= (early ? 8 : 5)); assert.equal(T[0], 0.6); assert.equal(T.length, steps.length); }
+    s = next; team = 3 - team; } }
+  assert.ok(most > 40); // it did meet long ones
+});
