@@ -284,6 +284,16 @@ export function bicycle() {
   return g;
 }
 
+// One of every kind of surface that only the games have. It stays in the village unseen: the shaders are built with the village's
+// own while it opens and are kept, so no game stops to build them when you sit down to it (tests/perf/rooms.mjs counts them).
+// The board comes right after something instanced: three.js looks at what a shadow needs again only when that changes.
+export function gameSurfaces() {
+  const g = new THREE.Group(), ball = sph(0.1, 4, 3), board = tpart(box(0.1, 0.1, 0.1), 'planks', '#a8743f'), stones = (color) => new THREE.InstancedMesh(ball, clay({ color }), 1), tiles = stones(0xffffff);
+  tiles.setColorAt(0, new THREE.Color()); tiles.castShadow = true;
+  g.add(tiles, board, stones(0x9a9aa3), new THREE.Sprite(new THREE.SpriteMaterial({ map: board.material.map })));
+  for (const o of g.children) o.frustumCulled = false; g.visible = false; return g;
+}
+
 // Village items in team colour, sized to read from across the board. Each is built once: the many that come and go in a match
 // share its shapes, so none stays on the graphics card when it is taken off the board.
 const items = new Map();

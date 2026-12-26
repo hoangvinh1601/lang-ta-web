@@ -1,6 +1,6 @@
 // The villages as the first screen: Làng Ta with its sân đình, the craft road across the river,
 // Làng Bên, Xóm Chài. Villagers loop through their daily work. Built from PROPS so collisions match.
-import { THREE, part, createStage, giveBack, aim, clear, bicycle, wake, puff } from './models.js';
+import { THREE, part, createStage, giveBack, aim, clear, bicycle, wake, puff, gameSurfaces } from './models.js';
 import { model, gather, piece, Batch, WIND, STEPS, KNOCK, step } from './kit.js';
 import { buildWorld, buildRoom, duck } from './world3d.js';
 import { createDrift, createBursts } from './drift3d.js';
@@ -51,9 +51,9 @@ export function createVillageView(place) {
   // Nothing is drawn until the village stands in its final form: a few big meshes, their shaders compiled in the background.
   let open = false, plots = new Map(); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const opened = (async () => {
-    Object.assign(live, buildWorld(scene)); setHome(home); rented(); plots = buildSpots(scene);
+    Object.assign(live, buildWorld(scene)); setHome(home); rented(); plots = buildSpots(scene); const later = gameSurfaces(); scene.add(later);
     await Promise.race([stage.renderer.compileAsync(scene, camera), wait(20000)]);
-    stage.warmShadows();
+    later.visible = true; stage.warmShadows(); later.visible = false;
     globalThis.langtaGuard?.settle(3); open = globalThis.langtaOpen = true; // tests measure play from here
   })();
 

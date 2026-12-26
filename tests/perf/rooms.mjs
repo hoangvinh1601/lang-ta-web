@@ -7,10 +7,11 @@ import { serve, launch, open } from '../visual/browser.mjs';
 const site = await serve(), browser = await launch();
 const { page, errors } = await open(browser, `${site.url}package.json`, { width: 320, height: 180 }), why = []; // any page of the site, to put the counters in before the game starts
 await page.addInitScript(() => {
-  const n = (window.__left = { ctx: [], made: 0, loops: 0, live: 0 }), G = WebGL2RenderingContext.prototype, C = HTMLCanvasElement.prototype, get = C.getContext;
+  const n = (window.__left = { ctx: [], made: 0, loops: 0, live: 0, shaders: 0 }), G = WebGL2RenderingContext.prototype, C = HTMLCanvasElement.prototype, get = C.getContext;
   C.getContext = function (t, a) { const c = get.call(this, t, a); if (/webgl/.test(t) && c && !n.ctx.includes(c)) n.ctx.push(c); return c; };
   for (const k of ['createBuffer', 'createTexture']) { const f = G[k]; G[k] = function () { n.made++; n.live++; return f.call(this); }; }
   for (const k of ['deleteBuffer', 'deleteTexture']) { const f = G[k]; G[k] = function (o) { if (o) n.live--; return f.call(this, o); }; }
+  const link = G.linkProgram; G.linkProgram = function (p) { if (this === n.ctx[0]) n.shaders++; return link.call(this, p); }; // of the one big picture; the small one in a panel has its own
   const raf = window.requestAnimationFrame; window.requestAnimationFrame = (f) => { n.loops++; return raf(f); };
 });
 await page.goto(`${site.url}?at=-12,34.6`);
@@ -46,7 +47,8 @@ async function games(watch) {
     await click('#quit'); await step(3); await page.evaluate(() => { document.querySelector('#turn').innerHTML = ''; });
   }
 }
-await games(true);
+const ready = await page.evaluate(() => __left.shaders); await games(true); const late = await page.evaluate(() => __left.shaders) - ready; if (late) why.push('mở trò còn phải dựng shader');
+console.log(`${late ? 'HỎNG' : 'ok  '} mở lần lượt mọi trò: ${late} shader dựng lúc đang mở (tối đa 0, mỗi cái là một lần khựng)`);
 await look('làng, sau mọi trò', { pictures: 2, loops: 1 });
 // What a match leaves in the page, it leaves again each time; what is kept on purpose is there after the first time.
 const cdp = await page.context().newCDPSession(page); await cdp.send('Performance.enable'); await cdp.send('HeapProfiler.enable');
