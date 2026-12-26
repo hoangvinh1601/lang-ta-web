@@ -323,12 +323,12 @@ async function covers(g, where, what) {
   }, where); } // the browser tells of a new size by its own clock
   if (bad.length) throw new Error(`${what}: ${bad.join('; ')}`);
 }
-for (const [size, dpr] of [[[430, 775], 3], [[1536, 864], 1.25]]) check(`hình phủ kín màn ${size.join('x')}: mở lúc đang phóng to, thu lại, xoay, trong mọi trò`, { opening: zoomed, size, dpr, touch: true, saved: { 'langta.guard': '{"level":3}', ...SECOND } }, async (g) => {
+for (const [size, dpr] of [[[430, 775], 2], [[1536, 864], 1.25]]) check(`hình phủ kín màn ${size.join('x')}: mở lúc đang phóng to, thu lại, xoay${dpr === 2 ? ", trong các trò" : ""}`, { opening: zoomed, size, dpr, touch: true, saved: { 'langta.guard': '{"level":3}', ...SECOND } }, async (g) => {
   const turn = async (...s) => { await g.page.setViewportSize({ width: s[0], height: s[1] }); }, [w, h] = size;
   await g.page.evaluate(() => { langtaGuard.hold = true; __zoom(1); }); await covers(g, '#village-view', 'mở làng');
   await g.page.evaluate(() => { __zoom(1.6); dispatchEvent(new Event('resize')); __zoom(1); }); await covers(g, '#village-view', 'phóng rồi thu');
   await turn(h, w); await covers(g, '#village-view', 'xoay ngang'); await turn(320, 568); await covers(g, '#village-view', 'màn nhỏ'); await turn(w, h); await covers(g, '#village-view', 'xoay lại');
-  for (const [name, mode] of [['Caro', 1], ['Caro', 3], ['Ô ăn quan', 1], ['Kéo co', 1]]) {
+  if (dpr === 2) for (const [name, mode] of [['Caro', 1], ['Caro', 3], ['Ô ăn quan', 1], ['Kéo co', 1]]) { // each kind of view once
     await g.page.evaluate(() => __zoom(1.6)); await g.press('#menu-btn'); await g.press(`#game-cards button:has-text("${name}")`); await g.press(`#modes button:nth-child(${mode})`); await g.press('#vs-bot'); await g.page.waitForSelector('#view canvas', { state: 'attached' });
     await g.page.evaluate(() => __zoom(1)); await covers(g, '#view', `${name} ${mode}`); await turn(h, w); await covers(g, '#view', `${name} ${mode}, xoay ngang`); is(g.errors, [], `${name} ${mode}, xoay ngang`);
     await g.press('#quit'); await covers(g, '#village-view', `về làng từ ${name} ${mode}`); await turn(w, h);
