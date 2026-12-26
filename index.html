@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<base href="b/fd296c4/">
+<meta name="ban" content="0.18.1 (fd296c4)">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.170.0/ 'sha256-/6fqI2lM+zKcwR/lkfdzRQvt7qM6ZfQuH1Jc0YO2p6k='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: ws: wss:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Làng Ta – trò chơi dân gian</title>
+<meta name="description" content="Làng Ta: trò chơi dân gian Việt Nam. Caro đối kháng: đi tìm đồ vật làng quê để đặt quân.">
+<link rel="stylesheet" href="src/ui/style.css">
+</head>
+<body>
+<main id="app">
+  <div id="village" class="intro">
+    <canvas id="village-view"></canvas>
+    <div class="bubbles"></div>
+    <div class="intro-card">
+      <h1 class="logo">Làng Ta</h1>
+      <p class="tagline">Về làng chơi trò dân gian, một mình hay cùng bạn bè</p>
+      <button class="big" id="enter">Vào làng</button>
+      <button id="quick">Chơi ngay</button>
+    </div>
+    <div class="vhud">
+      <span class="row"><button id="menu-btn">Trò chơi</button><button id="avatar-btn">Nhân vật</button><button id="bag-btn">Túi đồ</button><button id="jobs-btn">Việc làng</button><button id="cam-btn">Góc nhìn: thứ 3</button><button id="music-btn">Nhạc</button><button id="set-btn">Cài đặt</button><span id="xu" class="chip"></span></span>
+      <p class="hint">Đi tới Tí Lém ở sân đình để chơi Caro</p>
+    </div>
+    <canvas id="minimap" class="minimap" width="260" height="260" title="Bản đồ"></canvas>
+    <div class="stick vstick"><div></div></div>
+    <button id="talk" class="big talk" hidden></button>
+    <button id="act" class="big act" hidden></button>
+    <div id="bag" class="panel bag" hidden></div>
+    <div id="settings" class="panel bag" hidden></div>
+  </div>
+
+  <section id="creator" class="screen" hidden>
+    <header class="bar"><h2>Tạo nhân vật</h2></header>
+    <div class="panel creator">
+      <canvas class="preview"></canvas>
+      <div>
+        <label>Tên <input maxlength="16" autocomplete="nickname"></label>
+        <div class="seg tabs"></div>
+        <div class="choices"></div>
+        <button type="button" class="big done">Xong, vào làng</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="home" class="screen" hidden>
+    <header class="bar"><button class="back" data-go="village">‹ Về làng</button><h2>Caro với Tí Lém</h2></header>
+    <div class="modes" id="modes"></div>
+  </section>
+
+  <section id="games" class="screen" hidden>
+    <header class="bar"><button class="back" data-go="village">‹ Về làng</button><h2>Trò chơi trong làng</h2></header>
+    <div class="cards" id="game-cards"></div>
+  </section>
+
+  <section id="setup" class="screen" hidden>
+    <header class="bar"><button class="back" data-go="home">‹ Về</button><h2 id="setup-title"></h2></header>
+    <form id="setup-form" class="panel">
+      <fieldset id="pk-field"><legend>Cách tính điểm</legend><div class="seg" data-name="pk"></div></fieldset>
+      <fieldset id="size-field"><legend>Số người mỗi đội</legend><div class="seg" data-name="teamSize"></div></fieldset>
+      <fieldset id="view-field" hidden><legend>Bàn chơi</legend><div class="seg" data-name="view3d"></div></fieldset>
+      <fieldset id="level-field"><legend>Máy chơi</legend><div class="seg" data-name="level"></div></fieldset>
+      <fieldset><legend>Tên của bạn</legend><input name="name" maxlength="16" value="Bạn" autocomplete="nickname"></fieldset>
+      <button type="submit" class="big" id="vs-bot">Chơi với máy</button>
+      <details id="online">
+        <summary>Chơi với bạn qua mạng (thử nghiệm)</summary>
+        <label>Máy chủ <input name="server"></label>
+        <div class="row"><button type="button" id="create-room">Tạo phòng</button></div>
+        <div class="row"><input name="room" placeholder="Mã phòng" maxlength="5" autocapitalize="characters"><button type="button" id="join-room">Vào phòng</button></div>
+      </details>
+    </form>
+  </section>
+
+  <section id="lobby" class="screen" hidden>
+    <header class="bar"><button class="back" id="leave-lobby">‹ Rời phòng</button><h2>Phòng <span id="room-code"></span></h2></header>
+    <div class="panel"><p>Gửi mã phòng cho bạn bè. Chỗ trống sẽ có máy chơi thay.</p><ul id="room-players"></ul><button class="big" id="start-room">Bắt đầu</button><p id="wait-host" hidden>Đợi chủ phòng bắt đầu…</p></div>
+  </section>
+
+  <section id="play" class="screen play" hidden>
+    <canvas id="view"></canvas>
+    <div class="hud">
+      <button class="back" id="quit">‹</button>
+      <div id="turn" class="chip"></div>
+      <div id="carry" class="chip"></div>
+    </div>
+    <canvas id="mini" width="150" height="150"></canvas>
+    <div id="stick" class="stick"><div></div></div>
+    <div class="act-row"><div id="power" class="swing" hidden><i style="left:46.5%;width:15.5%"></i><b></b></div><button id="act-btn" class="big" hidden></button></div>
+    <div class="actions"><button id="cam">Góc nhìn</button><button id="shove" hidden>Xô đối thủ</button><button id="drop" class="big">Đặt quân</button></div>
+    <div id="result" class="panel result" hidden></div>
+    <div id="howto" class="panel howto" hidden></div>
+  </section>
+  <p id="toast" class="toast" hidden></p>
+</main>
+<script src="src/guard.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+<script type="module" src="src/ui/app.js"></script>
+</body>
+</html>
