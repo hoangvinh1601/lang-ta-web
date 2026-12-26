@@ -1,22 +1,23 @@
-// Quick mini games that pop up during kéo co (same rules as the Godot build, scripts/games/minis.gd).
-// ghep: swap two neighbouring village goods to line up three of a kind; make 3 lines.
+// Quick mini games that pop up during kéo co. How much they ask goes by the level (EASE); the clock runs from your first touch (m.go).
+// ghep: swap two neighbouring village goods to line up three of a kind.
 // xep:  drop the given pieces on the 6x6 mat to fill a whole row or column.
-// nut:  tie the rope knot: stop the sliding mark inside the green band 3 times before 3 misses.
+// nut:  tie the rope knot: press while the sliding mark is inside the green band.
 
 export const MINI = {
   TIME: { ghep: 12, xep: 12, nut: 10 },
   NAME: { ghep: 'Ghép ba', xep: 'Xếp gạch', nut: 'Thắt nút' },
-  HOW: { ghep: 'Đổi chỗ hai ô cạnh nhau cho ba món giống nhau thẳng hàng. Cần 3 lần.', xep: 'Chọn một mảnh rồi chọn ô để đặt. Lấp kín một hàng hoặc một cột.', nut: 'Bấm khi vạch trắng nằm trong dải xanh. Cần 3 lần trúng.' },
+  HOW: { ghep: 'Bấm hai món cạnh nhau để đổi chỗ: đủ ba món giống nhau thành hàng.', xep: 'Lấp kín hàng viền vàng: bấm một mảnh, rồi bấm chỗ trống.', nut: 'Bấm khi vạch trắng nằm trong dải xanh.' },
+  EASE: { 1: { ghep: 1, nut: 2, speed: 0.42, w: 0.3, misses: Infinity }, 2: { ghep: 2, nut: 3, speed: 0.55, w: 0.24, misses: 4 }, 3: { ghep: 3, nut: 3, speed: 0.7, w: 0.2, misses: 3 } },
   N3: 5, KINDS: 5, B: 6,
   SHAPES: [[[0, 0], [1, 0]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0], [0, 1]], [[0, 0]]],
 };
 const R = (n, rng) => Math.floor(rng() * n);
 
-export function createMini(kind, rng = Math.random) {
-  const m = { kind, left: MINI.TIME[kind], goal: 3, score: 0, done: false, ok: false, rng };
+export function createMini(kind, rng = Math.random, level = 3) {
+  const E = MINI.EASE[level] || MINI.EASE[2], m = { kind, left: MINI.TIME[kind], goal: E[kind] || 1, score: 0, done: false, ok: false, go: false, rng };
   if (kind === 'ghep') m.grid = fresh3(rng);
   if (kind === 'xep') freshMat(m);
-  if (kind === 'nut') Object.assign(m, { x: 0, dir: 1, speed: 0.7, zone: 0.15 + rng() * 0.5, w: 0.2, miss: 0 });
+  if (kind === 'nut') Object.assign(m, { x: 0, dir: 1, speed: E.speed, zone: 0.15 + rng() * 0.5, w: E.w, miss: 0, misses: E.misses });
   return m;
 }
 
@@ -43,14 +44,16 @@ function runs(g) {
   return [...hit].map((k) => k.split(',').map(Number));
 }
 
-export function hasMove(g) {
+export const hasMove = (g) => !!goodSwap(g);
+// Two neighbours whose swap makes a line, or null
+export function goodSwap(g) {
   const N = MINI.N3;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (const [dx, dy] of [[1, 0], [0, 1]]) {
     const bx = x + dx, by = y + dy; if (bx >= N || by >= N) continue;
     const c = g.map((r) => [...r]); [c[y][x], c[by][bx]] = [c[by][bx], c[y][x]];
-    if (runs(c).length) return true;
+    if (runs(c).length) return [[x, y], [bx, by]];
   }
-  return false;
+  return null;
 }
 
 // Swap neighbours a and b ([x, y]). Returns cells cleared; a swap that makes no line is undone.
@@ -84,11 +87,23 @@ function freshMat(m) {
   const pieces = [shape];
   while (pieces.length < 3) pieces.push(MINI.SHAPES[R(MINI.SHAPES.length, rng)]);
   for (let i = pieces.length - 1; i > 0; i--) { const j = R(i + 1, rng); [pieces[i], pieces[j]] = [pieces[j], pieces[i]]; }
-  Object.assign(m, { mat, pieces, goal: 1 });
+  Object.assign(m, { mat, pieces, goal: 1, row });
 }
 
 export function fits(m, piece, [ax, ay]) {
   return piece.every(([cx, cy]) => { const x = ax + cx, y = ay + cy; return x >= 0 && y >= 0 && x < MINI.B && y < MINI.B && !m.mat[y][x]; });
+}
+
+// Where piece i would lie for a press on a square: over that square, on the marked row if it can, else as near its middle as it goes. Null: nowhere.
+export function over(m, i, [x, y]) {
+  const pc = m.pieces[i]; if (!pc) return null; let best = null;
+  for (const [cx, cy] of pc) { const at = [x - cx, y - cy]; if (!fits(m, pc, at)) continue; const full = pc.filter(([, b]) => at[1] + b === m.row).length, mid = Math.hypot(...[0, 1].map((k) => pc.reduce((s, c) => s + c[k], 0) / pc.length - [cx, cy][k])), rank = full * 10 - mid; if (!best || rank > best.rank) best = { rank, at }; }
+  return best?.at || null;
+}
+// A piece that closes the marked row, and where: [piece, [x, y]]
+export function closes(m) {
+  for (let i = 0; i < m.pieces.length; i++) for (let y = 0; y < MINI.B; y++) for (let x = 0; x < MINI.B; x++) if (fits(m, m.pieces[i], [x, y])) { const t = m.mat[m.row].map((v, k) => v || m.pieces[i].some(([a, b]) => x + a === k && y + b === m.row)); if (t.every(Boolean)) return [i, [x, y]]; }
+  return null;
 }
 
 // Place piece i with its first cell at `at`. Returns lines cleared, or -1 if it does not fit.
@@ -112,14 +127,15 @@ export function placePiece(m, i, at) {
 export function tapKnot(m) {
   if (m.done) return false;
   const hit = m.x >= m.zone && m.x <= m.zone + m.w;
-  if (hit) { m.score++; m.speed *= 1.25; m.zone = 0.1 + m.rng() * 0.6; } else if (++m.miss >= 3) m.done = true;
+  m.go = true;
+  if (hit) { m.score++; m.speed *= 1.15; m.zone = 0.1 + m.rng() * (0.8 - m.w); } else if (++m.miss >= m.misses) m.done = true;
   check(m);
   return hit;
 }
 
 export function stepMini(m, dt) {
   if (m.done) return;
-  m.left -= dt;
+  if (m.go) m.left -= dt;
   if (m.kind === 'nut') { m.x += m.dir * m.speed * dt; if (m.x > 1 || m.x < 0) { m.dir *= -1; m.x = Math.max(0, Math.min(1, m.x)); } }
   if (m.left <= 0) m.done = true;
   check(m);

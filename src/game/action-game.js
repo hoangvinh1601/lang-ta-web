@@ -7,8 +7,8 @@ import { makeRng } from '../core/rng.js';
 import { TUG, tugInit, tugAct, tugBot, tugTick } from './tug.js';
 
 export const ACTION = {
-  // Kéo co v2 (src/game/tug.js): pull on the "Dô ta" beat, hold Ghì to get your breath back,
-  // random mini games add pull power. First to drag the ribbon 3 m wins; after 45 s whoever is ahead.
+  // Kéo co (src/game/tug.js): pull on the "Dô ta" beat; from the second match on mini games add pull
+  // power, and above Dễ you have breath to mind. First to drag the ribbon 3 m wins; after 45 s whoever is ahead.
   'keo-co': {
     seconds: 0, // the tick ends it after 45 s of pulling; mini game pauses don't count
     init: tugInit,
@@ -32,7 +32,7 @@ export const ACTION = {
     bot(g, p, dt) { if (p !== this.current(g) || g.s.ball) return; g.wait = (g.wait || 0) + dt; if (g.wait < 1) return; g.wait = 0; const best = 0.55, noise = g.config.level === 2 ? 0.1 : 0.2; this.act(g, p, { power: best + (g.rng() - 0.5) * 2 * noise }); },
     tick(g, dt) {
       const b = g.s.ball; if (b) { // it counts when it gets there, not when it leaves the hand
-        const air = b.t < this.FLIGHT; b.t += dt; if (air && b.t >= this.FLIGHT) { const p = g.players.find((q) => q.id === b.player); g.s.throws.push({ player: p.id, team: p.team, hit: b.hit }); if (b.hit) p.points += 1; }
+        const air = b.t < this.FLIGHT; b.t += dt; if (air && b.t >= this.FLIGHT) { const p = g.players.find((q) => q.id === b.player); g.s.throws.push({ player: p.id, team: p.team, hit: b.hit }); g.events.push({ type: 'throw', player: p.id, hit: b.hit, high: b.y > this.H }); if (b.hit) p.points += 1; }
         if (b.t > 1.6) { g.s.ball = null; g.s.turn++; }
       }
       if (g.s.turn >= g.players.length * this.THROWS && !g.s.ball) { const h = (t) => g.s.throws.filter((x) => x.team === t && x.hit).length; return h(1) === h(2) ? -1 : h(1) > h(2) ? 1 : 2; }
@@ -44,8 +44,8 @@ export const ACTION = {
   // your feet; miss and you are out. Last side with someone still jumping wins.
   'nhay-day': {
     seconds: 60,
-    init: () => ({ phase: 0.3, period: 2.0, jumps: 0, air: {}, out: {} }), // a calm start: one sweep every 2 s
-    act(g, p, move) { if (move.tap && !g.s.out[p.id] && !(g.s.air[p.id] > 0)) g.s.air[p.id] = JUMP; },
+    init: () => ({ phase: -0.7, period: 2.0, jumps: 0, air: {}, out: {} }), // a calm start: one sweep every 2 s, and the first one is only to watch
+    act(g, p, move) { if (move.tap && !g.s.out[p.id] && !(g.s.air[p.id] > 0)) { g.s.air[p.id] = JUMP; (g.went ??= {})[p.id] = g.s.phase; } },
     bot(g, p) { // one go at each sweep: tried again every frame, nobody ever missed
       const tried = (g.tried ??= {}); if (g.s.out[p.id] || g.s.phase % 1 < 0.8 || tried[p.id] === g.s.jumps) return;
       tried[p.id] = g.s.jumps; if (g.rng() < (g.config.level === 2 ? 0.985 : 0.95)) this.act(g, p, { tap: true });
@@ -56,7 +56,7 @@ export const ACTION = {
       for (const id of Object.keys(s.air)) s.air[id] -= dt;
       if (Math.floor(s.phase) > s.jumps) { // the rope sweeps under everyone's feet now
         s.jumps++; s.period = Math.max(1.1, s.period * 0.985); // speeds up gently, never faster than 1.1 s
-        for (const p of g.players) if (!s.out[p.id]) { if (s.air[p.id] > 0) p.points += 1; else { s.out[p.id] = true; g.events.push({ type: 'out', player: p.id }); } }
+        for (const p of g.players) if (!s.out[p.id]) { if (s.air[p.id] > 0) p.points += 1; else { s.out[p.id] = true; g.events.push({ type: 'out', player: p.id, early: s.phase - (g.went?.[p.id] ?? -9) < 0.7 }); } }
       }
       const alive = (t) => g.players.some((p) => p.team === t && !s.out[p.id]);
       if (!alive(1) || !alive(2)) return alive(1) ? 1 : alive(2) ? 2 : -1;
@@ -71,7 +71,7 @@ export const JUMP = 0.55; // seconds in the air, for the rules and for the pictu
 export function createActionGame(config, humans, seed = Date.now()) {
   const rules = ACTION[config.game];
   const rng = makeRng(seed);
-  return { actionGame: true, config, rules, s: rules.init(rng), players: makePlayers(config, humans), time: 0, over: false, winner: 0, events: [], rng };
+  return { actionGame: true, config, rules, s: rules.init(rng, config), players: makePlayers(config, humans), time: 0, over: false, winner: 0, events: [], rng };
 }
 
 export function stepActionGame(g, dt, inputs = {}) {

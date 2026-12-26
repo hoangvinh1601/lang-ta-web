@@ -7,7 +7,7 @@ import { snapshot } from '../src/net/protocol.js';
 import { localSession } from '../src/net/session.js';
 import { ACTION } from '../src/game/action-game.js';
 import { tugPlayer } from '../src/game/tug.js';
-import { createMini, swap3, placePiece, fits, tapKnot, stepMini } from '../src/game/minis.js';
+import { createMini, swap3, placePiece, fits, tapKnot, stepMini, goodSwap, closes, over } from '../src/game/minis.js';
 
 const run = (g, secs, inputs = () => ({})) => { for (let t = 0; t < secs && !g.over; t += 0.05) stepGame(g, 0.05, inputs(t)); return g; };
 
@@ -20,8 +20,29 @@ test('kéo co: pulling on the "Dô ta" beat wins; mashing runs you out of breath
     return g;
   };
   assert.equal(play('beat', 1).winner, 1);
-  assert.equal(play('mash', 2).winner, 2); const beginner = [...Array(40)].filter((_, i) => { const rng = makeRng(i + 1), h = createGame(makeConfig({ game: 'keo-co', level: 1 }), [{ id: 'me', name: 'A' }], i + 9); let b = -1, off = 0; run(h, 120, () => { const beat = Math.round(h.s.beat), go = !(h.s.pause > 0) && beat !== b && h.s.beat - beat >= off; if (go) { b = beat; off = (rng() - 0.5) * 0.4; } return go ? { me: { move: { tap: true } } } : {}; }); return h.winner === 1; }).length; assert.ok(beginner >= 10, `Dễ: người mới thắng ${beginner} trên 40`);
+  assert.equal(play('mash', 2).winner, 2); const beginner = [...Array(40)].filter((_, i) => { const rng = makeRng(i + 1), h = createGame(makeConfig({ game: 'keo-co', level: 1 }), [{ id: 'me', name: 'A' }], i + 9); let b = -1, off = 0; run(h, 120, () => { const beat = Math.round(h.s.beat), go = !(h.s.pause > 0) && beat !== b && h.s.beat - beat >= off; if (go) { b = beat; off = (rng() - 0.5) * 0.4; } return h.s.pause > 0 ? { me: { move: { go: true } } } : go ? { me: { move: { tap: true } } } : {}; }); return h.winner === 1; }).length; assert.ok(beginner >= 10, `Dễ: người mới thắng ${beginner} trên 40`);
   assert.equal(play('idle', 2).winner, 2);
+});
+
+test('kéo co: the first match is only the beat, and starts when you have caught it twice; drumming on the button never wins', () => {
+  const start = (more) => createGame(makeConfig({ game: 'keo-co', ...more }), [{ id: 'me', name: 'A' }], 5), tap = { me: { move: { tap: true } } };
+  const g = start({ first: true, level: 3 }); run(g, 20); assert.deepEqual([g.s.ready, g.s.pulled, g.s.rope], [2, 0, 0], 'nobody pulls before you are ready');
+  let b = -1, minis = 0; run(g, 80, () => { const now = Math.round(g.s.beat), on = now !== b && g.s.beat >= now; if (on) b = now; minis += g.s.pause > 0; return on ? tap : {}; });
+  assert.equal(g.winner, 1); assert.equal(minis, 0); assert.equal(g.s.p.me.stam, 1, 'nor does it tire you');
+  for (const more of [{ first: true }, { level: 1 }, { level: 2 }]) for (const every of [3, 6]) { const h = start(more); let i = 0; run(h, 200, () => (h.s.pause > 0 ? { me: { move: { mini: true } } } : i++ % every ? {} : tap)); assert.notEqual(h.winner, 1, `bấm loạn, ${JSON.stringify(more)}`); }
+});
+
+test('kéo co: a mini game waits for your first touch as long as you like; with somebody else waiting, twelve seconds', () => {
+  const g = createGame(makeConfig({ game: 'keo-co', level: 1 }), [{ id: 'me', name: 'A' }], 3); run(g, 5); g.s.next = 0; run(g, 60); assert.ok(g.s.p.me.mini, 'still there after a minute'); run(g, 0.1, () => ({ me: { move: { go: true } } })); run(g, 14); assert.equal(g.s.pause, 0);
+  const two = createGame(makeConfig({ game: 'keo-co', style: 'team', teamSize: 2, level: 2 }), [{ id: 'me', name: 'A' }, { id: 'you', name: 'B' }], 3); run(two, 5); two.s.next = 0; run(two, 27); assert.equal(two.s.pause, 0);
+});
+
+test('mini games: the way shown is one that works, and a piece lies where you press', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const g = createMini('ghep', makeRng(seed), 1); assert.ok(swap3(g, ...goodSwap(g.grid)) > 0 && g.ok);
+    const m = createMini('xep', makeRng(seed), 1), [i, at] = closes(m); for (const [a, b] of m.pieces[i]) { const q = over(m, i, [at[0] + a, at[1] + b]); assert.ok(q && fits(m, m.pieces[i], q)); }
+    placePiece(m, i, at); assert.ok(m.ok);
+  }
 });
 
 test('kéo co: mini games stop everyone at random times; teammates get different cards; nobody can pull meanwhile', () => {
@@ -88,9 +109,9 @@ test('ném còn: about 0.55 power goes through the ring; three throws each, most
   const h = createGame(makeConfig({ game: 'nem-con', level: 1 }), [{ id: 'me', name: 'A' }], 5); stepGame(h, 0.05, { me: { move: { power: 0.55 } } }); run(h, 0.9); assert.equal(h.s.throws.length, 0); run(h, 0.2); assert.deepEqual([h.s.throws.length, h.players[0].points], [1, 1]); // it counts when it gets there
 });
 
-test('nhảy dây: who never jumps is out at the first sweep; good jumping keeps you in', () => {
+test('nhảy dây: who never jumps is out at the first sweep that counts, told it was not in time; good jumping keeps you in', () => {
   const g = createGame(makeConfig({ game: 'nhay-day', level: 2 }), [{ id: 'me', name: 'A' }], 7);
-  run(g, 3);
+  run(g, 1.6); assert.ok(!g.s.out.me); run(g, 2.2);
   assert.equal(g.s.out.me, true); assert.equal(g.over, true); assert.equal(g.winner, 2);
   const h = createGame(makeConfig({ game: 'nhay-day', level: 1 }), [{ id: 'me', name: 'A' }], 7);
   run(h, 8, () => { const k = h.s.phase % 1; return k > 0.8 && k < 0.86 ? { me: { move: { tap: true } } } : {}; });
@@ -99,7 +120,7 @@ test('nhảy dây: who never jumps is out at the first sweep; good jumping keeps
 
 test('kéo co: one mini game won counts once, however often the player says so', () => {
   const g = createGame(makeConfig({ game: 'keo-co' }), [{ id: 'me', name: 'A' }], 3), me = g.players.find((p) => p.id === 'me');
-  g.s.next = 0; run(g, 0.2); assert.ok(tugPlayer(g, me).mini, 'a card to play');
+  g.s.ready = g.s.next = 0; run(g, 0.2); assert.ok(tugPlayer(g, me).mini, 'a card to play');
   run(g, 1, () => ({ me: { move: { mini: true } } })); assert.equal(me.points, 3);
 });
 
@@ -116,6 +137,6 @@ test('Nhảy dây: the computer trips now and then, as often on a fast screen as
 });
 
 test('two commands in one frame both count: let go of Ghì and pull', () => {
-  const s = localSession(makeConfig({ game: 'keo-co', level: 1 }), 'A'), me = () => s.state().s.p.me; s.update(0.05);
+  const s = localSession(makeConfig({ game: 'keo-co', level: 2 }), 'A'), me = () => s.state().s.p.me; s.update(0.05);
   s.play({ brace: true }); s.update(0.05); assert.equal(me().brace, true); s.play({ brace: false }); s.play({ tap: true }); s.update(0.05); assert.deepEqual([me().brace, !!me().hit], [false, true]);
 });

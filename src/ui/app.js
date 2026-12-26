@@ -1,4 +1,5 @@
 // The menus around the village: make your character, pick a game, pick how to play it, wait in a room. A match is play.js.
+import { read, write } from '../game/store.js';
 import { STYLES, PK, GAMES, makeConfig } from '../core/modes.js';
 import { localSession, onlineSession, serverAsked } from '../net/session.js';
 import { TUTORIAL, openTutorial } from './tutorial.js';
@@ -45,7 +46,7 @@ function wear(av) { avatar = av; village.setAvatar(av); form.name.value = av.nam
 
 const match = createPlay({
   avatar: () => avatar, yard: village.yard, onStart: () => { lobby = null; $('#toast').hidden = true; show('play'); }, onStop: () => show('village'),
-  onDone: (won) => village.matchDone(won), say: toast, // winning earns xu to spend in the village
+  onDone(won) { village.matchDone(won); if (pick.game === 'keo-co') write('keo-co', 1); }, say: toast, // winning earns xu to spend in the village
 });
 
 // ---------- Which game, and how ----------
@@ -102,7 +103,8 @@ function openSetup(pvp) {
 
 // ---------- Start: against the computer, or in a room ----------
 const playerName = () => form.name.value.trim() || 'Bạn';
-function playLocal() { match.start(localSession(makeConfig(pick), playerName()), { view3d: pick.view3d, again: playLocal }); }
+// The first match of Kéo co on this machine is only its beat, whatever level is picked; its card offers that match again later.
+function playLocal(first = pick.game === 'keo-co' && !read('keo-co')) { match.start(localSession(makeConfig({ ...pick, first }), playerName()), { view3d: pick.view3d, again: () => playLocal(), practice: () => playLocal(true) }); }
 form.onsubmit = (e) => { e.preventDefault(); playLocal(); };
 $('#create-room').onclick = () => online({ t: 'create', name: playerName(), config: makeConfig(pick) });
 $('#join-room').onclick = () => {

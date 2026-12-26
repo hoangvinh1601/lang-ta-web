@@ -27,7 +27,7 @@ export const GAMES = {
   'nem-con': { name: 'Ném còn', action: true, team: true },
 };
 
-export function makeConfig({ game = 'caro', style = 'classic', teamSize = 1, pk = 'solo', level = 1, boardSize = 15, turnSeconds = 25 } = {}) {
+export function makeConfig({ game = 'caro', style = 'classic', teamSize = 1, pk = 'solo', level = 1, boardSize = 15, turnSeconds = 25, first = false } = {}) {
   if (!Object.hasOwn(GAMES, game)) throw new Error(`Unknown game: ${game}`);
   if (!Object.hasOwn(STYLES, style)) throw new Error(`Unknown style: ${style}`);
   if (!Object.hasOwn(PK, pk)) throw new Error(`Unknown pk: ${pk}`);
@@ -35,6 +35,7 @@ export function makeConfig({ game = 'caro', style = 'classic', teamSize = 1, pk 
   return {
     game, style, pk, teamSize: size,
     level: level === 3 ? 3 : level === 2 ? 2 : 1, // 3 only for kéo co (Dễ / Vừa / Khó)
+    ...(first && { first: true }), // the player's first match of this game: only its main thing (kéo co)
     boardSize: Math.min(19, Math.max(9, boardSize | 0)),
     turnSeconds: STYLES[style].arena && GAMES[game].arena ? turnSeconds : 0,
   };

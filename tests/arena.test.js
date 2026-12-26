@@ -86,3 +86,9 @@ test('turn time runs out: a teammate holding a piece on the board puts it down t
   assert.equal(a.match.board[4 * a.match.n + 3], 1);
   assert.ok(a.events.some((e) => e.type === 'auto-place'));
 });
+
+test('a press that cannot be done says why, to the player who pressed', () => {
+  const a = createArena(makeConfig({ style: 'duel' }), [{ id: 'me', name: 'A' }], 3);
+  stepArena(a, 1 / 60, { me: { place: true } });
+  assert.deepEqual(a.events.filter((e) => e.type === 'no'), [{ type: 'no', player: 'me', why: 'empty-hands' }]);
+});

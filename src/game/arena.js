@@ -63,8 +63,7 @@ export function stepArena(a, dt, inputs = {}) {
     b.x = Math.min(hi, Math.max(lo, b.x)); b.z = Math.min(hi, Math.max(lo, b.z));
     for (const it of a.items) if (it.team !== p.team) pushOut(b, it.x, it.z, BODY + 0.3);
     if (!b.carry) pickUp(a, p, b);
-    if (inp.place) tryPlace(a, p.id);
-    if (inp.shove) shove(a, p.id);
+    for (const res of [inp.place && tryPlace(a, p.id), inp.shove && shove(a, p.id)]) if (!p.bot && res?.reason) a.events.push({ type: 'no', player: p.id, why: res.reason }); // a press that does nothing says why
   }
   separate(a);
   const turn = m.turn;

@@ -1,6 +1,10 @@
-// Kéo co v3 (same rules as the Godot build, scripts/games/tug.gd).
-// Pull on the "Dô ta" beat for full strength; off the beat is weak and tiring. Hold "Ghì" to dig in:
-// you stop pulling, get your breath back and soak up the other side's pull. Run out of breath and you slip.
+// Kéo co v4. One thing at a time: `has(g)` says what this match is made of.
+//   the first match (config.first)  only the beat, and it starts once you have caught it twice
+//   Dễ                              the beat, slower and wider, and one mini game
+//   Vừa, Khó                        also breath and "Ghì", and mini games at random times
+// Pull on the beat for full strength. Each beat takes one press: a press off the beat is weak and that beat is gone, so drumming
+// on the button never beats listening. Hold "Ghì" to dig in: you stop pulling, get your breath back and soak up the other
+// side's pull. Run out of breath and you slip.
 // Mini games come at random times, for everyone at once: both teams stop and hold the rope still
 // (nobody has the hands to pull and play), each player gets a random kind (never the same as a
 // teammate's), and when all are done or time is up the winners give their team a jolt and their
@@ -8,20 +12,25 @@
 // Per-player state lives in g.s.p[id] so snapshots (and the online server) carry it.
 
 export const TUG = {
-  WIN: 3, SECONDS: 45, PERIOD: 1.1, BUFF_TIME: 6, MINI_TIME: 13,
+  WIN: 3, SECONDS: 45, BUFF_TIME: 6, MINI_TIME: 13,
   MINIS: ['ghep', 'xep', 'nut'],
   ROLES: ['keo', 'tru', 'ho', 'keo'],
   ROLE_NAME: { keo: 'Người kéo', tru: 'Người trụ', ho: 'Người hô' },
   BOOST: { keo: 'Sức kéo x1.6', tru: 'Trụ chắc hơn', ho: 'Nhịp rộng hơn' },
-  // against who presses 0.2 of a beat off and wins 3 mini games of 10, Dễ loses 6 games of 10; Khó loses 2 of 3 to a perfect hand
-  LEVELS: { 1: { noise: 0.3, mini: 0.3, rest: false }, 2: { noise: 0.16, mini: 0.5, rest: true }, 3: { noise: 0.08, mini: 0.7, rest: true } },
+  // out of 100: somebody new (0.22 s off) wins every first match, 55 at Dễ, 10 at Vừa; somebody good (0.05 s off) wins 95 at Vừa, 55 at Khó; drumming on the button wins none
+  BEAT: { 1: { period: 1.3, best: 0.08, good: 0.2 }, 2: { period: 1.1, best: 0.06, good: 0.15 }, 3: { period: 1.1, best: 0.06, good: 0.12 } }, // how near the beat, in parts of it
+  WAIT: 12, // seconds a player may look at a mini game before it starts, when somebody else in the room is waiting
+  LEVELS: { first: { noise: 0.48, mini: 0, rest: false }, 1: { noise: 0.24, mini: 0.3, rest: false }, 2: { noise: 0.16, mini: 0.5, rest: true }, 3: { noise: 0.08, mini: 0.7, rest: true } },
 };
 
 const rnd = (g, a, b) => a + g.rng() * (b - a);
-const lv = (g) => TUG.LEVELS[g.config.level] || TUG.LEVELS[2];
+export const has = ({ first, level }) => ({ mini: !first, breath: !first && level > 1 });
+export const beatOf = ({ first, level }) => TUG.BEAT[first ? 1 : level] || TUG.BEAT[2];
+const lv = (g) => TUG.LEVELS[g.config.first ? 'first' : g.config.level] || TUG.LEVELS[2];
 
-// pause: seconds left of a mini game stop (0 = pulling); pulled: pulling time so far; next: when the next stop comes
-export function tugInit(rng = Math.random) { return { rope: 0, beat: 0.25, F: { 1: 0, 2: 0 }, tension: 0, p: {}, pause: 0, pulled: 0, next: 7 + rng() * 5 }; }
+// ready: beats still to come before the pull starts, or in the first match beats you have still to catch; pause: seconds left of a mini
+// game stop (0 = pulling); pulled: pulling time so far; next: when the next stop comes
+export function tugInit(rng = Math.random, { first = false, level = 2 } = {}) { return { rope: 0, beat: 0.25, F: { 1: 0, 2: 0 }, tension: 0, p: {}, ready: first ? 2 : 3, pause: 0, pulled: 0, next: first ? 1e9 : level === 1 ? 13 + rng() * 5 : 7 + rng() * 5 }; }
 export const tugPaused = (g) => g.s.pause > 0;
 
 // Lazily give each player their breath and role (players are made after init).
@@ -37,26 +46,28 @@ const teamBuff = (g, team, role) => g.players.some((o) => o.team === team && g.s
 
 // How close the press is to the beat: 1 perfect, 0.6 good, 0.25 off.
 export function tugQuality(g, team) {
-  const ph = g.s.beat % 1, d = Math.min(ph, 1 - ph), win = teamBuff(g, team, 'ho') ? 0.2 : 0.12;
-  return d < 0.06 ? 1 : d < win ? 0.6 : 0.25;
+  const ph = g.s.beat % 1, d = Math.min(ph, 1 - ph), B = beatOf(g.config);
+  return d < B.best ? 1 : d < B.good + (teamBuff(g, team, 'ho') ? 0.08 : 0) ? 0.6 : 0.2;
 }
 
-// Moves: { tap } pull, { brace: bool } dig in or let go, { mini: bool } a mini game won or lost.
+// Moves: { tap } pull, { brace: bool } dig in or let go, { go } the first touch of a mini game, { mini: bool } it is won or lost.
 export function tugAct(g, p, move) {
   const s = g.s, me = tugPlayer(g, p);
+  if (move.go) { if (me.mini) me.go = true; return ''; }
   if ('mini' in move) return miniDone(g, p, !!move.mini);
   if (tugPaused(g)) return ''; // everyone is holding still for the mini games
-  if ('brace' in move) { me.brace = !!move.brace; return ''; }
+  if ('brace' in move) { me.brace = !!move.brace && has(g.config).breath; return ''; }
   if (!move.tap || me.brace || me.slip > 0) return '';
-  if (me.stam < 0.08) { me.slip = 0.9; return 'slip'; }
+  const tires = has(g.config).breath; if (tires && me.stam < 0.08) { me.slip = 0.9; return 'slip'; }
   let q = tugQuality(g, p.team);
   const b = Math.round(s.beat);
-  if (q >= 0.6 && me.pulled === b) q = 0.25; // one strong pull per beat; mashing only tires you
-  if (q >= 0.6) me.pulled = b;
+  me.at = s.beat - b; // before the beat or after it
+  if (me.pulled === b) { me.hit = 'twice'; me.hitAt = g.time; if (tires) me.stam = Math.max(0, me.stam - 0.1); return 'twice'; }
+  me.pulled = b; me.hit = q >= 1 ? 'perfect' : q >= 0.6 ? 'good' : 'off'; me.hitAt = g.time;
+  if (s.ready > 0) { if (g.config.first && q >= 0.6 && !p.bot) s.ready--; return me.hit; } // still finding the beat
   s.F[p.team] += q * (me.role === 'keo' ? 1.25 : 1) * (me.buff > 0 && me.role === 'keo' ? 1.6 : 1);
-  me.stam = Math.max(0, me.stam - (q >= 0.6 ? 0.12 : 0.16));
+  if (tires) me.stam = Math.max(0, me.stam - (q >= 0.6 ? 0.12 : 0.16));
   if (q >= 1) p.points += 1;
-  me.hit = q >= 1 ? 'perfect' : q >= 0.6 ? 'good' : 'off'; me.hitAt = g.time;
   return me.hit;
 }
 
@@ -76,7 +87,7 @@ function startMinis(g) {
     for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(g.rng() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
     g.players.filter((o) => o.team === t).forEach((p, i) => {
       const me = tugPlayer(g, p);
-      Object.assign(me, { mini: kinds[i] ?? TUG.MINIS[Math.floor(g.rng() * 3)], miniT: p.bot ? rnd(g, 3, 8) : TUG.MINI_TIME, brace: false, won: false, slip: 0 });
+      Object.assign(me, { mini: kinds[i] ?? TUG.MINIS[Math.floor(g.rng() * 3)], miniT: p.bot ? rnd(g, 3, 8) : TUG.MINI_TIME, go: !!p.bot, look: 0, brace: false, won: false, slip: 0 });
       g.events.push({ type: 'mini', player: p.id, kind: me.mini });
     });
   }
@@ -84,7 +95,7 @@ function startMinis(g) {
 }
 
 function endMinis(g) {
-  g.s.pause = 0; g.s.next = g.s.pulled + rnd(g, 10, 16);
+  g.s.pause = 0; g.s.next = g.config.level === 1 ? 1e9 : g.s.pulled + rnd(g, 10, 16);
   for (const p of g.players) {
     const me = tugPlayer(g, p);
     if (me.mini) miniDone(g, p, false);
@@ -106,9 +117,9 @@ export function tugBot(g, p, dt) {
   const me = tugPlayer(g, p), L = lv(g);
   if (tugPaused(g)) { if (me.mini && (me.miniT -= dt) <= 0) miniDone(g, p, g.rng() < L.mini); return; }
   if (L.rest) { if (me.stam < 0.25) me.brace = true; else if (me.brace && me.stam > 0.75) me.brace = false; }
-  if (me.brace) return;
+  if (me.brace || g.s.ready > 0) return;
   const ph = (g.s.beat - me.aim + 1) % 1;
-  if (ph < (dt / TUG.PERIOD) * 1.01 && g.rng() < 0.92) { tugAct(g, p, { tap: true }); me.aim = rnd(g, -L.noise, L.noise); }
+  if (ph < (dt / beatOf(g.config).period) * 1.01 && g.rng() < 0.92) { tugAct(g, p, { tap: true }); me.aim = rnd(g, -L.noise, L.noise); }
 }
 
 // Runs after the bots and inputs of this tick (stepActionGame calls bot/act first, then tick).
@@ -116,19 +127,22 @@ export function tugTick(g, dt) {
   const s = g.s;
   for (const p of g.players) tugPlayer(g, p);
   if (tugPaused(g)) {
-    s.pause -= dt;
+    const people = g.players.filter((p) => !p.bot).map((p) => s.p[p.id]), playing = people.filter((me) => me.mini); let holds = false;
+    for (const me of playing) if (!me.go) { if (people.length > 1 && (me.look += dt) > TUG.WAIT) me.go = true; else holds = true; } // the clock starts with your first touch: read the card as long as you like, unless somebody waits for you
+    if (!holds) s.pause -= dt; if (!playing.length) for (const p of g.players) if (p.bot) s.p[p.id].miniT = Math.min(s.p[p.id].miniT, 0.8); // nor do you wait for the computer
     for (const p of g.players) {
       const me = s.p[p.id];
       me.stam = Math.min(1, me.stam + dt * 0.2); // a breather while the hands are busy
-      if (!p.bot && me.mini && (me.miniT -= dt) <= 0) miniDone(g, p, false); // a card left open too long counts as lost
+      if (!p.bot && me.mini && me.go && (me.miniT -= dt) <= 0) miniDone(g, p, false); // a card left open too long counts as lost
     }
     if (s.pause <= 0 || g.players.every((p) => !s.p[p.id].mini)) endMinis(g);
     s.tension += (0.15 - s.tension) * Math.min(1, dt * 3); // held still, the rope stays just taut
     return 0;
   }
+  if (s.ready > 0) { const was = Math.floor(s.beat); s.beat += dt / beatOf(g.config).period; if (!g.config.first && Math.floor(s.beat) > was) s.ready--; return 0; }
   s.pulled += dt;
   if (s.pulled >= s.next && s.pulled < TUG.SECONDS - 3) { startMinis(g); return 0; }
-  s.beat += dt / TUG.PERIOD;
+  s.beat += dt / beatOf(g.config).period;
   for (const p of g.players) {
     const me = s.p[p.id];
     me.slip = Math.max(0, me.slip - dt); me.buff = Math.max(0, me.buff - dt);

@@ -10,10 +10,11 @@ import * as GANH from '../games/co-ganh.js';
 const TOP = 1.0, SKIN = 0xffdcc0, ease = (k) => k * k * (3 - 2 * k);
 
 // yard: the spot in the village it is played on (village3d.js, lend); place: the element your finger or mouse is on.
-// opts.onMove(move): your hand finished a move. opts.myTurn(): true when it is your turn to play.
+// opts.onMove(move): you chose a move. opts.myTurn(): true when it is your turn to play. opts.tell(text, x, y): words beside a place on
+// the screen. Whatever you press, something happens on the board or a line says why not.
 export function createBoard3D(yard, place, game, opts = {}) {
   const { scene, camera } = yard, oaq = game === 'o-an-quan', still = (m) => { m.userData.still = true; scene.add(m); };
-  const bed = tpart(new THREE.BoxGeometry(oaq ? 12 : 7.4, 0.5, oaq ? 5.4 : 7.4), 'planks', '#a8743f', 0, 0.75, 0);
+  const bed = tpart(new THREE.BoxGeometry(oaq ? 12 : 7.4, 0.5, oaq ? 5.4 : 7.4), 'planks', '#a8743f', 0, 0.75, 0); bed.name = 'ban';
   still(bed); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) still(part(new THREE.BoxGeometry(0.4, 0.5, 0.4), 0x7a4b1f, x * (oaq ? 5.5 : 3.3), 0.25, z * (oaq ? 2.3 : 3.3)));
   // your fingertips are where you point, or your hand waits beside the board; the other player's comes from across the table
   const me = makeHand(SKIN), foe = makeHand(0xe8b894);
@@ -51,15 +52,17 @@ export function createBoard3D(yard, place, game, opts = {}) {
     if (!ray.ray.intersectPlane(plane, hit)) return false;
     scene.worldToLocal(hit); pointer.x = hit.x; pointer.z = hit.z; pointer.on = true; return true;
   }
-  const ctx = { me, foe, pointer, shake, opts, eye: camera.position };
-  place.addEventListener('pointerdown', (e) => { if (!toWorld(e)) return; place.setPointerCapture?.(e.pointerId); pointer.down = true; if (g.busy()) g.skip(); else g.press?.(ctx); });
+  const onScreen = new THREE.Vector3(), tell = (text, x, z) => { scene.localToWorld(onScreen.set(x, TOP + 0.5, z)).project(camera); const r = place.getBoundingClientRect(); opts.tell?.(text, r.left + (onScreen.x + 1) / 2 * r.width, r.top + (1 - onScreen.y) / 2 * r.height); };
+  const ctx = { me, foe, pointer, shake, opts, tell, eye: camera.position, mine: () => ctx.s && !ctx.s.over && ctx.s.turn === ctx.myTeam && opts.myTurn?.() };
+  const up1 = (go) => () => { if (!pointer.down) return; pointer.down = false; if (go) g.release?.(ctx); };
+  place.addEventListener('pointerdown', (e) => { if (!toWorld(e) || ctx.s?.over) return; opts.tell?.(''); place.setPointerCapture?.(e.pointerId); if (g.busy()) return g.skip(); pointer.down = true; g.press(ctx); });
   place.addEventListener('pointermove', (e) => { toWorld(e); });
-  place.addEventListener('pointerup', () => { pointer.down = false; g.release?.(ctx); });
+  place.addEventListener('pointerup', up1(true)); place.addEventListener('pointercancel', up1(false));
   place.addEventListener('pointerleave', () => { pointer.on = false; });
   const from = new THREE.Vector3(), to = new THREE.Vector3(), corners = [-1, 1].flatMap((x) => [-1, 1].map((z) => new THREE.Vector3(x * (oaq ? 6 : 3.7), TOP, z * (oaq ? 2.7 : 3.7)))); // the whole board
   let t = 0;
   return {
-    busy: () => g.busy(),
+    busy: () => g.busy(), saying: () => g.saying(ctx), by: () => g.by(), key: (code) => !!g.key?.(ctx, code),
     draw(s, myTeam, dt, about = null) { // about: you have got up and walk round the yard (game/yard.js)
       t += dt;
       ctx.s = s; ctx.myTeam = myTeam; ctx.t = t;
@@ -102,8 +105,8 @@ function markers(scene, segments, inner, turn = 0) {
 }
 
 // ---------- Cờ gánh ----------
-// Your turn: press on one of your pieces to pick it up, carry it, let go over an empty point next to
-// it. The other side's hand does the same for their moves; captured pieces flip over.
+// Your turn: take one of your pieces and put it on a yellow spot. Press the piece and then the spot, or carry it there: both do. The
+// piece stays in your hand until it is down, wherever you let go; a press means the point nearest to it, never one further off.
 function ganhBoard(scene) {
   const N = GANH.SIZE, step = 1.5, pos = (i) => ({ x: ((i % N) - 2) * step, z: (Math.floor(i / N) - 2) * step });
   const cv = document.createElement('canvas'); cv.width = cv.height = 512;
@@ -112,34 +115,43 @@ function ganhBoard(scene) {
   for (let i = 0; i < N * N; i++) for (const { to } of GANH.neighbours(i)) if (to > i) { c.beginPath(); c.moveTo(...px(i)); c.lineTo(...px(to)); c.stroke(); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const board = new THREE.Mesh(new THREE.BoxGeometry(N * step, 0.08, N * step), clay({ map: tex })); board.position.y = TOP + 0.04; board.receiveShadow = true; scene.add(board);
-  const marks = markers(scene, 28, 0.8);
+  const marks = markers(scene, 28, 0.8), dots = markers(scene, 20, 0);
   const pieces = new Map(), make = (team) => { const m = itemMesh(team === 1 ? 'non-la' : 'gao-dua', team); m.scale.setScalar(1.25); return m; };
-  let shown = null, seen = -1, anim = null, held = null, mine = 0; // mine: moves of yours already shown by your own hand
-  const nearest = (x, z, r = step * 0.5) => { let best = -1, bd = r; for (let i = 0; i < N * N; i++) { const p = pos(i), d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = i; } } return best; };
+  let shown = null, seen = -1, anim = null, held = null, mine = 0; // held: the piece in your hand, fresh while the press that took it lasts; mine: moves of yours already shown by your own hand
+  const link = part(new THREE.BoxGeometry(1, 0.05, 0.12), 0xeb4b3d, 0, 0, 0), links = [link, ...Array.from({ length: 7 }, () => link.clone())]; for (const l of links) { l.visible = false; l.castShadow = false; scene.add(l); } // from the piece that turned them to those it turned
+  const nearest = (x, z, r = step * 0.72) => { // half way to the next point on the slant, so each spot on the board belongs to one point
+     let best = -1, bd = r; for (let i = 0; i < N * N; i++) { const p = pos(i), d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = i; } } return best; };
   function lay(b) {
     for (const m of pieces.values()) scene.remove(m); pieces.clear();
     b.forEach((v, i) => { if (!v) return; const m = make(v), p = pos(i); m.position.set(p.x, TOP + 0.08, p.z); scene.add(m); pieces.set(i, m); });
   }
   const ring = (i, col, r) => { const p = pos(i); marks.add(p.x, TOP + 0.1, p.z, col, r); };
+  const ways = (i) => GANH.neighbours(i).map((n) => n.to).filter((to) => !shown[to]); let last = '';
+  const putBack = () => { const p = pos(held.from); held.mesh.position.set(p.x, TOP + 0.08, p.z); held = null; };
+  const take = (i, ctx) => { if (ways(i).length) held = { from: i, mesh: pieces.get(i), fresh: ctx.pointer.down }; else ctx.tell('Quân này hết đường, chọn quân khác', pos(i).x, pos(i).z); };
   const flips = (before, after) => after.map((v, i) => (before[i] && v && v !== before[i] ? i : -1)).filter((i) => i >= 0);
   return {
     busy: () => !!anim,
-    skip() { if (anim) anim.t = 99; },
+    skip() { if (anim) anim.pace = 3; },
+    by: () => anim?.team,
+    saying: (ctx) => (!ctx.mine() ? '' : held ? 'Bấm hoặc kéo tới một chấm vàng' : `${last}Chọn một quân có vòng sáng`),
     press(ctx) {
-      const { s, myTeam, pointer } = ctx;
-      if (anim || held || !s || s.over || s.turn !== myTeam || !ctx.opts.myTurn?.()) return;
-      const i = nearest(pointer.x, pointer.z);
-      if (i >= 0 && shown[i] === myTeam) held = { from: i, mesh: pieces.get(i) };
+      const { pointer, tell } = ctx, i = nearest(pointer.x, pointer.z);
+      if (!ctx.mine()) return tell('Chờ đội kia đi xong', pointer.x, pointer.z);
+      if (held || i < 0) return;
+      if (shown[i] !== ctx.myTeam) return tell(shown[i] ? 'Đó là quân đội kia' : 'Bấm một quân của bạn trước', pos(i).x, pos(i).z);
+      take(i, ctx);
     },
     release(ctx) {
-      if (!held) return;
-      const to = nearest(ctx.pointer.x, ctx.pointer.z), ok = to >= 0 && !shown[to] && GANH.neighbours(held.from).some((n) => n.to === to);
-      const p = pos(ok ? to : held.from); held.mesh.position.set(p.x, TOP + 0.08, p.z);
-      if (ok) { // the piece is down where you put it; the rules then turn any captured pieces
-        pieces.delete(held.from); pieces.set(to, held.mesh); shown[to] = shown[held.from]; shown[held.from] = 0;
-        mine++; ctx.opts.onMove?.({ from: held.from, to });
+      if (!held) return; const { pointer, tell } = ctx, i = nearest(pointer.x, pointer.z), fresh = held.fresh; held.fresh = false;
+      if (i === held.from) { if (!fresh) putBack(); return; } // the first press only takes it; press it again to put it back
+      if (i < 0) return tell('Thả vào một chấm vàng nha', pointer.x, pointer.z);
+      if (ways(held.from).includes(i)) { // the piece is down where you put it; the rules then turn any captured pieces
+        const p = pos(i); held.mesh.position.set(p.x, TOP + 0.08, p.z); pieces.delete(held.from); pieces.set(i, held.mesh); shown[i] = shown[held.from]; shown[held.from] = 0;
+        mine++; ctx.opts.onMove?.({ from: held.from, to: i }); held = null; return;
       }
-      held = null;
+      if (shown[i] === ctx.myTeam && !fresh) { putBack(); return take(i, ctx); }
+      tell(shown[i] ? 'Điểm này có quân rồi' : 'Chỉ đi một bước theo đường kẻ, tới chấm vàng', pos(i).x, pos(i).z);
     },
     update(s, dt, ctx) {
       const { me, foe } = ctx;
@@ -150,11 +162,15 @@ function ganhBoard(scene) {
         const yours = team === ctx.myTeam && mine > 0;
         if (yours) mine--;
         if (!yours) { shown = before.b.slice(); lay(shown); }
-        anim = { piece: pieces.get(yours ? move.to : move.from), ...move, t: yours ? 0.9 : 0, after: after.b, turned: flips(before.b, after.b), foe: !yours };
+        const turned = flips(before.b, after.b), pairs = turned.filter((i) => turned.includes(2 * move.to - i) && GANH.neighbours(move.to).some((n) => n.to === i)), n = turned.length;
+        anim = { piece: pieces.get(yours ? move.to : move.from), ...move, team, t: yours ? 0.9 : 0, after: after.b, turned, foe: !yours, words: n ? `${pairs.length ? 'Gánh' : 'Vây'}! Lật ${n} quân` : '' };
+        last = team === ctx.myTeam || !n ? '' : `Đội kia ${pairs.length ? 'gánh' : 'vây'} mất ${n} quân. `;
       }
-      myHandFollows(ctx, dt, 0.7, held ? 1 : 0); if (held) held.mesh.position.set(me.tip.x, me.tip.y - 0.45, me.tip.z);
+      if (held && !ctx.mine()) putBack(); // your time ran out with it in your hand
+      if (held && !ctx.pointer.on) { const p = pos(held.from); steerHand(me, p.x, TOP + 0.95, p.z, 1, dt); } else myHandFollows(ctx, dt, 0.7, held ? 1 : 0); // a finger has left the glass: the piece waits over its place
+      if (held) held.mesh.position.set(me.tip.x, me.tip.y - 0.45, me.tip.z);
       if (anim) {
-        anim.t += dt;
+        anim.t += dt * (anim.pace || 1);
         const a = pos(anim.from), b = pos(anim.to);
         if (anim.foe) { // their hand: reach (0–0.5 s), carry (0.5–1.3 s), let go
           const k = Math.min(1, Math.max(0, (anim.t - 0.5) / 0.8)), at = anim.t < 0.5 ? a : { x: a.x + (b.x - a.x) * ease(k), z: a.z + (b.z - a.z) * ease(k) };
@@ -163,22 +179,22 @@ function ganhBoard(scene) {
           if (anim.t >= 0.5 && anim.piece) anim.piece.position.set(foe.tip.x, Math.max(TOP + 0.08, foe.tip.y - 0.45), foe.tip.z);
           if (anim.t >= 1.3 && anim.piece) anim.piece.position.set(b.x, TOP + 0.08, b.z);
         }
-        const flip = Math.min(1, Math.max(0, (anim.t - 1.3) / 0.5));
+        const flip = Math.min(1, Math.max(0, (anim.t - 1.3) / 0.5)); if (anim.words && anim.t > 1.3) { ctx.tell(anim.words, b.x, b.z); anim.words = ''; }
+        links.forEach((l, k) => { const i = anim.turned[k]; l.visible = anim.t > 1.2 && i != null; if (!l.visible) return; const q = pos(i), dx = q.x - b.x, dz = q.z - b.z; l.position.set((q.x + b.x) / 2, TOP + 0.13, (q.z + b.z) / 2); l.scale.x = Math.hypot(dx, dz); l.rotation.y = -Math.atan2(dz, dx); });
         for (const i of anim.turned) { const m = pieces.get(i); if (m) { m.rotation.z = flip * Math.PI; m.position.y = TOP + 0.08 + Math.sin(flip * Math.PI) * 0.9; } }
-        if (anim.t > 2) { shown = anim.after.slice(); lay(shown); anim = null; }
+        if (anim.t > (anim.turned.length ? 2.9 : 2)) { shown = anim.after.slice(); lay(shown); anim = null; for (const l of links) l.visible = false; }
       } else { steerHand(foe, foe.rest.x, foe.rest.y, foe.rest.z, 0, dt); if (!held && s.s.b.join() !== shown.join() && !(s.moveNo > seen)) { shown = s.s.b.slice(); lay(shown); } }
-      marks.clear();
-      if (held) for (const { to } of GANH.neighbours(held.from)) if (!shown[to]) ring(to, 0xffb300, 0.45);
+      marks.clear(); dots.clear();
+      if (held) for (const to of ways(held.from)) { const p = pos(to); ring(to, 0xffb300, 0.52); dots.add(p.x, TOP + 0.1, p.z, 0xffd54a, 0.3); } else if (!anim && ctx.mine()) shown.forEach((v, i) => { if (v === ctx.myTeam && ways(i).length) ring(i, 0xffffff, 0.72 + Math.sin(ctx.t * 4) * 0.03); });
       if (anim) for (const i of anim.turned) ring(i, 0xeb4b3d, 0.8);
     },
   };
 }
 
 // ---------- Ô ăn quan ----------
-// Your turn, by hand: press on one of your squares to scoop up its stones, then move the hand into
-// the square on the left or the right: that is the way you sow. Move the hand along the glowing
-// squares and a stone drops in each; press on a glowing square to scoop it and carry on; when the
-// board says "Đập!", press to slap down and take the stones. The other side's hand plays itself.
+// Your turn is two presses: one of your squares, then one of the two arrows that come up before it. Dots in the colour of each arrow
+// show where its first handful goes, a ring where the last stone lands. Then the hand sows by itself, yours and theirs alike, and a
+// line of words says what it does and why it stops.
 function oaqBoard(scene) {
   // pits 1..5 near you (team 1 side, +z), 7..11 far side; quan 0 on the left, 6 on the right
   const pitPos = (i) => (i === 0 ? { x: -4.6, z: 0 } : i === 6 ? { x: 4.6, z: 0 } : i < 6 ? { x: -4.6 + i * 1.53, z: 0.85 } : { x: 4.6 - (i - 6) * 1.53, z: -0.85 });
@@ -193,11 +209,9 @@ function oaqBoard(scene) {
   stones.castShadow = true; scene.add(stones);
   const bigs = [0, 6].map(() => { const b = part(new THREE.DodecahedronGeometry(0.32), 0x5f5f68, 0, 0, 0); scene.add(b); return b; });
   const count = label(); scene.add(count); count.visible = false;
-  const tip = label(); scene.add(tip); tip.visible = false;
   const scores = { 1: pile(scene, -4.7, 2.0), 2: pile(scene, 4.7, -2.0) };
   const m4 = new THREE.Matrix4(), glow = markers(scene, 4, 0.82, Math.PI / 4);
-  let shown = null, seen = -1, steps = [], stepT = 0, play = null, mine = 0;
-  // play (your move by hand): { pit, dir?, log, k, hand } – k = next step of the log to do
+  let shown = null, seen = -1, steps = [], stepT = 0, pit = -1, turns = 0, run = null, last = ''; // pit: the square you have chosen; run: how the move being shown goes on
   const at = (x, z) => { for (let i = 0; i < 12; i++) { const p = pitPos(i), q = OAQ.isQuan(i); if (q ? Math.hypot(p.x + (i ? 0.4 : -0.4) - x, p.z - z) < 1.15 : Math.abs(p.x - x) < 0.72 && Math.abs(p.z - z) < 0.8) return i; } return -1; };
   function lay(b) {
     let k = 0;
@@ -210,64 +224,62 @@ function oaqBoard(scene) {
     for (const t of [1, 2]) scores[t].set(b.score[t]);
   }
   const square = (i, col, size = 0.85) => { const p = pitPos(i); glow.add(p.x + (OAQ.isQuan(i) ? (i ? 0.45 : -0.45) : 0), TOP + 0.1, p.z, col, size); };
-  const nextStep = () => play?.log?.[play.k]; // no steps yet while you choose the way
-  function advance(ctx) { // a step of your move is done: show the board after it, go on, or finish
-    const e = nextStep(); shown = e.s; lay(shown); play.k++;
-    if (e.k === 'eat') ctx.shake.k = 0.8;
-    while (nextStep() && nextStep().k === 'end') { shown = nextStep().s; play.k++; }
-    if (!nextStep()) { mine++; ctx.opts.onMove?.({ pit: play.pit, dir: play.dir }); play = null; }
-  }
+  const plenty = (i, team) => OAQ.PITS[team].includes(i) && shown.c[i] > 0;
+  // the arrows lie on the table before your squares, not on them: a press on a square always means that square
+  const WAYS = [{ d: 1, color: 0xff8f1f }, { d: -1, color: 0x12a5a0 }].map((w) => { const a = new THREE.Shape([[-0.62, 0.17], [0.08, 0.17], [0.08, 0.42], [0.66, 0], [0.08, -0.42], [0.08, -0.17], [-0.62, -0.17]].map(([x, y]) => new THREE.Vector2(x, y))), m = part(new THREE.ExtrudeGeometry(a, { depth: 0.08, bevelEnabled: false }).rotateX(-Math.PI / 2), w.color, 0, 0, 0); m.visible = false; scene.add(m); return { ...w, m }; });
+  const wayAt = (ctx, w) => { const side = ctx.myTeam === 2 ? -1 : 1, p = pitPos(pit), q = pitPos((pit + w.d + 12) % 12), right = Math.sign(q.x - p.x) || 1; return { x: Math.max(-4.4, Math.min(4.4, p.x)) + right * 0.85, z: side * 2.22, right }; };
+  const DOTS = markers(scene, 14, 0, 0), RINGS = markers(scene, 26, 0.78);
+  // how many stones lie in each square: the same few pictures of numbers for all of them
+  const pics = new Map(), number = (n) => { if (!pics.has(n)) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = '#fffdf5'; c.beginPath(); c.arc(32, 32, 29, 0, 7); c.fill(); c.lineWidth = 4; c.strokeStyle = '#3b2a1e'; c.stroke(); c.fillStyle = '#3b2a1e'; c.font = `800 ${n > 9 ? 32 : 40}px Nunito, system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, 32, 35); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; pics.set(n, t); } return pics.get(n); };
+  const tags = Array.from({ length: 12 }, (_, i) => { const t = new THREE.Sprite(new THREE.SpriteMaterial({ map: number(0), depthTest: false })), p = pitPos(i); t.scale.setScalar(0.42); t.position.set(p.x + (i === 0 ? -0.5 : i === 6 ? 0.5 : 0.46), TOP + 0.2, p.z + (OAQ.isQuan(i) ? 0.78 : i < 6 ? 0.56 : -0.56)); scene.add(t); return t; });
+  const counts = () => tags.forEach((t, i) => { const n = shown.c[i] + (shown.big[i] ? 10 : 0); t.material.map = number(n); t.visible = n > 0; });
+  const show = (b) => { shown = b; lay(b); counts(); };
+  const who = (yours) => (yours ? 'Bạn' : 'Đội kia');
+  const words = (e) => (e.k === 'drop' ? (e.hand ? `rải, còn ${e.hand} viên` : 'rải viên cuối') : e.k === 'pick' ? (e.first ? `bốc ${e.hand} viên` : `ô kế còn sỏi: bốc ${e.hand} viên rải tiếp`) : e.k === 'eat' ? `gặp ô trống, ăn ô sau: được ${e.v}` : e.why === 'quan' ? 'tới ô quan thì dừng' : 'gặp hai ô trống thì dừng');
+  function sow(ctx, d) { ctx.opts.onMove?.({ pit, dir: d }); pit = -1; }
   return {
     busy: () => steps.length > 0,
-    skip() { if (steps.length) { shown = steps[steps.length - 1].s; steps = []; lay(shown); } },
+    skip() { if (run) run.fast = 3; },
+    by: () => steps.length && run.team,
+    saying: (ctx) => (steps.length ? `${who(run.yours)}: ${words(steps[0])}` : !ctx.mine() ? '' : pit < 0 ? `${last}Chọn một ô sỏi ở hàng của bạn` : 'Chọn một mũi tên. Vòng tròn: nơi viên cuối rơi vào'),
+    key(ctx, code) { if (pit < 0 || !ctx.mine() || steps.length || !/^Arrow(Left|Right)$/.test(code)) return false; const seat = ctx.myTeam === 2 ? -1 : 1, want = (code === 'ArrowRight' ? 1 : -1) * seat; sow(ctx, WAYS.find((w) => wayAt(ctx, w).right === want).d); return true; },
     press(ctx) {
-      const { s, myTeam, pointer } = ctx, i = at(pointer.x, pointer.z);
-      if (steps.length || !s || s.over || s.turn !== myTeam || !ctx.opts.myTurn?.()) return;
-      if (!play) { if (OAQ.PITS[myTeam].includes(i) && shown.c[i]) { play = { pit: i, log: null, k: 0 }; const c = OAQ.clone(shown); c.c[i] = 0; lay(c); } return; }
-      const e = nextStep(); if (!e) return;
-      if ((e.k === 'pick' || e.k === 'eat') && i === e.i) advance(ctx); // scoop the next square, or slap down to take it
+      const { myTeam, pointer, tell } = ctx, i = at(pointer.x, pointer.z);
+      if (!ctx.mine()) return tell('Chờ đội kia rải xong', pointer.x, pointer.z);
+      if (pit >= 0) { const w = WAYS.map((q) => ({ q, l: wayAt(ctx, q) })).map(({ q, l }) => ({ q, far: Math.hypot(l.x - pointer.x, (l.z - pointer.z) * 1.2) })).sort((a, b) => a.far - b.far)[0]; if (w.far < 0.8 && i < 0) return sow(ctx, w.q.d); }
+      if (i >= 0 && plenty(i, myTeam)) { pit = i === pit ? -1 : i; return; }
+      tell(i < 0 ? (pit < 0 ? 'Bấm một ô sỏi ở hàng của bạn' : 'Bấm một trong hai mũi tên') : OAQ.PITS[myTeam].includes(i) ? 'Ô này hết sỏi, chọn ô khác' : OAQ.isQuan(i) ? 'Ô quan không bốc được' : 'Hàng này của đội kia', pointer.x, pointer.z);
     },
     update(s, dt, ctx) {
-      const { me, foe, pointer, myTeam } = ctx;
-      if (!shown) { shown = s.s; seen = s.moveNo || 0; lay(shown); }
-      if (!steps.length && !play && s.moveNo > seen && s.last) {
-        seen = s.moveNo;
-        if (s.last.team === myTeam && mine > 0) { mine--; shown = s.s; lay(shown); } // you already sowed it by hand
-        else { const log = []; OAQ.sow(OAQ.clone(s.last.before), s.last.team, s.last.move, log); steps = log; stepT = 0; shown = s.last.before; lay(shown); }
+      const { me, foe, myTeam } = ctx;
+      if (!shown) { seen = s.moveNo || 0; show(s.s); }
+      if (!steps.length && s.moveNo > seen && s.last) {
+        seen = s.moveNo; turns++; pit = -1; steps = []; OAQ.sow(OAQ.clone(s.last.before), s.last.team, s.last.move, steps); steps[0].first = true;
+        run = { team: s.last.team, yours: s.last.team === myTeam, n: 0, fast: 1, gain: 0 }; stepT = 0; show(s.last.before);
       }
-      if (!steps.length && !play && !mine && s.moveNo === seen && JSON.stringify(shown) !== JSON.stringify(s.s)) { shown = s.s; lay(shown); } // what is no move: an empty row sown again, the last stones counted
-      glow.clear(); tip.visible = false; count.visible = false;
-      if (steps.length) { // the other side's hand plays its move
-        const e = steps[0], DUR = { pick: 0.9, drop: 0.42, eat: 1.1, end: 0.8 }[e.k], p = pitPos(e.i);
-        stepT += dt; const k = Math.min(1, stepT / DUR);
+      if (!steps.length && s.moveNo === seen && JSON.stringify(shown) !== JSON.stringify(s.s)) show(s.s); // what is no move: an empty row sown again, the last stones counted
+      if (pit >= 0 && (!ctx.mine() || !plenty(pit, myTeam))) pit = -1;
+      glow.clear(); DOTS.clear(); RINGS.clear(); count.visible = false; const hand = steps.length ? (run.yours ? me : foe) : null;
+      if (hand) { // slow while it is new to you, quicker as you know it and the longer one move goes on
+        const e = steps[0], p = pitPos(e.i), DUR = { pick: e.first ? 0.6 : 0.95, drop: turns < 5 ? 0.4 : 0.28, eat: 1.3, end: 1 }[e.k];
+        stepT += dt * run.fast * (1 + Math.min(1.5, run.n * 0.05)); const k = Math.min(1, stepT / DUR);
         const lift = e.k === 'eat' ? (k < 0.55 ? k / 0.55 * 1.6 : Math.max(0, 1.6 - (k - 0.55) / 0.15 * 1.6)) : e.k === 'pick' ? 1.2 - Math.sin(k * Math.PI) * 0.9 : 0.9 - Math.sin(k * Math.PI) * 0.4;
-        steerHand(foe, p.x, TOP + 0.3 + lift, p.z, e.k === 'pick' && k > 0.5 ? 1 : e.hand ? 1 : 0, dt);
-        count.visible = true; count.position.set(foe.position.x, foe.position.y + 0.9, foe.position.z); count.set(e.k === 'eat' ? `+${e.v}` : `${e.hand}`);
-        if (e.k === 'eat' && k > 0.7 && !e.slam) { e.slam = true; ctx.shake.k = 0.8; }
-        if (k >= 1) { shown = e.s; lay(shown); steps.shift(); stepT = 0; }
-      } else steerHand(foe, foe.rest.x, foe.rest.y, foe.rest.z, 0, dt);
-      // your hand
-      const holding = play && (!play.log || ['drop'].includes(nextStep()?.k) || play.k > 0 && nextStep()?.k !== 'pick');
-      myHandFollows(ctx, dt, 0.5, holding ? 1 : 0);
-      if (!play && !steps.length && s.turn === myTeam && !s.over) for (const i of OAQ.PITS[myTeam]) if (shown.c[i]) square(i, 0xffffff, 0.75);
-      if (play && !play.log) { // choose the way: move into the square on the left or right
-        const ring12 = [1, -1].map((d) => (play.pit + d + 12) % 12);
-        for (const n of ring12) square(n, 0xffd54a);
-        const i = pointer.on ? at(pointer.x, pointer.z) : -1, d = i === ring12[0] ? 1 : i === ring12[1] ? -1 : 0;
-        if (d) { play.dir = d; play.log = []; OAQ.sow(OAQ.clone(shown), myTeam, { pit: play.pit, dir: d }, play.log); play.k = 1; } // step 0 was the scoop
-        tipAt(me, `${shown.c[play.pit]} viên · đưa tay sang trái hay phải`);
-      } else if (play) {
-        const e = nextStep();
-        if (e) {
-          square(e.i, e.k === 'eat' ? 0xeb4b3d : 0xffd54a, e.k === 'pick' ? 0.85 : 0.8);
-          const i = pointer.on ? at(pointer.x, pointer.z) : -1;
-          if (e.k === 'drop' && i === e.i) advance(ctx); // a stone drops as your hand passes over
-          tipAt(me, e.k === 'drop' ? `Còn ${e.hand + 1} viên · rải vào ô sáng` : e.k === 'pick' ? 'Bốc ô sáng rải tiếp' : 'Đập! (bấm ô đỏ)');
-        }
+        steerHand(hand, p.x, TOP + 0.3 + lift, p.z, e.k === 'pick' ? (k > 0.5 ? 1 : 0) : e.hand ? 1 : 0, dt);
+        square(e.i, e.k === 'eat' ? 0xeb4b3d : e.k === 'end' ? 0xffffff : 0xffd54a);
+        if (e.k !== 'end') { count.visible = true; count.position.set(hand.position.x, hand.position.y + 0.9, hand.position.z); count.set(e.k === 'eat' ? `+${e.v}` : `${e.hand}`); }
+        if (e.k === 'eat' && k > 0.7 && !e.slam) { e.slam = true; ctx.shake.k = 0.8; run.gain += e.v; }
+        if (k >= 1) { show(e.s); steps.shift(); stepT = 0; run.n++; if (!steps.length) { if (run.gain) ctx.tell(`${who(run.yours)} ăn được ${run.gain}!`, p.x, p.z); last = run.yours ? '' : run.gain ? `Đội kia ăn ${run.gain}. ` : 'Đội kia chưa ăn được. '; } }
+      }
+      if (hand !== foe) steerHand(foe, foe.rest.x, foe.rest.y, foe.rest.z, 0, dt);
+      if (hand !== me) myHandFollows(ctx, dt, 0.5, 0);
+      const choose = !hand && pit >= 0;
+      if (!hand && ctx.mine()) for (const i of OAQ.PITS[myTeam]) if (shown.c[i]) square(i, i === pit ? 0xffd54a : 0xffffff, i === pit ? 0.9 : 0.75);
+      for (const w of WAYS) {
+        w.m.visible = choose; if (!choose) continue; const l = wayAt(ctx, w); w.m.position.set(l.x + l.right * Math.sin(ctx.t * 4) * 0.06, TOP + 0.02, l.z); w.m.rotation.y = l.right > 0 ? 0 : Math.PI;
+        for (let n = 1; n <= Math.min(11, shown.c[pit]); n++) { const p = pitPos((pit + w.d * n + 12) % 12), q = OAQ.isQuan((pit + w.d * n + 12) % 12) ? Math.sign(p.x) * 0.45 : 0, end = n === shown.c[pit]; DOTS.add(p.x + q + w.d * 0.14, TOP + 0.4, p.z, w.color, 0.13); if (end) RINGS.add(p.x + q, TOP + 0.38, p.z, w.color, 0.6 + (w.d > 0 ? 0.08 : 0)); }
       }
     },
   };
-  function tipAt(h, text) { tip.visible = true; tip.position.set(h.position.x, h.position.y + 1.2, h.position.z); tip.set(text); }
 }
 
 // A cartoon hand with a sleeve: palm, four fingers that curl to grip, and a thumb. tip: where its fingertips are.
