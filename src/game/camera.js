@@ -53,15 +53,15 @@ export const SOLIDS = [ // id: its place in PROPS, for buildings
   ...PROPS.flatMap((P) => (P.kind === 'sign' ? [board(P, 1.7, 2.4)] : P.kind === 'build-plot' ? [board(P, 1.9, 2.2, 0, 4.2)] : P.rent ? [board(P, 1.3, 1.5, -bedSide(P) * 4.8, 7.3)] : [])),
   ...SPOTS.filter((s) => JOBS.includes(s.kind)).map((s) => { const [x, z] = signAt(s); return board({ x, z }, 1.4, 2.1); }),
   ...FLAGS.map((F) => board(F, 0.6, 2.5, 0.6)), // the cloth on its pole (render/drift3d.js festival)
-  ...GARLANDS.flatMap(([x, z, rot, long, h]) => [board({ x, z, rot }, long / 2, h - 0.5), ...[-1, 1].map((s) => { const [px, pz] = local({ x, z, rot }, s * long / 2, 0); return { x: px, z: pz, r: 0.12, y0: 0, y1: h }; })]), // the little flags and what they hang from
+  ...GARLANDS.flatMap(([x, z, rot, long, h]) => [{ ...board({ x, z, rot }, long / 2, h - 0.5), thin: true }, ...[-1, 1].map((s) => { const [px, pz] = local({ x, z, rot }, s * long / 2, 0); return { x: px, z: pz, r: 0.12, y0: 0, y1: h }; })]), // a line of little flags, mostly air, and what it hangs from
   ...PROPS.filter((P) => UPRIGHT[P.kind]).flatMap((P) => upright(P.kind, P.x, P.z)),
   ...PROPS.filter((P) => P.kind === 'house').flatMap((P) => YARD.flatMap(([kind, x, z, s]) => upright(kind, ...local(P, x, z).slice(0, 2), s))),
   ...NATURE.filter((n) => UPRIGHT[n.kind]).flatMap((n) => upright(n.kind, n.x, n.z, n.scale)),
   ...TREES.filter((t) => t.kind === 'dua').flatMap((t) => [[0.3, 0, 2], [0.3, 2, 4], [0.3, 4, 6.1], [2.3, 6.1, 8.6]].map(([r, y0, y1]) => ({ ...trunkAt(t, (y0 + y1) / 2 * t.k), r: y1 > 7 ? r * t.k : r, y0: y0 * t.k, y1: y1 * t.k }))), // a coconut palm leans: length by length
 ];
 // Thin things (porch posts, areca trunks, poles): you stay visible past them, so they are a reason to look elsewhere, never a wall.
-const POSTS = { house: [[-3.2, -1, 1, 3.2], 3.3], home: [[-3.2, -1, 1, 3.2], 3.3], dinh: [[-5.8, -3.48, -1.16, 1.16, 3.48, 5.8], 4.4], school: [[-5.9, -2.9, 0, 2.9, 5.9], 3.6], stage: [[-3.3, 3.3], 2.3, 4.2] };
-const posts = (P, id) => { const [xs, z, y1 = 3.2] = POSTS[P.kind] || [[]]; return xs.map((x) => ({ x: local(P, x, z)[0], z: local(P, x, z)[1], r: 0.14, y0: 0, y1, id })); }, known = (S) => { S.id ??= -1; S.thin = !S.h && S.r < 0.2; };
+const POSTS = { house: [[-3.2, -1, 1, 3.2], 3.3], home: [[-3.2, -1, 1, 3.2], 3.3], dinh: [[-5.8, -3.48, -1.16, 1.16, 3.48, 5.8], 4.4], school: [[-5.9, -2.9, 0, 2.9, 5.9], 3.6], stage: [[-3.3, 3.3], 2.3, 4.2], stall: [[-1.4, 1.4], [-0.9, 0.9], 2.1] };
+const posts = (P, id) => { const [xs, z, y1 = 3.2] = POSTS[P.kind] || [[]]; return xs.flatMap((x) => [z].flat().map((oz) => { const [px, pz] = local(P, x, oz); return { x: px, z: pz, r: 0.14, y0: 0, y1, id }; })); }, known = (S) => { S.id ??= -1; S.thin ??= !S.h && S.r < 0.2; };
 SOLIDS.push(...PROPS.flatMap(posts)); SOLIDS.forEach(known);
 // Your own house stands (village.js settle): the camera minds it like the others, and the board on the bare plot is gone.
 export function raise(P) { const id = PROPS.indexOf(P), mine = [...built(P, id), ...posts(P, id)]; mine.forEach(known); for (let i = SOLIDS.length; i--;) if (SOLIDS[i].small && Math.hypot(SOLIDS[i].x - P.x, SOLIDS[i].z - P.z) < 5) SOLIDS.splice(i, 1); SOLIDS.push(...mine); }
@@ -119,8 +119,8 @@ export function cost(list, p, yaw, tilt, d, base, best = rest(p), post = 1) { //
   for (const [y, w] of BODY) { const o = { x: p.x + side.x * w, y: p.y + y, z: p.z + side.z * w }; let solid = false; for (const S of list) if (!(S.thin ? crossed > 2 : solid) && between(S, o, c, S.thin ? 0.2 : 0.12)) { if (S.thin) crossed++; else solid = true; } if (solid) hidden++; }
   if (list.some((S) => !S.thin && inside(S, c, VIEW.near))) hidden += 3; // the lens itself is in something, or scrapes along it
   if (hidden) return 9 + hidden + Math.abs(yaw - base) * 0.1 + d * 0.03; // nothing is clear: the least bad, rather close
-  let full = 0; // how much of the picture is taken by things nearer than you
-  for (const [a, b] of RAYS) { const r = through(yaw, tilt, a, b); const flat = r.x * r.x + r.z * r.z; let t = Infinity; for (const S of list) { const side = r.x * (S.z - c.z) - r.z * (S.x - c.x); if (side * side > S.r * S.r * flat) continue; t = Math.min(t, hit(S, c, r, 0)); if (t < 4) break; } if (t < d - 0.8) full += (b < 0 ? 0.6 : 1) * (t < 4 ? 4 : 1); } // right under the lens is worst
+  let full = 0; // how much of the picture is taken by things nearer than you; a sign, a flag or a villager only when right before the lens
+  for (const [a, b] of RAYS) { const r = through(yaw, tilt, a, b); const flat = r.x * r.x + r.z * r.z; let t = Infinity; for (const S of list) { const side = r.x * (S.z - c.z) - r.z * (S.x - c.x); if (side * side > S.r * S.r * flat) continue; const h = hit(S, c, r, 0); if (h < (S.small ? 4 : t)) t = Math.min(t, h); if (t < 4) break; } if (t < d - 0.8) full += (b < 0 ? 0.6 : 1) * (t < 4 ? 4 : 1); } // right under the lens is worst
   let trunk = 0; // a trunk right by the lens looks like a wall (it counts by how wide it looks), worst in the middle of the picture
   for (const S of list) if (S.thin && c.y < S.y1) { const x = S.x - c.x, z = S.z - c.z, n = Math.hypot(x, z), mid = (x * Math.sin(yaw) + z * Math.cos(yaw)) / n; if (n < 4.5 && mid > 0.6) trunk += Math.min(2, 2.4 / n - 0.53) * (mid > 0.88 ? 1.3 : 0.6); }
   return trunk + full * 0.4 + crossed * post + Math.abs(yaw - base) * 0.95 + Math.abs(tilt - best) * 0.9 + (1 - d / VIEW.d) * 0.9;

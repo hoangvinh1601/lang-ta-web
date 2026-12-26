@@ -1,17 +1,17 @@
 // Walks round every house with the camera on three sides, and stands before every other thing (stalls, signs, posts,
-// fences) with it at your back. Two questions: how much of the window is filled by what stands nearer than you do (a
+// fences, villagers) with it at your back. Two questions: how much of the window is filled by what stands nearer than you do (a
 // roof, a wall, leaves), and how much of you does it hide? The picture tour looks hard at a few chosen spots; this looks
 // quickly at hundreds, because players do not stay on the chosen ones.
 //   node tests/visual/scan.mjs <out dir> [part/of]        exit 1 when one spot is over budget.json "front" or "hidden"
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { serve, launch, open } from './browser.mjs';
 import { HOUSES } from '../../src/game/jobs.js';
-import { PROPS, WALLED, COLLIDERS, stepPlayer, groundY } from '../../src/game/village.js';
+import { PROPS, NPCS, WALLED, COLLIDERS, stepPlayer, groundY } from '../../src/game/village.js';
 
 const out = process.argv[2], [part, of] = (process.argv[3] || '0/1').split('/').map(Number), { front: MOST, hidden: GONE, around, garden, garden_front: CLOSE } = JSON.parse(readFileSync(new URL('budget.json', import.meta.url)));
 mkdirSync(out, { recursive: true });
 // around: places in a house's own frame where a player can stand: along the hedge outside it, on the porch, in the yard. garden: between the wall, the hedge and the bananas, where a jump takes you and the wall is a metre away.
-const spots = HOUSES.flatMap((h) => [...around, ...garden].flatMap(([a, b], i) => { const c = Math.cos(h.rot), s = Math.sin(h.rot), x = a * c + b * s, z = b * c - a * s; return [-90, 0, 90].map((turn) => [h.x + x, h.z + z, (Math.atan2(x, z) * 180 / Math.PI + 360 + turn) % 360, i < around.length ? MOST : CLOSE]); })).concat(PROPS.filter((p) => p.r && !WALLED[p.kind]).flatMap((p) => [0, 90, 180, 270].map((a) => [p.x + Math.sin(a * Math.PI / 180) * (p.r + 1.3), p.z + Math.cos(a * Math.PI / 180) * (p.r + 1.3), a]))
+const spots = HOUSES.flatMap((h) => [...around, ...garden].flatMap(([a, b], i) => { const c = Math.cos(h.rot), s = Math.sin(h.rot), x = a * c + b * s, z = b * c - a * s; return [-90, 0, 90].map((turn) => [h.x + x, h.z + z, (Math.atan2(x, z) * 180 / Math.PI + 360 + turn) % 360, i < around.length ? MOST : CLOSE]); })).concat([...PROPS.filter((p) => p.r && !WALLED[p.kind]), ...NPCS.filter((n) => n.move.type === 'still').map((n) => ({ ...n.move, r: 0.4 }))].flatMap((p) => [0, 90, 180, 270].map((a) => [p.x + Math.sin(a * Math.PI / 180) * (p.r + 1.3), p.z + Math.cos(a * Math.PI / 180) * (p.r + 1.3), a]))
   .filter(([x, z]) => { const q = stepPlayer({ x, z, face: 0 }, 0, 0, 0.01, 0).p; return !q.swim && Math.hypot(q.x - x, q.z - z) < 0.05 && COLLIDERS.every((c) => Math.hypot(c.x - x, c.z - z) > c.r + 0.9); })).filter((_, i) => i % of === part);
 const site = await serve(), browser = await launch();
 const { page, errors } = await open(browser, `${site.url}?at=0,41`, { width: 480, height: 270, saved: { 'langta.guard': '{"level":3}', 'langta.avatar': '{"name":"Bạn"}' } });
