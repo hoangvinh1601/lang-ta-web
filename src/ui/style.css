@@ -174,6 +174,7 @@ kbd { font: inherit; } .touch kbd { display: none !important; }
 .tug-mini .knot { position: relative; height: 34px; background: #e8d6b0; border: 2px solid var(--ink); border-radius: 8px; margin: 8px 0; overflow: hidden; }
 .tug-mini .knot i { position: absolute; top: 0; bottom: 0; background: #3fae4f; } .tug-mini .knot b { position: absolute; top: 0; bottom: 0; width: 12px; margin-left: -6px; box-sizing: border-box; background: #fff; border: 3px solid var(--ink); }
 @media (max-width: 700px) { .tug { place-items: center; } }
+@media (max-height: 640px) and (max-width: 559px) { .tug-mini :is(.m3, .mb) button { min-height: 0; height: 37px; } } /* the smallest phone: the pieces under the wall stay in sight */
 @media (max-height: 640px) and (min-width: 560px) { /* a low window: words on the left, the pieces beside them, nothing to scroll while the clock runs */
   .tug-mini:not([hidden]) { width: 540px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; column-gap: 12px; }
   .tug-mini > .m3, .tug-mini > .mb, .tug-mini > .knot { grid-column: 2; grid-row: 1 / span 8; }

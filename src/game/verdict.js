@@ -6,7 +6,7 @@ const name = (t) => `đội ${TEAMS[t].name}`, both = (f) => `${TEAMS[1].name} $
 
 export function verdict(s) {
   const S = s.s || {}, W = s.winner;
-  if (s.game === 'keo-co') { const m = Math.abs(S.rope); return (m >= TUG.WIN - 0.001 ? `Dải đỏ qua vạch ${TUG.WIN} m về phía ${name(W)}.` : W ? `Hết giờ, dây lệch ${m.toFixed(1).replace('.', ',')} m về phía ${name(W)}.` : 'Hết giờ, dây còn ở giữa.') + ' Điểm mỗi người là nhịp chuẩn và mini game.'; }
+  if (s.game === 'keo-co') { const m = Math.abs(S.rope); return (m >= TUG.WIN - 0.001 ? `Dải đỏ qua vạch ${TUG.WIN} m về phía ${name(W)}.` : W ? `Hết giờ, dây lệch ${m.toFixed(1).replace('.', ',')} m về phía ${name(W)}.` : 'Hết giờ, dây còn ở giữa.') + ` Mỗi nhịp trúng ô xanh 1 điểm${Object.values(S.p || {}).some((x) => x.last) ? ', mini game 3 điểm' : ''}.`; }
   if (s.game === 'nem-con') return `Ném trúng vòng: ${both((t) => S.throws.filter((x) => x.team === t && x.hit).length)}.`;
   if (s.game === 'nhay-day') { const left = (t) => s.players.filter((p) => p.team === t && !S.out[p.id]).length; return left(1) && left(2) ? `Hết giờ, còn người nhảy: ${both(left)}.` : W ? `Sau ${S.jumps} vòng chỉ còn ${name(W)} chưa vướng dây.` : 'Hai đội vướng dây cùng một vòng.'; }
   if (s.game === 'o-an-quan') return `${both((t) => S.score[t])}, tính cả sỏi còn trên hàng của mình.`;

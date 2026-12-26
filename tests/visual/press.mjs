@@ -11,6 +11,7 @@ const check = (name, how, f) => { if (name.includes(only)) checks.push([name, ho
 const is = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: ${JSON.stringify(got)}, phải là ${JSON.stringify(want)}`); };
 const LEM = NPCS.find((n) => n.game === 'caro'), NAM = NPCS.find((n) => n.id === 'ba-nam'), SHOP = NPCS.find((n) => n.shop);
 const at = (id) => { const s = SPOTS.find((x) => x.id === id); return [s.x, s.z]; };
+const SECOND = { 'langta.keo-co': '1' }; // Kéo co after the first match, which waits for the player and has no mini games
 const PLOT = PROPS.find((p) => p.kind === 'build-plot');
 
 // how: { life, where: [x, z], query, before }. The player stands in the village, with a character of their own.
@@ -160,10 +161,10 @@ check('thắng ném còn: thưởng đúng một lần', { life: {} }, async (g)
   is(await g.text('#result h3'), 'Đội bạn thắng!', 'kết quả'); const xu = (await g.life()).xu; await g.run(2); const goal = (await g.life()).daily.kinds.includes('game') ? 5 : 0;
   is([xu, (await g.life()).xu], [15 + goal, 15 + goal], 'xu'); await g.press('#home-btn'); is(await g.screen(), 'village', 'màn');
 });
-for (const size of [[390, 844], [844, 390]]) check(`kéo co trên điện thoại ${size[0]}x${size[1]}: thấy đủ nút`, { size }, async (g) => {
+for (const size of [[390, 844], [844, 390]]) check(`kéo co trên điện thoại ${size[0]}x${size[1]}: thấy đủ nút`, { size, saved: SECOND }, async (g) => {
   for (const kind of ['ghep', 'xep', 'nut']) {
     await g.page.evaluate(async (kind) => { const { TUG } = await import('/src/game/tug.js'); TUG.MINIS.splice(0, 9, kind); }, kind);
-    await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Kéo co")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.page.waitForSelector('#howto button'); await g.page.waitForTimeout(400); await g.press('#howto button');
+    await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Kéo co")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.page.waitForSelector('#howto .big'); await g.page.waitForTimeout(400); await g.press('#howto .big');
     await g.fits('.tug-row button'); for (let i = 0; i < 60 && !(await g.box('.tug-mini button')); i++) await g.run(0.5);
     await g.run(0.2); await g.fits('.tug-mini button'); await g.fits('.tug-row button'); await g.press('#quit'); await g.run(0.5);
   }
@@ -239,7 +240,7 @@ for (const [name, size] of [['cầm dọc', [390, 844]], ['cầm ngang', [844, 3
   if (wrong.length) throw new Error(wrong.join('; '));
 });
 // ---------- buttons a finger can hit, and see ----------
-for (const size of [[390, 844], [320, 568], [844, 390], [667, 375], [1280, 600]]) check(`màn ${size[0]}x${size[1]}: nút nào cũng đủ cao và ôm hết chữ, nút chính luôn trong màn mà không phải cuộn, không che lời nói`, { life: { bag: { 'banh-bo': 1 } }, size, touch: true }, async (g) => {
+for (const size of [[390, 844], [320, 568], [844, 390], [667, 375], [1280, 600]]) check(`màn ${size[0]}x${size[1]}: nút nào cũng đủ cao và ôm hết chữ, nút chính luôn trong màn mà không phải cuộn, không che lời nói`, { saved: SECOND, life: { bag: { 'banh-bo': 1 } }, size, touch: true }, async (g) => {
   const wrong = [], look = async (where, ...main) => {
     await g.run(0.1); const { low, wide, out } = await g.page.evaluate((main) => {
       const seen = (e) => { const r = e.getBoundingClientRect(); if (!r.width) return null; const x = r.left + r.width / 2, hit = (y) => { const h = document.elementFromPoint(x, y); return h === e || e.contains(h); }; return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && hit(r.top + 6) && hit(r.bottom - 6); };
@@ -258,8 +259,8 @@ for (const size of [[390, 844], [320, 568], [844, 390], [667, 375], [1280, 600]]
     await tap(`#game-cards button:nth-child(${i + 1})`); await look(`cách chơi ${i}`, '#modes button'); await g.press('#modes button:not(.ghost) >> nth=-1'); await look(`chọn ${i}`, '#vs-bot'); if (i < n - 1) { await g.press('#setup .back'); await g.press('#home .back'); await g.press('#menu-btn'); }
   }
   await g.press('#setup .back'); await g.press('#home .back'); await g.press('#menu-btn'); await tap('#game-cards button:has-text("Kéo co")'); await g.press('#modes button:not(.ghost) >> nth=-1'); await tap('[data-name="teamSize"] button:has-text("4")'); await g.press('#vs-bot');
-  await g.until(() => !document.querySelector('#howto').hidden); await look('hướng dẫn', '#howto button'); await g.press('#howto button');
-  for (let i = 0; i < 120 && !(await g.shown('#result')); i++) await g.run(2); await look('kết quả 4 chọi 4', '#again', '#home-btn');
+  await g.until(() => !document.querySelector('#howto').hidden); await look('hướng dẫn', '#howto .big'); await g.press('#howto .big');
+  for (let i = 0; i < 120 && !(await g.shown('#result')); i++) { if (await g.box('.tug-mini button')) await g.page.locator('.tug-mini button').first().click({ force: true }); await g.run(2); } // the card waits for a first touch await look('kết quả 4 chọi 4', '#again', '#home-btn');
   if (wrong.length) throw new Error(wrong.join(' | '));
 });
 check('chơi một mình một bên thì không hỏi ai hưởng điểm', {}, async (g) => {
@@ -279,7 +280,7 @@ check('ô ăn quan 3D: hàng mình hết sỏi thì bàn có 5 viên mới và c
     R.initial = () => ({ c: [0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], big: { 0: 1, 6: 1 }, score: { 1: 20, 2: 20 } }); R.ai = () => ({ pit: 9, dir: -1 }); });
   await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Ô ăn quan")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.until(() => document.querySelector('#turn').innerText); await g.run(1);
   const to = (x, z) => g.page.evaluate(async ([x, z]) => { __step(1, 1); const { scene, camera } = __drawn, v = camera.position.clone().set(x + 12, 1, z - 14).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, [x, z]), go = async (x, z) => { await g.page.mouse.move(...await to(x, z)); await g.run(0.4); };
-  const sow = async () => { await go(-3.07, 0.85); await g.page.mouse.down(); await g.page.mouse.up(); await g.run(0.3); await go(-4.95, 0); await go(-4.95, 0.1); }, turn = () => g.text('#turn'); // from the first square into the quan square on the left
+  const sow = async () => { await go(-3.07, 0.85); await g.page.mouse.down(); await g.page.mouse.up(); await g.run(0.3); await g.page.keyboard.press('ArrowLeft'); await g.run(0.3); }, turn = () => g.text('#turn'); // the first square, then the arrow to the left
   await sow(); is(/bạn/.test(await turn()), false, 'đã đi nước đầu'); await g.run(6); is(/bạn/.test(await turn()), true, 'tới lượt mình'); await sow(); is(/bạn/.test(await turn()), false, 'đi được bằng sỏi mới');
 });
 // a second window of the same browser, open on the same page

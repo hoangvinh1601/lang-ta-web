@@ -67,7 +67,7 @@ export function tugAct(g, p, move) {
   if (s.ready > 0) { if (g.config.first && q >= 0.6 && !p.bot) s.ready--; return me.hit; } // still finding the beat
   s.F[p.team] += q * (me.role === 'keo' ? 1.25 : 1) * (me.buff > 0 && me.role === 'keo' ? 1.6 : 1);
   if (tires) me.stam = Math.max(0, me.stam - (q >= 0.6 ? 0.12 : 0.16));
-  if (q >= 1) p.points += 1;
+  if (q >= 0.6) p.points += 1; // every press in the green
   return me.hit;
 }
 
