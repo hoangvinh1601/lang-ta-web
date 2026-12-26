@@ -2,7 +2,7 @@
 export const BOATS = [{ x: 41, z: 33, len: 34, r: 1.1, speed: 1.1, from: 8, hull: 'thuyen-1', look: { body: 'nu', outfit: 'ba-ba', shirt: 0xb5478a, hat: 'la' } }, { x: 41, z: -37, len: 38, r: 1.1, speed: 0.9, from: 50, hull: 'thuyen-2', look: { outfit: 'ba-ba', shirt: 0x2f6f9e, pants: 0x2b2b2b, hat: 'la' } }];
 export const DUCKS = { x: 39.7, z: 9, len: 7, r: 0.55, speed: 0.42, n: 6, gap: 0.62 };
 export const EGRETS = { x: 14, z: 2, r: 46, h: 13, speed: 4.6, n: 7 };
-export const FLAGS = [-1, 1].flatMap((s) => [-1, 1].map((e) => [41 + s * 4.5, 2.2 * e])); // poles at the four corners of the bridge
+export const FLAGS = [-1, 1].flatMap((s) => [-1, 1].map((e) => [41 + s * 4.5, 2.2 * e])).map(([x, z], i) => ({ x, z, rot: (z > 0 ? -1 : 1) * Math.PI / 2 + (i - 1.5) * 0.12 })); // poles at the four corners of the bridge, the cloth blown out from it, never over who walks on it
 
 // Kites over the paddies, each on a line held from (x, z); wheels of coloured paper on sticks, five to a stand.
 export const KITES = [{ x: -31.5, z: -16, dx: -9, dz: -12, y: 9.5, color: 0 }, { x: -30.5, z: 6, dx: -13, dz: -5, y: 11, color: 1 }, { x: -29, z: 28.5, dx: -12, dz: -9, y: 8, color: 2 }];

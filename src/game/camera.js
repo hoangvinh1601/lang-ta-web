@@ -3,7 +3,8 @@
 // How it stays calm: it looks half a second ahead of your steps, moves on soft springs, stays with an angle that works,
 // and gives way at once when you turn the view by hand. Your walking direction is not its business (ui/input.js).
 // Pure numbers, tested without a screen; the Godot build reads SOLIDS from village.json and does the same sums.
-import { PROPS, NATURE, TREES, trunkAt, WALLED, bedSide, SPOTS } from './village.js';
+import { PROPS, NATURE, TREES, trunkAt, WALLED, bedSide, SPOTS, GARLANDS } from './village.js';
+import { FLAGS } from './drift.js';
 
 export const VIEW = { d: 8.4, tilt: 0.6, eye: 1.3, fov: 50, near: 0.45 }; // metres back, looking down 34°, height of the look-at point, lens, how close to a solid
 export const ROOM = { d: 7, tilt: 0.68 };                                 // in a room (game/door.js): from above, over the walls on your side
@@ -51,14 +52,16 @@ export const SOLIDS = [ // id: its place in PROPS, for buildings
   ...PROPS.flatMap(built),
   ...PROPS.flatMap((P) => (P.kind === 'sign' ? [board(P, 1.7, 2.4)] : P.kind === 'build-plot' ? [board(P, 1.9, 2.2, 0, 4.2)] : P.rent ? [board(P, 1.3, 1.5, -bedSide(P) * 4.8, 7.3)] : [])),
   ...SPOTS.filter((s) => JOBS.includes(s.kind)).map((s) => { const [x, z] = signAt(s); return board({ x, z }, 1.4, 2.1); }),
+  ...FLAGS.map((F) => board(F, 0.6, 2.5, 0.6)), // the cloth on its pole (render/drift3d.js festival)
+  ...GARLANDS.flatMap(([x, z, rot, long, h]) => [board({ x, z, rot }, long / 2, h - 0.5), ...[-1, 1].map((s) => { const [px, pz] = local({ x, z, rot }, s * long / 2, 0); return { x: px, z: pz, r: 0.12, y0: 0, y1: h }; })]), // the little flags and what they hang from
   ...PROPS.filter((P) => UPRIGHT[P.kind]).flatMap((P) => upright(P.kind, P.x, P.z)),
   ...PROPS.filter((P) => P.kind === 'house').flatMap((P) => YARD.flatMap(([kind, x, z, s]) => upright(kind, ...local(P, x, z).slice(0, 2), s))),
   ...NATURE.filter((n) => UPRIGHT[n.kind]).flatMap((n) => upright(n.kind, n.x, n.z, n.scale)),
   ...TREES.filter((t) => t.kind === 'dua').flatMap((t) => [[0.3, 0, 2], [0.3, 2, 4], [0.3, 4, 6.1], [2.3, 6.1, 8.6]].map(([r, y0, y1]) => ({ ...trunkAt(t, (y0 + y1) / 2 * t.k), r: y1 > 7 ? r * t.k : r, y0: y0 * t.k, y1: y1 * t.k }))), // a coconut palm leans: length by length
 ];
 // Thin things (porch posts, areca trunks, poles): you stay visible past them, so they are a reason to look elsewhere, never a wall.
-const POSTS = { house: [[-3.2, -1, 1, 3.2], 3.3], home: [[-3.2, -1, 1, 3.2], 3.3], dinh: [[-5.8, -3.48, -1.16, 1.16, 3.48, 5.8], 4.4], school: [[-5.9, -2.9, 0, 2.9, 5.9], 3.6] };
-const posts = (P, id) => { const [xs, z] = POSTS[P.kind] || [[]]; return xs.map((x) => ({ x: local(P, x, z)[0], z: local(P, x, z)[1], r: 0.14, y0: 0, y1: 3.2, id })); }, known = (S) => { S.id ??= -1; S.thin = !S.h && S.r < 0.2; };
+const POSTS = { house: [[-3.2, -1, 1, 3.2], 3.3], home: [[-3.2, -1, 1, 3.2], 3.3], dinh: [[-5.8, -3.48, -1.16, 1.16, 3.48, 5.8], 4.4], school: [[-5.9, -2.9, 0, 2.9, 5.9], 3.6], stage: [[-3.3, 3.3], 2.3, 4.2] };
+const posts = (P, id) => { const [xs, z, y1 = 3.2] = POSTS[P.kind] || [[]]; return xs.map((x) => ({ x: local(P, x, z)[0], z: local(P, x, z)[1], r: 0.14, y0: 0, y1, id })); }, known = (S) => { S.id ??= -1; S.thin = !S.h && S.r < 0.2; };
 SOLIDS.push(...PROPS.flatMap(posts)); SOLIDS.forEach(known);
 // Your own house stands (village.js settle): the camera minds it like the others, and the board on the bare plot is gone.
 export function raise(P) { const id = PROPS.indexOf(P), mine = [...built(P, id), ...posts(P, id)]; mine.forEach(known); for (let i = SOLIDS.length; i--;) if (SOLIDS[i].small && Math.hypot(SOLIDS[i].x - P.x, SOLIDS[i].z - P.z) < 5) SOLIDS.splice(i, 1); SOLIDS.push(...mine); }
@@ -90,10 +93,12 @@ const between = (S, a, b, m) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - 
 const inside = (S, c, m) => (S.h ? S.h.every(([x, y, z, k]) => x * c.x + y * c.y + z * c.z - k < m) : Math.hypot(c.x - S.x, c.z - S.z) < S.r + m && c.y > S.y0 - m && c.y < S.y1 + m);
 const BODY = [[1.75, 0], [0.95, 0.38], [0.95, -0.38], [0.2, 0]]; // what must be seen of you: [height, to the side] of hat, both arms, feet
 const spot = (p, yaw, tilt, d) => ({ x: p.x - Math.sin(yaw) * Math.cos(tilt) * d, y: p.y + VIEW.eye + Math.sin(tilt) * d, z: p.z - Math.cos(yaw) * Math.cos(tilt) * d });
-const within = (p, room) => (room ? [] : SOLIDS.filter((S) => (S.x - p.x) ** 2 + (S.z - p.z) ** 2 < (VIEW.d + S.r + 2) ** 2)); // near enough to matter; in a room there is nothing but the room
+const within = (p) => SOLIDS.filter((S) => (S.x - p.x) ** 2 + (S.z - p.z) ** 2 < (VIEW.d + S.r + 2) ** 2); // near enough to matter
 // Of a clump you stand among only its heart is a wall, as far as you are from it: the camera stays on your side of it.
 const among = (list, p) => list.map((S) => { if (!S.y1 || S.thin || p.y + 1 < S.y0 || p.y + 1 > S.y1) return S; const n = Math.hypot(S.x - p.x, S.z - p.z); return n < S.r + 0.1 ? { ...S, r: Math.max(0.1, n - 0.3) } : S; });
-const nearBy = (p, room) => among(within(p, room), p);
+// A villager who stands there, from the chest to the hat: what hides you when they are right behind you or right before the lens.
+const body = (q) => ({ x: q.x, z: q.z, r: 0.6, y0: q.y + 0.9, y1: q.y + 1.95, small: true });
+const nearBy = (p, room) => (room ? [] : among(within(p), p)); // in a room there is nothing but the room
 // In a doorway you are seen through it, though the camera's simple house has none: it takes you as standing just in front.
 const doorway = (p) => { for (const P of PROPS) { const W = WALLED[P.kind]; if (!W || Math.abs(p.x - P.x) > 7 || Math.abs(p.z - P.z) > 7) continue; const c = Math.cos(P.rot || 0), s = Math.sin(P.rot || 0), dx = p.x - P.x, dz = p.z - P.z, z = dx * s + dz * c, over = W.d / 2 + 0.32 - z; if (over > 0 && over < W.d && Math.abs(dx * c - dz * s) < W.door / 2 + 0.3) return { x: p.x + s * over, y: p.y, z: p.z + c * over }; } return p; };
 
@@ -145,12 +150,12 @@ function spring(s, k, to, time, top, dt) {
 // One step of the camera. c keeps its own state between calls; p: the player's feet {x, y, z}, speed {x, z} and, climbing, y; yaw: the
 // direction you chose; held: seconds since you last turned the view by hand. Afterwards c holds the camera's place (x, y, z),
 // what it looks at (tx, ty, tz) and its real direction (yaw). room: the building whose room you are in, if any; coming in or
-// out it starts afresh, in the dark. cast: those who perform with you, where their feet are; wide: the window's width by its height.
-export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null, cast = null, wide = 1.78 } = {}) {
+// out it starts afresh, in the dark. people: who stands still about you, cast: who performs with you, where their feet are; wide: the window's width by its height.
+export function follow(c, p, yaw, dt, { vel = { x: 0, z: 0 }, held = 9, room = null, people = [], cast = null, wide = 1.78 } = {}) {
   const first = c.d === undefined || c.room !== room; c.room = room;
   if (first) Object.assign(c, { x: undefined, last: undefined, offV: 0, tiltV: 0, dV: 0, rush: 0, look: undefined, off: 0, tilt: VIEW.tilt, d: VIEW.d, real: VIEW.d, aim: [0, room ? ROOM.tilt : rest(doorway(p)), VIEW.d], score: 0, like: rest(doorway(p)), moved: false, since: 0, sweep: 0, best: null, up: p.y, side: 0, sideFor: 9 });
   c.up += (p.y - c.up) * Math.min(1, dt * 8); // a step up onto a floor is not a jump
-  const here = { x: p.x, y: c.up, z: p.z }, at = c.at = c.room ? here : doorway(here), all = within(at, c.room), list = among(all, at); c.look ??= VIEW.tilt;
+  const here = { x: p.x, y: c.up, z: p.z }, at = c.at = c.room ? here : doorway(here), all = c.room ? [] : within(at).concat(people.map(body)), list = among(all, at); c.look ??= VIEW.tilt;
   if (c.room) { c.aim = [0, ROOM.tilt, ROOM.d]; c.best = null; c.sweep = 0; c.score = 0; } else {
     // where you will be in 0.6 and 1.2 seconds; standing still, where you would get to by setting off. Not through a wall.
     const go = Math.hypot(vel.x, vel.y || 0, vel.z) > 0.5 ? vel : { x: Math.sin(yaw) * 1.6, z: Math.cos(yaw) * 1.6 }, chest = { x: at.x, y: at.y + 1, z: at.z };

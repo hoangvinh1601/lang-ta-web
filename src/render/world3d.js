@@ -223,7 +223,7 @@ export function buildWorld(scene) {
       bits.push([band(() => 0, (q) => wide(q, s)), WATER.edge], [band((q) => wide(q, s), (q) => wide(q, s) + 0.09), WATER.foam]); }
       big.add(flat(bits, 0.075), place(p.x, 0, z)); }
   }
-  const cloth = festival(); FLAGS.forEach(([x, z], i) => big.add(cloth, place(x, 0, z, (z > 0 ? -1 : 1) * Math.PI / 2 + (i - 1.5) * 0.12))); // blown out from the bridge, never over who walks on it
+  const cloth = festival(); for (const F of FLAGS) big.add(cloth, place(F.x, 0, F.z, F.rot));
   function pond(P, r, bank) {
     const w = new THREE.Mesh(new THREE.CircleGeometry(r, 40), waterMat(3, [0.01, 0.006])), g = ripples(r); w.rotation.x = -Math.PI / 2; w.position.set(P.x, 0.06, P.z); g.position.set(P.x, 0.01, P.z); scene.add(w, g);
     big.add(flat([[disc(0, 0, r + bank, 40), SAND]], 0.03), place(P.x, 0, P.z));
