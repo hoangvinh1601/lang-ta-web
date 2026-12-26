@@ -134,6 +134,8 @@ export function createVillageView(place) {
       if (!does) g.userData.anim?.(t, busy);
     }
   }
+  // Who stands still near (x, z): the camera finds a place where none of them is before you. Walking past people turns nothing.
+  const standing = (x, z) => NPCS.filter((n) => !isMoving(n, now)).map((n) => npcs.get(n.id)).filter((g) => g.visible && Math.hypot(g.position.x - x, g.position.z - z) < VIEW.d + 2).map((g) => g.position);
   // The animals that go about by themselves. p: you {x, z, race, wet}; heard(kind, x, z): one of them speaks up
   function beasts(t, dt, p, heard) {
     drift.tick(t, dt, p, [22, 26, 40, 46][stage.level()]);
@@ -155,7 +157,7 @@ export function createVillageView(place) {
     if (!s.intro && open && stepDoor(door, s.player, pace || { x: 0, z: 0 }, dt)) goThrough(door.room, left);
     if (!room) { folk(t, s.player.x, s.player.z); beasts(t, dt, { x: s.player.x, z: s.player.z, race: s.player.sprint && s.moving, wet: s.player.swim || !!s.lift }, s.heard); trodden(s, t); }
     bursts.tick(dt);
-    for (const p of plots.values()) if (p.mark) { p.mark.rotation.y = t * 2; p.mark.position.y = 1.4 + Math.sin(t * 3) * 0.12; }
+    for (const p of plots.values()) if (p.mark) { p.mark.rotation.y = t * 2; p.mark.position.y = 1.4 + Math.sin(t * 3) * 0.12; p.mark.visible = p.mark.getWorldPosition(v).distanceTo(camera.position) > 2.5; } // right before the lens: in the way
     cam.face += angleDiff(s.player.face, cam.face) * Math.min(1, dt * 12); // turn smoothly
     // swimming sits low in the water, riding sits on the buffalo, climbing lifts you up the trunk
     use(s, dt); act(s, dt);
@@ -187,7 +189,7 @@ export function createVillageView(place) {
         camera.position.set(p.x + fx * 0.3, eyes, p.z + fz * 0.3); camera.lookAt(p.x + fx * 6, eyes - 0.25, p.z + fz * 6); show(p.x, p.z);
       } else {
         const sh = cam.shake > 0 ? (cam.shake -= dt, Math.sin(t * 60) * cam.shake * 0.6) : 0;
-        follow(eye, { x: p.x, y: Math.max(0, p.y), z: p.z }, cam.yaw, dt, { vel: pace, held: cam.held, room: door.room, wide: camera.aspect, cast: s.act && ACTS[s.act.kind].cast?.map((id) => npcs.get(id).position) }); // p.y: on a buffalo, up a tree
+        follow(eye, { x: p.x, y: Math.max(0, p.y), z: p.z }, cam.yaw, dt, { vel: pace, held: cam.held, room: door.room, people: s.moving && !s.act ? [] : standing(p.x, p.z), wide: camera.aspect, cast: s.act && ACTS[s.act.kind].cast?.map((id) => npcs.get(id).position) }); // p.y: on a buffalo, up a tree
         show(p.x, p.z); player.visible = !eye.close;
         camera.position.set(eye.x + sh, eye.y, eye.z); camera.lookAt(eye.tx, eye.ty, eye.tz);
       }
@@ -226,7 +228,7 @@ export function createVillageView(place) {
       stroll(p, dt, c = player) {
         const off = c.parent === here ? [x, z] : [0, 0], y = p.air ?? groundY(p.x, p.z); about = true; if (look.d === undefined) cam.face = p.face; cam.face += angleDiff(p.face, cam.face) * Math.min(1, dt * 12);
         c.position.set(p.x - off[0], y, p.z - off[1]); c.rotation.set(0, cam.face, 0); animateChibi(c, t, p.speed > 0.3, p.air != null ? 'jump' : null, p.speed);
-        follow(look, { x: p.x, y, z: p.z }, p.yaw, dt, { vel: p.vel, held: p.held, wide: eye.aspect }); eye.position.set(look.x - x, look.y, look.z - z); eye.lookAt(look.tx, look.ty, look.tz); c.visible = !look.close;
+        follow(look, { x: p.x, y, z: p.z }, p.yaw, dt, { vel: p.vel, held: p.held, people: p.speed > 0.3 ? [] : [...standing(p.x, p.z), ...crowd.standing()], wide: eye.aspect }); eye.position.set(look.x - x, look.y, look.z - z); eye.lookAt(look.tx, look.ty, look.tz); c.visible = !look.close;
       }, back() { look.d = undefined; },
       render: () => stage.render(eye), resize(w, h) { eye.aspect = w / h; eye.updateProjectionMatrix(); resize(w, h); },
       dispose() { giveBack(here); for (const o of yours) o.visible = true; if (inside) put(inside); stage.hang(); stage.redoShadows(); },

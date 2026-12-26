@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { follow, sees, hit, openWalls, crowded, BUILT, SOLIDS, VIEW, YARD } from '../src/game/camera.js';
 import { newDoor, stepDoor, facing } from '../src/game/door.js';
-import { PROPS, RADIUS, WALLED, groundY, insideOf, stepPlayer, behindHedge } from '../src/game/village.js';
+import { PROPS, RADIUS, WALLED, groundY, insideOf, stepPlayer, behindHedge, NPCS, SPOTS } from '../src/game/village.js';
+import { ACTS } from '../src/game/acts.js';
+import { FLAGS } from '../src/game/drift.js';
 
 const DT = 1 / 60, stand = (x, z) => { const p = stepPlayer({ x, z, face: 0 }, 0, 0, 0.01).p; return { x: p.x, y: groundY(p.x, p.z), z: p.z }; };
 const settle = (x, z, yaw) => { const at = stand(x, z), c = {}, room = insideOf(at.x, at.z); for (let i = 0; i < 40; i++) follow(c, at, yaw, 0.05, { room }); return { c, at }; };
@@ -45,6 +47,18 @@ test('anywhere in the village: in plain view and never closer than a room\'s wid
   let hidden = 0, close = 0;
   for (let i = 0; i < 700; i++) { const a = rnd() * 6.3, r = Math.sqrt(rnd()) * (RADIUS - 2), x = Math.cos(a) * r, z = Math.sin(a) * r; if (behindHedge(x, z)) continue; const { c, at } = settle(x, z, rnd() * 6.3); if (!sees(c, at)) hidden++; if (c.real < 2.5) close++; }
   assert.deepEqual([hidden, close], [0, 0]);
+});
+
+// A villager's back once filled the picture: the camera knew houses and trees, but not people (nor the flags of the bridge).
+test('standing or dancing among villagers, by a sign or a flag: nobody and nothing hides your face or your body, wherever you look', () => {
+  const still = NPCS.filter((n) => n.move.type === 'still').map((n) => ({ x: n.move.x, y: groundY(n.move.x, n.move.z), z: n.move.z })), bad = []; let n = 0;
+  const covers = (q, o, c) => { for (let k = 0; k <= 1; k += 0.01) if (Math.hypot(o.x + (c.x - o.x) * k - q.x, o.z + (c.z - o.z) * k - q.z) < 0.45 && Math.abs(o.y + (c.y - o.y) * k - q.y - 0.95) < 0.95) return true; return false; }; // counted out along the line, not by the camera's own sums
+  const look = (name, x, z, extra) => { const at = stand(x, z), people = still.filter((q) => Math.hypot(q.x - at.x, q.z - at.z) < 10); if (behindHedge(at.x, at.z) || insideOf(at.x, at.z)) return;
+    for (let a = 0; a < 6.2; a += 0.785) { const c = {}; for (let i = 0; i < 40; i++) follow(c, at, a, 0.05, { people, ...extra }); n++; const o = [1.6, 1].map((h) => ({ x: at.x, y: at.y + h, z: at.z })); if (o.some((p) => people.some((q) => covers(q, p, c))) || !sees(c, at)) bad.push(`${name} ${at.x.toFixed(1)},${at.z.toFixed(1)} yaw ${a.toFixed(1)}`); } };
+  for (const q of still) for (let b = 0; b < 6.2; b += 0.785) for (const far of [1.4, 2.6]) look('beside', q.x + Math.sin(b) * far, q.z + Math.cos(b) * far);
+  const cast = ACTS.dance.cast.map((id) => NPCS.find((q) => q.id === id).move).map((m) => ({ x: m.x, y: groundY(m.x, m.z), z: m.z })), stage = SPOTS.find((s) => s.kind === 'dance'); look('dancing', stage.x, stage.z, { cast });
+  for (const F of FLAGS) for (let b = 0; b < 6.2; b += 0.785) look('flag', F.x + Math.sin(b) * 1.6, F.z + Math.cos(b) * 1.6);
+  assert.ok(n > 1500 && bad.length <= n * 0.005, `${bad.length} of ${n}: ${bad.slice(0, 12).join('; ')}`);
 });
 
 test('walking anywhere: you stay in view, the picture turns softly and does not swing to and fro', () => {

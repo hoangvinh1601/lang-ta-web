@@ -40,6 +40,7 @@ export function createCrowd(scene, ids, { seats, drum }, look = [0, 0]) {
       const row = CHEERS.find((r) => r.on === 'visit'), f = fans.find((q) => !q.beats && t > (q.met || 0) && Math.hypot(q.c.position.x - x, q.c.position.z - z) < 1.9); if (!f) return null;
       f.met = t + 14; f.act = row.act; f.from = t; f.until = t + row.secs; return { text: row.say[Math.floor(Math.random() * row.say.length)], who: f.c };
     },
+    standing: () => fans.filter((f) => f.c.visible).map((f) => f.c.getWorldPosition(new THREE.Vector3())),
     place: (c) => c.getWorldPosition(at).setY(2.6), // where words over somebody go
   };
 }
