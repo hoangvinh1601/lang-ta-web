@@ -1,5 +1,5 @@
 // Presses the real buttons of the real page: talking, bag, market, house, settings, a match and its result, a room.
-//   node tests/visual/press.mjs [words of the checks to run]
+//   [PART=0/2] node tests/visual/press.mjs [words of the checks to run]
 // The clock is the test's own (browser.mjs), so waiting costs nothing and every run is the same.
 import { serve, launch, open, ownClock } from './browser.mjs';
 import { startServer } from '../../server/server.js';
@@ -313,14 +313,14 @@ check('trình duyệt chặn lưu dữ liệu: vẫn chơi được', { before: 
 const zoomed = () => { let by = 1.6; for (const k of ['innerWidth', 'innerHeight']) { const { get } = Object.getOwnPropertyDescriptor(window, k); Object.defineProperty(window, k, { get: () => Math.floor(get.call(window) / by) }); } window.__zoom = (n) => { by = n; }; };
 // The picture covers what it lies in, whole, with one pixel of ours for each one of the screen, and words over it know where it is.
 async function covers(g, where, what) {
-  let bad; for (let i = 0; i < 20 && (!bad || bad.length); i++) { await g.page.waitForTimeout(50); bad = await g.page.evaluate((where) => {
-    __step(2); const box = document.querySelector(where).getBoundingClientRect(), c = document.querySelector(`${where} canvas`), r = c.getBoundingClientRect(), page = document.documentElement, off = [];
+  let bad; for (let i = 0; i < 3 && (!bad || bad.length); i++) { bad = await g.page.evaluate(async (where) => {
+    await new Promise((seen) => { const o = new ResizeObserver(() => { o.disconnect(); seen(); }); o.observe(document.querySelector(where)); }); __step(2); const box = document.querySelector(where).getBoundingClientRect(), c = document.querySelector(`${where} canvas`), r = c.getBoundingClientRect(), page = document.documentElement, off = [];
     if (box.width < page.clientWidth || box.height < page.clientHeight) off.push(`khung ${box.width}x${box.height} trong trang ${page.clientWidth}x${page.clientHeight}`);
     if (r.left > box.left || r.top > box.top || r.right < box.right - 0.05 || r.bottom < box.bottom - 0.05 || r.right > box.right + 1 || r.bottom > box.bottom + 1) off.push(`hình ${r.width}x${r.height} trong khung ${box.width}x${box.height}`);
     if (Math.abs(c.width - box.width * devicePixelRatio) > 1 || Math.abs(c.height - box.height * devicePixelRatio) > 1) off.push(`vẽ ${c.width}x${c.height} điểm cho ${box.width * devicePixelRatio}x${box.height * devicePixelRatio}`);
     if (where === '#village-view') { const { x, z } = langta.s.player, p = langta.view.screenPos(x, 1, z), v = __drawn.camera.position.clone().set(x, 1, z).project(__drawn.camera); if (Math.hypot(p.x - (v.x + 1) / 2 * box.width, p.y - (1 - v.y) / 2 * box.height) > 2) off.push(`chữ trên đầu lệch tới ${p.x | 0},${p.y | 0}`); }
     return off;
-  }, where); } // the browser tells of a new size by its own clock
+  }, where); } // the browser tells of a new size when it next draws, late on a busy machine; the game asked first, so once we are told it has been
   if (bad.length) throw new Error(`${what}: ${bad.join('; ')}`);
 }
 for (const [size, dpr] of [[[430, 775], 2], [[1536, 864], 1.25]]) check(`hình phủ kín màn ${size.join('x')}: mở lúc đang phóng to, thu lại, xoay${dpr === 2 ? ", trong các trò" : ""}`, { opening: zoomed, size, dpr, touch: true, saved: { 'langta.guard': '{"level":3}', ...SECOND } }, async (g) => {
@@ -355,5 +355,5 @@ const one = async ([name, how, f]) => {
   let g; try { g = await play({ ...how, query: how.query?.replace('SERVER', `ws://localhost:${server.port()}`) }); await f(g); is(g.outside, [], 'gọi ra ngoài'); is(g.errors.filter((e) => !(how.query && /^WebSocket/.test(e))), [], 'lỗi trong trang'); console.log('ok  ', name); }
   catch (e) { bad++; console.log('HỎNG', name, '·', process.env.V ? e.message : e.message.split('\n')[0]); } finally { await g?.close(); }
 };
-const queue = [...checks]; await Promise.all([0, 1, 2].map(async () => { while (queue.length) await one(queue.shift()); }));
-console.log(`${checks.length} việc, ${bad} hỏng`); await browser.close(); site.close(); await server.close(); process.exit(bad ? 1 : 0);
+const [part, of] = (process.env.PART || '0/1').split('/').map(Number), queue = checks.filter((_, i) => i % of === part), n = queue.length; await Promise.all([0, 1, 2].map(async () => { while (queue.length) await one(queue.shift()); }));
+console.log(`${n} việc, ${bad} hỏng`); await browser.close(); site.close(); await server.close(); process.exit(bad ? 1 : 0);
