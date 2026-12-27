@@ -1,8 +1,8 @@
 // Everything in the village that stands still: ground, roads, houses with their yards, plants, fields, stalls. Built from
 // the lists in game/village.js, so what you see is what you bump into, and joined into a few big meshes per square.
-import { THREE, part, tpart, waterMat, ripples } from './models.js';
+import { THREE, part, tpart, waterMat, ripples, groundShades } from './models.js';
 import { ready, model, sizeOf, gather, piece, portion, Batch } from './kit.js';
-import { PROPS, RIVER, LAND, PLOT, NATURE, WALLED, FLOORS, SOIL, PATCHES, PLANTED, bedSide, SPOTS, GROUNDS, PATHS, GARLANDS, meadow } from '../game/village.js';
+import { PROPS, RIVER, LAND, PLOT, NATURE, WALLED, FLOORS, SOIL, PATCHES, PLANTED, bedSide, SPOTS, GROUNDS, PATHS, GARLANDS, meadow, groundY } from '../game/village.js';
 import { signAt } from '../game/camera.js';
 import { GRASS, EARTH, BORDER, SAND, WATER } from './palette.js';
 import { festival, nation, garland, wheelStand } from './drift3d.js';
@@ -25,7 +25,7 @@ export function buildRoom(P, decor = null) { // decor: this one is yours, with w
   // outside: the porch, whose posts and lanterns would hang in the dark
   const which = (x, y, z, roof) => (roof ? 'roof' : z > W.d / 2 + 0.3 || Math.abs(x) > W.w / 2 + 0.3 ? 'outside' : y < low ? 'floor' : z > d || (y < 2.6 && z > d - W.door && Math.abs(x) < W.door / 2 + 0.25) ? 'front' : z < -wall ? 'back' : x > w ? 'right' : x < -w ? 'left' : z < d ? 'things' : 'floor');
   for (const name of ['floor', ...WALLS, ...(decor ? [] : ['things'])]) { const o = piece(portion(M, (...a) => which(...a) === name), false); o.name = name; o.receiveShadow = false; g.add(o); }
-  if (decor?.length) { const all = new THREE.Group(); for (const { item, x, y, z, turn } of decor) { const o = FURNITURE[item](); o.position.set(x, floor + y, z); o.rotation.y = turn; all.add(o); } g.add(piece(gather(all), false)); }
+  const has = decor || P.has; if (has?.length) { const all = new THREE.Group(); for (const { item, x, y, z, turn } of has) { const o = FURNITURE[item](); o.position.set(x, floor + y, z); o.rotation.y = turn; all.add(o); } g.add(piece(gather(all), false)); }
   g.applyMatrix4(place(P.x, 0, P.z, P.rot)); g.userData.walls = WALLS.map((n) => g.getObjectByName(n)); return g;
 }
 
@@ -88,7 +88,7 @@ export function duck() { // vịt: white body, yellow beak, its water line at 0
   d.children[d.children.length - 1].rotation.x = Math.PI / 2;
   return d;
 }
-const PROP = {
+export const PROP = {
   sign: (P) => signPost(P.text, 3.2, 2.4),
   'caro-table'() {
     const g = new THREE.Group();
@@ -245,6 +245,9 @@ export function buildWorld(scene) {
   // soft hills far away, so the view ends in country
   const hills = new THREE.Group(); for (let i = 0; i < 26; i++) { const t = (i / 26) * 6.2832 + (i % 3) * 0.05, r = 132 + (i % 4) * 6, h = part(new THREE.SphereGeometry(1, 14, 8), i % 2 ? 0x9fcb78 : 0x8bbd6c, Math.cos(t) * r, -2, Math.sin(t) * r); h.scale.set(16 + (i % 5) * 5, 8 + (i % 3) * 4, 12); h.rotation.y = -t; hills.add(h); }
   for (const m of new Batch(Infinity).add(gather(hills), new THREE.Matrix4()).build(false)) { m.name = 'hills'; scene.add(m); }
+  const shade = (P, w, d = w) => [P.x, groundY(P.x, P.z), P.z, w, d, P.rot || 0];
+  scene.add(groundShades([...PROPS.filter((P) => P.r > 0 && !FLOORS[P.kind]).map((P) => shade(P, P.r * 3)), ...PROPS.filter((P) => WALLED[P.kind]).map((P) => { const W = WALLED[P.kind]; return [P.x, 0, P.z, W.w + 5, W.d + 6, P.rot || 0]; }),
+    ...NATURE.filter((n) => n.r && n.kind !== 'tre').map((n) => shade({ x: n.x, z: n.z }, n.r * 3 + 0.8)), ...houses.flatMap((P) => YARD.map(([, x, z, k]) => { const [a, b] = at(P, x, z); return [a, 0, b, 1.8 * k, 1.8 * k]; }))]));
   big.add(flat(ways, 0.02), new THREE.Matrix4().makeTranslation(1e-3, 0, 0));
   for (const m of big.build()) { m.name = 'big'; scene.add(m); }
   live.tall = rough.build(false).map((m) => { m.name = 'rough'; scene.add(m); return { m, cells: [] }; });

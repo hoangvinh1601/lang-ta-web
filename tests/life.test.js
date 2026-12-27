@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newLife, buy, sell, plant, harvest, plotState, fish, gift, normalizeLife, CROPS } from '../src/game/life.js';
+import { newLife, buy, sell, plant, harvest, plotState, fish, gift, normalizeLife, stoneWait, CROPS } from '../src/game/life.js';
 import { SPOTS } from '../src/game/village.js';
+import { buildLeft } from '../src/game/jobs.js';
 import { makeRng } from '../src/core/rng.js';
 
 test('buy seeds, plant, wait, harvest, sell', () => {
@@ -70,4 +71,9 @@ test('every spot can be reached on foot (garden, fishing, pebbles, big stones)',
     });
     assert.ok(ok, `${s.id} cannot be reached`);
   }
+});
+
+test('a clock turned back never leaves you waiting: pebbles, crops, mangoes, the house', () => {
+  const l = { ...newLife(), picked: { a: 1e6, 'lam-dance': 1e6 }, plots: { p: { seed: 'hat-rau', at: 1e6 } }, home: { kind: 'built', at: 1e6, decor: {} } };
+  assert.equal(stoneWait(l, { id: 'a', kind: 'pile' }, 5), 0); assert.equal(stoneWait(l, { id: 'a', kind: 'pile' }, 1e6 + 10), 20); assert.equal(plotState(l, 'p', 5).stage, 'ripe'); assert.equal(buildLeft(l, 5), 0);
 });

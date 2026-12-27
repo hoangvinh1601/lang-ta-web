@@ -61,6 +61,7 @@ summary { font-weight: 800; cursor: pointer; }
 @media (max-height: 480px) { .result { width: 270px; max-height: 98%; --pad: 10px; --fade: 12px; gap: 4px; font-size: 14px; } .result td { padding: 0 4px; } .result .foot button { padding: .3em .6em; } } /* a phone held sideways: everybody's points in sight */
 .over :is(.actions, #mini, .tug-top, .tug-mini), .over:not(.classic) .stick { display: none !important; } /* the match is over: what it was played with goes */
 main:has(> #play:not([hidden])) .toast { top: calc(max(10px, env(safe-area-inset-top)) + 58px); bottom: auto; } /* in a match words come from above, where no hand is */
+@media (max-width: 700px) { main:has(> #play:not([hidden])) .toast { top: calc(max(10px, env(safe-area-inset-top)) + 160px); } } /* a phone held upright: below the lines and the little map */
 .toast { pointer-events: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: min(92vw, 30em); box-sizing: border-box; background: var(--ink); color: #fff; padding: .5em 1em; border-radius: 12px; z-index: 9; }
 .classic:not(.large) .stick, .seated:not(.about) .stick, .play:not(.seated.large) #stroll-btn, .about #stroll-btn, .classic #cam, .classic #drop, .classic #mini { display: none; }
 .classic { background: var(--paper); }
@@ -183,8 +184,8 @@ kbd { font: inherit; } .touch kbd { display: none !important; }
   .tug-mini > .m3, .tug-mini > .mb, .tug-mini > .knot { grid-column: 2; grid-row: 1 / span 8; }
 }
 .howto { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, 92vw); max-height: 96%; overflow: auto; z-index: 30; }
-.howto ol { padding-left: 1.2em; line-height: 1.5; } .howto li { margin: .3em 0; }
-@media (max-height: 480px) { .howto { width: min(720px, 96vw); --pad: 10px; gap: 6px; } .howto h3 { margin: 0; } .howto ol { columns: 2; column-gap: 2em; margin: 0; line-height: 1.35; } .howto li { margin: 0 0 .3em; break-inside: avoid; } }
+.howto h3, .howto ol { margin: 0; } .howto ol { padding-left: 1.2em; line-height: 1.5; } .howto li { margin: .3em 0; }
+@media (max-height: 480px) { .howto { width: min(720px, 96vw); --pad: 10px; gap: 6px; } .howto ol { columns: 2; column-gap: 2em; line-height: 1.35; } .howto li { margin: 0 0 .3em; break-inside: avoid; } }
 .swing.idle { opacity: .35; }
 #turn b { color: var(--red); }
 /* a phone */

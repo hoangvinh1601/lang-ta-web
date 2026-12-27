@@ -1,11 +1,11 @@
 // Village jobs and pastimes: timed work (ploughing, transplanting rice, dancing), climbing fruit
 // trees, catching fish by hand, delivering newspapers, quan họ and hát đối, poetry with Ông Đồ,
 // and having a house (rent or build, then decorate). Pure rules on the life save; the screen draws them.
-import { ITEMS, DECOR_SLOTS, give, take } from './life.js';
+import { ITEMS, DECOR_SLOTS, give, take, since } from './life.js';
 import { PROPS, HOUSES } from './village.js';
 import { dailyGoals } from './daily.js';
 
-const wait = (l, id, now, secs) => Math.max(0, secs - (now - (l.picked[id] ?? -1e9)));
+const wait = (l, id, now, secs) => Math.max(0, secs - since(l.picked[id] ?? -1e9, now));
 
 // Timed work: hold the button for `seconds`, earn xu, then rest a while.
 export const WORK = {
@@ -104,7 +104,7 @@ export function buildHouse(l, now) {
   l.xu -= BUILD; l.home = { kind: 'built', at: now, decor: {} };
   return { ok: true };
 }
-export const buildLeft = (l, now) => (l.home?.kind === 'built' ? Math.max(0, BUILD_SECONDS - (now - l.home.at)) : 0);
+export const buildLeft = (l, now) => (l.home?.kind === 'built' ? Math.max(0, BUILD_SECONDS - since(l.home.at, now)) : 0);
 // Your house, asked at the place where one is let ('rent') or built ('build'): 'free' to take, 'building', 'yours' to walk
 // into, or 'other' when you have the other kind.
 export const houseAt = (l, kind, now) => (!l.home ? 'free' : (l.home.kind === 'rent') !== (kind === 'rent') ? 'other' : buildLeft(l, now) ? 'building' : 'yours');

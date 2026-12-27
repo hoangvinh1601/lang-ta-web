@@ -5,18 +5,18 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { serve, launch, open } from './browser.mjs';
 const [out = 'clumsy', ...only] = process.argv.slice(2), site = await serve(), browser = await launch(), wrong = []; mkdirSync(out, { recursive: true });
-const [WIDE, HIGH] = (process.env.SIZE || '960x540').split('x').map(Number); // SIZE=390x844: a phone held upright
+const [WIDE, HIGH] = (process.env.SIZE || '960x540').split('x').map(Number); // SIZE=390x844: a phone held upright. A large screen has one point for every two each way: the same page, drawn in time
 const CARD = { caro: 1, 'o-an-quan': 2, 'co-ganh': 3, 'nhay-day': 4, 'keo-co': 5, 'nem-con': 6 };
 
 export async function match(game, mode = 1, saved = {}) {
-  const { page, errors, close } = await open(browser, 'about:blank', { width: WIDE, height: HIGH, touch: WIDE < 900, saved: { 'langta.avatar': '{"name":"An"}', 'langta.guard': '{"level":1}', ...saved } });
+  const { page, errors, close } = await open(browser, 'about:blank', { width: WIDE, height: HIGH, dpr: WIDE > 1300 ? 0.5 : 1, touch: WIDE < 900, saved: { 'langta.avatar': '{"name":"An"}', 'langta.guard': '{"level":1}', ...saved } });
   await page.route('**/src/net/session.js', async (r) => r.fulfill({ contentType: 'text/javascript', body: (await readFile(new URL('../../src/net/session.js', import.meta.url), 'utf8')).replace('state: () => snapshot(g)', 'state: (globalThis.__state = () => snapshot(g))') })); // so the player here can see what is on the board
   await page.goto(site.url);
   const step = (n) => page.evaluate((n) => __step(n), n), text = (q) => page.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility()).map((e) => e.textContent.trim()).join(' | '), q);
   for (let i = 0; !(await page.evaluate(() => { globalThis.langtaGuard && (langtaGuard.hold = true); __step(2, 0); return document.querySelector('#enter')?.disabled === false; })); i++) { if (i > 600) throw new Error('không mở được'); await page.waitForTimeout(100); }
   await page.click('#enter'); await step(30); await page.click('#menu-btn'); await page.click(`#game-cards button:nth-child(${CARD[game]})`); await page.click(`#modes button:nth-child(${mode})`); await step(5);
   await page.click('#vs-bot'); await page.waitForLoadState('networkidle'); await step(20); await page.waitForTimeout(400); await step(100);
-  const M = { page, step, text, close, errors, shot: async (n) => { for (let k = 0; k < 3; k++) try { return writeFileSync(`${out}/${game}-${n}.png`, await page.screenshot({ animations: 'disabled', timeout: 10000 })); } catch {} },
+  const M = { page, step, text, close, errors, shot: async (n) => { for (let k = 0; k < 3; k++) try { return writeFileSync(`${out}/${game}-${n}.png`, await page.screenshot({ animations: 'disabled', timeout: 10000 })); } catch (e) { if (k === 2) console.log(`không chụp được ${game}-${n}:`, e.message.split('\n')[0]); } },
     // where a point of the board lies on the screen; the board is the wide flat box on the table
     spot: (x, z) => page.evaluate(([x, z]) => { const { scene, camera } = __drawn; let b; scene.traverse((o) => { if (o.name === 'ban') b = o.parent; }); b.updateWorldMatrix(true, false); const v = b.position.clone().set(x, 1.05, z).applyMatrix4(b.matrixWorld).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, [x, z]),
     tap: async (p, wait = 6) => { await page.mouse.move(p[0], p[1]); await step(1); await page.mouse.down(); await step(2); await page.mouse.up(); await step(wait); },

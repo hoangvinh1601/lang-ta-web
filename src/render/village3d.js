@@ -42,16 +42,18 @@ export function createVillageView(place) {
   let targets = []; const gems = new THREE.Group(), gem = part(new THREE.OctahedronGeometry(0.6), 0xffb300); scene.add(gems); // over where you are sent (village-jobs.js)
   function setTargets(list) { targets = list; while (gems.children.length < list.length) gems.add(gem.clone()); gems.children.forEach((g, i) => { g.visible = i < list.length; g.scale.setScalar(list[i]?.size || 1); }); }
   let home = 'none'; // 'none' | 'building' | 'built' for the build plot
-  function setHome(state) { if (state !== home) stage.redoShadows(); home = state; for (const k in live.home) live.home[k].visible = k === state; if (state === 'built') { const P = PROPS.find((p) => p.kind === 'build-plot'); if (P) { build(P); raise(P); } } }
+  function setHome(state) { if (state !== home) stage.redoShadows(); home = state; boards(); if (state === 'built') { const P = PROPS.find((p) => p.kind === 'build-plot'); if (P) { build(P); raise(P); } } }
   let mine = null; // your own house, with what you put in it: { P, decor }
-  const rented = () => { for (const k in live.rent) live.rent[k].visible = (k === 'yours') === !!mine?.P.rent; }; // what the board in front of the house to let says
-  function setDecor(P, decor) { mine = P && { P, decor: placed(decor) }; if (P) furnish(P, mine.decor); rented(); if (!rooms.has(P)) return; const old = rooms.get(P); rooms.delete(P); giveBack(old); if (room !== old) return; rooms.set(P, room = buildRoom(P, mine.decor)); scene.add(room); }
+  let room = null; // the one you are in
+  // The building plot as it is now, and what the board before the house to let says. In a room all of it is out of sight till you leave.
+  const boards = () => { if (room) return; for (const k in live.home) live.home[k].visible = k === home; for (const k in live.rent) live.rent[k].visible = (k === 'yours') === !!mine?.P.rent; };
+  function setDecor(P, decor) { mine = P && { P, decor: placed(decor) }; if (P) furnish(P, mine.decor); boards(); if (!rooms.has(P)) return; const old = rooms.get(P); rooms.delete(P); giveBack(old); if (room !== old) return; rooms.set(P, room = buildRoom(P, mine.decor)); scene.add(room); }
   const cam = { yaw: Math.PI, face: 0 }, eye = {}; // what the screen shows, eased towards view and the player
   const ray = new THREE.Raycaster(), v = new THREE.Vector3();
   // Nothing is drawn until the village stands in its final form: a few big meshes, their shaders compiled in the background.
   let open = false, plots = new Map(); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const opened = (async () => {
-    Object.assign(live, buildWorld(scene)); setHome(home); rented(); plots = buildSpots(scene); const later = gameSurfaces(); scene.add(later);
+    Object.assign(live, buildWorld(scene)); setHome(home); plots = buildSpots(scene); const later = gameSurfaces(); scene.add(later);
     await Promise.race([stage.renderer.compileAsync(scene, camera), wait(20000)]);
     later.visible = true; stage.warmShadows(); later.visible = false;
     globalThis.langtaGuard?.settle(3); open = globalThis.langtaOpen = true; // tests measure play from here
@@ -74,10 +76,10 @@ export function createVillageView(place) {
   let feet = 0, now = 0; const UP = new THREE.Vector3(0, 1, 0), slope = new THREE.Vector3();
   // A house is always a closed house; its room is a place of its own (game/door.js). In the dark blink on the threshold the
   // whole village is put away and the room stands there alone, or the other way round.
-  const door = newDoor(), rooms = new Map(); let room = null, outside = [], sky = null;
+  const door = newDoor(), rooms = new Map(); let outside = [], sky = null;
   function goThrough(P, left) { sound('door', 0.25); if (!view.firstPerson) view.yaw = cam.yaw = facing(P || left); put(P); }
   function put(P) {
-    if (room) { room.visible = false; for (const o of outside) o.visible = true; scene.background = sky; room = null; }
+    if (room) { room.visible = false; for (const o of outside) o.visible = true; scene.background = sky; room = null; boards(); }
     if (P) {
       if (!rooms.has(P)) { rooms.set(P, buildRoom(P, P === mine?.P ? mine.decor : null)); scene.add(rooms.get(P)); }
       outside = scene.children.filter((o) => o.visible && !o.isLight && o !== player && o !== rooms.get(P)); for (const o of outside) o.visible = false;

@@ -71,6 +71,21 @@ jobs:
         timeout-minutes: 10
       - uses: actions/upload-artifact@v4
         with: { name: scan, path: scan, retention-days: 5 }
+  hands: # every game as somebody new plays it, on a phone held upright and on a large screen: each press does something or a line says why not, and the match comes to its end
+    runs-on: ubuntu-24.04
+    strategy: { fail-fast: false, matrix: { size: [390x844, 1920x1080] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - timeout-minutes: 6
+        run: npm ci && npx playwright install --only-shell chromium
+      - run: node tests/visual/clumsy.mjs hands
+        env: { SIZE: "${{ matrix.size }}" }
+        timeout-minutes: 15
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: "hands-${{ matrix.size }}", path: hands, retention-days: 5 }
   godot: # what the Godot build takes from this one (its map, its scene, its camera), left on the branch cho-godot to be fetched into that repo
     if: github.event_name == 'push' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -127,7 +142,7 @@ jobs:
         with: { name: look, path: "shots/sheet.jpg\nshots/report.json", retention-days: 14 }
   try-out:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: [rules, look, smooth, scan]
+    needs: [rules, look, smooth, scan, hands]
     runs-on: ubuntu-24.04
     concurrency: site
     permissions:

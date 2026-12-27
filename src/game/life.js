@@ -17,12 +17,14 @@ export const ITEMS = {
 };
 export const DECOR_SLOTS = { giua: 'Giữa nhà', 'goc-trai': 'Góc trái', 'goc-phai': 'Góc phải', 'tuong-sau': 'Tường sau', 'tuong-trai': 'Tường trái', ban: 'Trên bàn' };
 // Where each slot is in the room, in the house's own frame: x, height above the floor, z, turn. The lamp stands on the table, or on the floor without one.
-export const SLOT_AT = { giua: [0.5, 0, -0.5, 0], 'goc-trai': [-2.0, 0, 0.5, Math.PI / 2], 'goc-phai': [2.4, 0, 1.4, 0], 'tuong-sau': [0.4, 0, -1.65, 0], 'tuong-trai': [-2.72, 1.7, -0.9, Math.PI / 2], ban: [0.9, 0.91, -0.5, 0] };
+export const SLOT_AT = { giua: [0.5, 0, -0.5, 0], 'goc-trai': [-2.0, 0, 0.5, Math.PI / 2], 'goc-phai': [2.5, 0, 1.65, 0], 'tuong-sau': [0.4, 0, -1.65, 0], 'tuong-trai': [-2.72, 1.7, -0.9, Math.PI / 2], ban: [0.9, 0.91, -0.5, 0] };
 export const placed = (decor) => Object.entries(decor).map(([slot, item]) => { const [x, y, z, turn] = SLOT_AT[slot]; return { item, x, y: slot === 'ban' && !decor.giua ? 0 : y, z, turn }; });
 // To play Ô ăn quan you bring your own set: 50 small stones and 2 big ones.
 export const OAQ_SET = { soi: 50, 'da-quan': 2 };
 export const hasOaqSet = (l) => Object.entries(OAQ_SET).every(([k, n]) => (l.bag[k] || 0) >= n);
 export const SET_XU = 10, WIN_XU = 5; // for a full set of your own, for a match won
+// Seconds from `at` till now on the wall clock. If that clock was turned back since, nobody can say: long enough.
+export const since = (at, now) => (now < at ? Infinity : now - at);
 const PILE_REGROW = 30; // seconds before a pebble pile can be picked again
 export const CROPS = { 'hat-rau': { grows: 'rau-muong', seconds: 40 }, 'hat-bi': { grows: 'bi-do', seconds: 90 } };
 export const SHOP = ['hat-rau', 'hat-bi', 'banh-bo', 'ban-ghe', 'chong-tre', 'ban-tho', 'tranh-dong-ho', 'binh-hoa', 'den-dau']; // what Cô Lan sells
@@ -67,7 +69,7 @@ export function buy(l, item) {
 export function stoneWait(l, spot, now) {
   const at = l.picked[spot.id];
   if (at === undefined) return 0;
-  return spot.kind === 'big' ? Infinity : Math.max(0, PILE_REGROW - (now - at));
+  return spot.kind === 'big' ? Infinity : Math.max(0, PILE_REGROW - since(at, now));
 }
 
 export function pickStones(l, spot, now) {
@@ -91,7 +93,7 @@ export function sell(l, item) {
 export function plotState(l, id, now) {
   const p = l.plots[id];
   if (!p) return { stage: 'empty' };
-  const left = CROPS[p.seed].seconds - (now - p.at);
+  const left = CROPS[p.seed].seconds - since(p.at, now);
   return left > 0 ? { stage: 'growing', left, seed: p.seed } : { stage: 'ripe', seed: p.seed };
 }
 

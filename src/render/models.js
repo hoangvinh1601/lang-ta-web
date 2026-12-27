@@ -130,6 +130,15 @@ export function blob() {
   const m = new THREE.Mesh(blob.geo ||= new THREE.PlaneGeometry(1.25, 1.25), blobMat); m.rotation.x = -Math.PI / 2; m.position.y = 0.07; return m;
 }
 
+// The same shade under everything that stands for good, as one mesh: seen only where real shadows are off (the lightest level),
+// or a haystack behind a hedge hangs in the air. list: [x, y, z, width, depth, turn]
+let standMat = null;
+export function groundShades(list) {
+  blob(); standMat ||= Object.assign(blobMat.clone(), { visible: false }); const p = [], uv = [], idx = [];
+  for (const [x, y, z, w, d, turn = 0] of list) { const c = Math.cos(turn), s = Math.sin(turn), b = p.length / 3; for (const [a, e] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) { p.push(x + a * w / 2 * c + e * d / 2 * s, y + 0.065, z - a * w / 2 * s + e * d / 2 * c); uv.push((a + 1) / 2, (1 - e) / 2); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return Object.assign(new THREE.Mesh(g, standMat), { name: 'bong' });
+}
+
 // One renderer for the whole game: its canvas hangs in the place of the screen that is open. A renderer for each match never
 // went away again, because the materials that all screens share remember every renderer that has drawn them.
 let painter = null, shown = ''; const scenes = new Set();
@@ -219,7 +228,7 @@ export function createStage(place, { shadowSpan = 24, warm = false, still = fals
       const now = level(), size = `${now} ${w} ${h}`, sh = sun.shadow, want = inRoom ? 0 : still ? (now > 0 ? 1 : 0) : now > 1 ? 1 : 0;
       if (shown !== size) { shown = size; const r = pixelRatio(w, h), to = r / devicePixelRatio, W = Math.ceil(w * devicePixelRatio), H = Math.ceil(h * devicePixelRatio); renderer.setSize(Math.ceil(W * to), Math.ceil(H * to), false); Object.assign(renderer.domElement.style, { width: `${W / devicePixelRatio}px`, height: `${H / devicePixelRatio}px` }); } // whole pixels of the screen, or at 125% every one of them is a mix of two of ours
       sh.intensity += Math.sign(want - sh.intensity) * Math.min(0.04, Math.abs(want - sh.intensity));
-      blobMat.opacity = 0.4 * (1 - (renderer.shadowMap.enabled && !still ? sh.intensity : 0)); blobMat.visible = blobMat.opacity > 0;
+      blobMat.opacity = 0.4 * (1 - (renderer.shadowMap.enabled && !still ? sh.intensity : 0)); blobMat.visible = blobMat.opacity > 0; if (standMat) { standMat.opacity = 0.5 * (1 - sh.intensity); standMat.visible = standMat.opacity > 0; }
       renderer.shadowMap.needsUpdate = sh.intensity > 0 && (!still || stale);
       if (still && stale) { scene.traverse((m) => { if (m.isMesh && !m.userData.still) m.castShadow = false; }); }
       renderer.render(scene, eye); if (still) stale = renderer.shadowMap.needsUpdate; // the renderer clears it once the shadows are drawn
