@@ -82,10 +82,12 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
     hear(r, r.yard.greet(p));
   }
   function hear(r, said, loud = false) { if (!said || (!loud && r.t < r.quiet)) return; r.said = { ...said, until: r.t + 2.4 }; r.quiet = r.t + 3.2; shout.textContent = said.text; }
-  // A few words beside the place you pressed, or where something just happened: never silence.
-  function tell(text, x, y) {
-    if (!run) return; told.textContent = text; told.hidden = !text; if (!text) return; const half = told.offsetWidth / 2 + 8; run.told = 1 + text.length * 0.045;
-    told.style.transform = `translate(${Math.max(half, Math.min(wide - half, x))}px, ${Math.max($('#play .hud').offsetHeight + told.offsetHeight + 16, y)}px) translate(-50%, -100%)`;
+  // A few words when you press, or when something happens: never silence. They lie off the table, whose pieces you are looking at: below
+  // it, or above it, or where neither has the room (or you walk about) at the right under the words at the top. The table moves, so they do.
+  function tell(text) { if (!run) return; told.textContent = text; told.hidden = !text; run.told = 1 + text.length * 0.045; if (text) putTold(run); }
+  function putTold(r) {
+    const { top, bottom, mid } = r.me ? { top: 0, bottom: tall } : r.view.table(), w = told.offsetWidth, h = told.offsetHeight, edge = r.edge ?? wide, high = $('#play .hud').getBoundingClientRect().bottom + 8, low = tall * (1 - (r.want?.[1] || 0)) - 4;
+    const under = bottom + 8 + h <= low, over = top - 8 - h >= high; told.style.transform = `translate(${Math.max(8, Math.min(under || over ? mid - w / 2 : edge, edge - w - 8))}px, ${under ? bottom + 8 : over ? top - 8 - h : high}px)`;
   }
   function crowd(r, s, dt) {
     r.t += dt; if (!r.yard) return; if (!r.view.busy?.() && !r.intro) for (const [what, team] of watch(r.seen, s)) hear(r, r.yard.cheer(what, team), what === 'won');
@@ -116,7 +118,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
         r.view.draw(s, r.session.me, dt);
         drawBoard($('#mini').getContext('2d'), s, 150, { me: r.session.me, mini: true });
       } else { about(r, s, dt); r.view.draw(s, r.kind === 'action' ? r.session.me : me?.team, dt, r.me); }
-      crowd(r, s, dt);
+      crowd(r, s, dt); if (!told.hidden) putTold(r);
       if (r.kind === 'action') actionHud(r, s, me, dt); else turnHud(r, s, me);
       if (s.over && !r.shown && !r.view.busy?.()) { r.shown = true; result(r, s, me); }
     }

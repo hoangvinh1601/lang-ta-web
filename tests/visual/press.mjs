@@ -26,6 +26,7 @@ async function play({ life, where = [0, 30], query = '', before, opening, saved 
     press: async (q) => { await page.locator(q).first().click({ timeout: 20000 }); await page.evaluate(() => __step(2, 0)); },
     life: () => page.evaluate(() => JSON.parse(JSON.stringify(langta.life))),
     box: (q) => page.evaluate((q) => { const b = [...document.querySelectorAll(q)].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return b.length && [Math.min(...b.map((r) => r.left)), Math.min(...b.map((r) => r.top)), Math.max(...b.map((r) => r.right)), Math.max(...b.map((r) => r.bottom))].map(Math.round); }, q),
+    resize: async (width, height) => { await page.setViewportSize({ width, height }); size = [width, height]; },
     fits: async (q) => { const b = await go.box(q); if (!b || b[0] < 0 || b[1] < 0 || b[2] > size[0] || b[3] > size[1]) throw new Error(`${q} nằm ở ${b}, màn ${size}`); return b; },
     stand: async (x, z) => { await page.evaluate(([x, z]) => { langta.s.player = { ...langta.s.player, x, z, vx: 0, vz: 0 }; __step(3, 0); }, [x, z]); },
     beside: async (n) => { const [x, z] = await page.evaluate(async (id) => { const V = await import('/src/game/village.js'), q = V.npcPos(V.NPCS.find((n) => n.id === id), langta.s.t); return [q.x, q.z]; }, n.id); for (const [a, b] of [[1.4, 0], [0, 1.4], [-1.4, 0], [0, -1.4]]) { await go.stand(x + a, z + b); if ((await go.text('#talk')).includes(n.name) && await go.shown('#talk')) return; } throw new Error(`không đứng cạnh ${n.name} được`); },
@@ -270,6 +271,14 @@ check('chơi một mình một bên thì không hỏi ai hưởng điểm', {}, 
 check('bàn 3D: đầu ngón tay ở đúng chỗ đang trỏ', {}, async (g) => {
   await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Cờ gánh")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.until(() => document.querySelector('#turn').innerText);
   for (const [x, y] of [[640, 400], [470, 330], [820, 560]]) { await g.page.mouse.move(x, y); await g.run(1); const { tip } = await seen(g), off = Math.hypot(tip[0] - x, tip[1] - y); if (off > 25) throw new Error(`trỏ ${x},${y} mà ngón tay ở ${tip}`); }
+});
+for (const [name, half, first, wrong] of [['Cờ gánh', 3.7, [-3, 3], [0, 0]], ['Ô ăn quan', 2.7, [0, 0.85], [-3.07, -0.85]]]) check(`${name}: lời nhắc không chạm mặt bàn, ở bốn cỡ màn`, { size: [390, 844], dpr: 0.5 }, async (g) => { // press in the wrong place, and turn the phone while the words are up
+  await g.press('#menu-btn'); await g.press(`#game-cards button:has-text("${name}")`); await g.press('#modes button'); await g.press('#vs-bot'); await g.until(() => document.querySelector('#turn').innerText);
+  const on = (...at) => g.page.evaluate((at) => { __step(1); const { scene, camera } = __drawn; let bed; scene.traverse((o) => { if (o.name === 'ban') bed = o.parent; }); return at.map(([x, z]) => { const v = camera.position.clone().set(x, 1, z).applyMatrix4(bed.matrixWorld).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }); }, at), press = async (at) => { await g.run(1); await g.page.mouse.click(...(await on(at))[0]); await g.run(0.1); };
+  const off = async (what) => { const [[, top], [, low]] = await on([0, -half], [0, half]), b = await g.fits('#told'), hud = await g.box('#play .hud'); if (!(b[1] >= low || b[3] <= top) || b[1] < hud[3]) throw new Error(`${what}: lời nhắc cao từ ${b[1]} tới ${b[3]}, mặt bàn từ ${top | 0} tới ${low | 0}, hàng chữ trên tới ${hud[3]}`); };
+  await press(first);
+  for (const s of [[390, 844], [844, 390], [1536, 864], [1920, 1080]]) { await g.resize(...s); await covers(g, '#view', s.join('x')); await press(wrong); await off(s.join('x')); }
+  await press(wrong); await g.resize(844, 390); await covers(g, '#view', 'xoay'); await g.run(1); await off('xoay lúc lời nhắc đang hiện');
 });
 check('ô ăn quan: đã bốc sỏi mà bấm nữa thì vẫn đợi bạn chọn hướng', {}, async (g) => {
   await g.press('#menu-btn'); await g.press('#game-cards button:has-text("Ô ăn quan")'); await g.press('#modes button'); await g.press('#vs-bot'); await g.until(() => document.querySelector('#turn').innerText); await g.run(1);
