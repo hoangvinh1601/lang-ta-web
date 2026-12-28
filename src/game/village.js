@@ -1,6 +1,6 @@
 // Village map (1975–2000 countryside): layout, villagers, their daily activities, collisions.
 // Pure data + maths so it runs in tests and in every client. World units are metres; x east, z south.
-import { KITES, WHEELS, MOORED, afloat } from './drift.js';
+import { KITES, WHEELS, MOORED, AHEAD, afloat } from './drift.js';
 export const RADIUS = 86;            // how far you can walk
 export const LAND = 104;             // the island itself: the bamboo ring grows on the strip nobody walks, so the camera behind you never stands in it
 export const SPAWN = { x: 0, z: 46, face: Math.PI }; // just inside the gate, looking down the main road
@@ -360,7 +360,7 @@ export function npcPos(npc, t) {
 
 export const isMoving = (npc, t) => !waits.has(npc.id) && npc.move.type !== 'still' && (!npc.activity || activity(npc, t).busy);
 
-const HAT = 1.0, SWIM = 0.62; // SWIM: from your middle to your head as you swim (the clip in chibi.glb)
+const HAT = 1.0;
 const ROPE = 2.6; // radius of the turning rope around the jumper
 function pushOut(p, x, z, min) {
   const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
@@ -509,7 +509,7 @@ export function stepPlayer(p, mx, mz, dt, t = 0) {
   }
   const d = Math.hypot(q.x, q.z);
   if (d > RADIUS) { q.x *= RADIUS / d; q.z *= RADIUS / d; }
-  if (p.swim) for (const o of [...solidNear(q.x, q.z), ...afloat(q.x, q.z, t)]) if (o.kind !== 'rail') for (const k of [0, SWIM]) { // you lie in the water, your head ahead of you: what stops it stops all of you
+  if (p.swim) for (const o of [...solidNear(q.x, q.z), ...afloat(q.x, q.z)]) if (o.kind !== 'rail') for (const k of [0, AHEAD]) { // you lie in the water, your head ahead of you: what stops it stops all of you
     const h = { x: q.x + Math.sin(q.face) * k, z: q.z + Math.cos(q.face) * k }, { x, z } = h; if (pushOut(h, o.x, o.z, o.r + 0.45)) { q.x += h.x - x; q.z += h.z - z; into(o); }
   }
   if (shut(p, q.x, q.z)) { if (!shut(p, q.x, p.z)) q.z = p.z; else if (!shut(p, p.x, q.z)) q.x = p.x; else { q.x = p.x; q.z = p.z; } } // along it, where that is free

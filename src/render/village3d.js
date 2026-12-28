@@ -157,7 +157,7 @@ export function createVillageView(place) {
   function draw(s, dt, covered = false) { // covered: a menu is over the village, drawn a few times a second only
     const t = s.t, left = door.room, pace = s.act ? along(s.act.kind, s.act.at, s.act.t) : s.moving && !s.seat ? s.vel : undefined;
     if (!s.intro && open && stepDoor(door, s.player, pace || { x: 0, z: 0 }, dt)) goThrough(door.room, left);
-    if (!room) { folk(t, s.player.x, s.player.z); beasts(t, dt, { x: s.player.x, z: s.player.z, race: s.player.sprint && s.moving, wet: s.player.swim || !!s.lift }, s.heard); trodden(s, t); }
+    if (!room) { folk(t, s.player.x, s.player.z); beasts(t, dt, { x: s.player.x, z: s.player.z, face: s.player.face, race: s.player.sprint && s.moving, wet: s.player.swim || !!s.lift }, s.heard); trodden(s, t); }
     bursts.tick(dt);
     for (const p of plots.values()) if (p.mark) { p.mark.rotation.y = t * 2; p.mark.position.y = 1.4 + Math.sin(t * 3) * 0.12; p.mark.visible = p.mark.getWorldPosition(v).distanceTo(camera.position) > 2.5; } // right before the lens: in the way
     cam.face += angleDiff(s.player.face, cam.face) * Math.min(1, dt * 12); // turn smoothly
