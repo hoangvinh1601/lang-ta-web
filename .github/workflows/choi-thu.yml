@@ -1,0 +1,27 @@
+# Buổi chơi thử: một người nhìn ảnh rồi ghi điểm bấm vào lenh.json, máy bấm đúng chỗ đó và trả ảnh về nhánh choi-thu-anh.
+# Nhánh tạm, không gộp main. Đổi phien.json thì mở buổi mới.
+name: choi-thu
+on:
+  push:
+    branches: [choi-thu]
+    paths: [phien.json]
+concurrency: { group: choi-thu, cancel-in-progress: true }
+permissions:
+  contents: write
+jobs:
+  choi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - id: ban
+        run: |
+          b=$(jq -r .ban phien.json); [[ "$b" =~ ^[0-9a-f]{40}$ ]] || exit 1; echo "ban=$b" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ steps.ban.outputs.ban }}", path: game }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: game/package-lock.json }
+      - run: cd game && npm ci && npx playwright install --only-shell chromium
+        timeout-minutes: 6
+      - run: node choi.mjs
+        timeout-minutes: 46
