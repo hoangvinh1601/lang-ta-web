@@ -1,7 +1,7 @@
 name: thu
 on: { push: { branches: [vong-28-12] } }
 concurrency: { group: thu, cancel-in-progress: true }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   thu:
     runs-on: ubuntu-24.04
@@ -14,6 +14,8 @@ jobs:
       - run: node tests/visual/clumsy.mjs "$PWD/ra" $(cat .github/thu.txt) 2>&1 | tee ra-log.txt; mkdir -p ra; mv ra-log.txt ra/
         env: { SIZE: "${{ matrix.size }}" }
         timeout-minutes: 10
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "ra-${{ matrix.size }}", path: ra, retention-days: 3 }
+      - if: always()
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout -q --orphan "ra-$SIZE" && git rm -rqf --cached . && git add -f ra && git commit -qm "Trial of ${GITHUB_SHA::7}" && git push -qf origin "ra-$SIZE"
+        env: { SIZE: "${{ matrix.size }}" }
