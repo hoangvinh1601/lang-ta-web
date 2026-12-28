@@ -42,6 +42,12 @@ async function mini(kind) { // one card, opened in the second match, played by t
   if (kind === 'nut') { await q.page.evaluate(() => { document.querySelector('.knot-tap').click(); }); await q.shot('9-nut'); for (let i = 0; i < 400 && !/Xong|Hết/.test(await note()); i++) { const go = await q.page.evaluate(() => { const [i, b] = document.querySelector('.knot').children, x = parseFloat(b.style.left), a = parseFloat(i.style.left); return x > a + 3 && x < a + parseFloat(i.style.width) - 3; }); if (go) await q.page.keyboard.press(' '); await q.step(2); } }
   say(/Xong/.test(await note()), `${kind}: làm theo mẫu là xong`, await note()); await q.shot(`9-${kind}-xong`); await q.step(200); say(!(await q.page.locator('.tug-mini').isVisible()) && (/Kéo!/.test(await q.text('#act-btn')) || !!(await q.text('#result'))), `${kind}: xong thì kéo tiếp`); if (!(await q.text('#result'))) { say(/thêm sức/i.test(await q.text('.tug-pop')), `${kind}: xong thì thấy đang được thêm sức`, await q.text('.tug-pop')); await q.shot(`9-${kind}-them-suc`); } await close(q);
 }
+// The thumb goes on pressing where the one big button was, for five seconds after the match is over: the card stays, and none of its buttons lies there.
+const button = (m) => m.page.evaluate(() => { const b = document.querySelector('#act-btn').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; });
+async function onward(m, name, [l, t, r, b]) {
+  const under = await m.page.evaluate(([l, t, r, b]) => [...document.querySelectorAll('#result button')].filter((e) => { const q = e.getBoundingClientRect(); return q.left < r && q.right > l && q.top < b && q.bottom > t; }).map((e) => e.textContent), [l, t, r, b]); say(!under.length, `${name}: nút của bảng kết quả không nằm chỗ nút đang bấm`, under.join());
+  for (let i = 0; i < 8; i++) { await m.tap([(l + r) / 2, (t + b) / 2], 24); await m.page.keyboard.press(' '); await m.step(6); } say(!!(await m.text('#result')), `${name}: bấm tiếp 5 giây sau khi hết ván, bảng vẫn còn`);
+}
 const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 // Cờ gánh with your eyes only: take the hat you see, bring it over the yellow spot you see, let go; on every row, as people hold it.
 async function byEye(m) {
@@ -117,24 +123,24 @@ const PLAY = {
     const lit = '#act-btn.now', m = await match('nhay-day'); await m.page.click('#howto .big'); await m.step(110); say(!(await m.text('.toast')), 'Nhảy dây: vòng dây đầu chỉ để nhìn');
     let n = 0; for (let i = 0; i < 900 && n < 4 && !(await m.text('#result')); i++) { await m.step(2); if (await m.page.locator(lit).count()) { if (!n) await m.shot('1-nut-sang'); await m.page.keyboard.press(' '); n++; await m.step(45); } }
     say(n === 4 && !/loại/.test(await m.text('#turn')), 'Nhảy dây: bấm ngay khi nút vừa sáng thì qua dây', await m.text('#turn'));
-    let w = ''; for (let i = 0; i < 20 && !w; i++) { await m.step(15); w = await m.text('.toast'); } say(/Vấp dây/.test(w), 'Nhảy dây: vấp dây thì biết vì sao', w); await m.shot('2-vap'); await close(m);
+    let w = ''; for (let i = 0; i < 20 && !w; i++) { await m.step(15); w = await m.text('.toast'); } say(/Vấp dây/.test(w), 'Nhảy dây: vấp dây thì biết vì sao', w); await m.shot('2-vap'); const at = await button(m); for (let i = 0; i < 60 && !(await m.text('#result')); i++) await m.step(30); await onward(m, 'Nhảy dây', at); await close(m);
   },
   async 'nem-con'() {
-    const m = await match('nem-con'); await m.page.click('#howto .big'); await m.step(30); const words = new Set();
+    const m = await match('nem-con'); await m.page.click('#howto .big'); await m.step(30); const at = await button(m); const words = new Set();
     for (let i = 0; i < 120 && !(await m.text('#result')); i++) { if (await m.page.locator('#act-btn:not([disabled])').count()) await m.page.click('#act-btn', { force: true }).catch(() => {}); for (let k = 0; k < 4; k++) { await m.step(20); words.add(await m.text('.toast')); } }
-    console.log([...words].join(' | ')); say([...words].some((t) => /Trúng rồi|quá/.test(t)), 'Ném còn: ném xong biết trúng, mạnh hay nhẹ'); say(!!(await m.text('#result')), 'Ném còn: bấm bừa vẫn chơi hết ván'); await m.shot('1-het-van'); await close(m);
+    console.log([...words].join(' | ')); say([...words].some((t) => /Trúng rồi|quá/.test(t)), 'Ném còn: ném xong biết trúng, mạnh hay nhẹ'); say(!!(await m.text('#result')), 'Ném còn: bấm bừa vẫn chơi hết ván'); await onward(m, 'Ném còn', at); await m.shot('1-het-van'); await close(m);
   },
   async 'keo-co'() {
     // somebody who has played the old game many times still gets the simple match first
     const m = await match('keo-co', 1, { 'langta.life': '{"games":9}' }), S = () => m.page.evaluate(() => window.__state()), see = (q) => m.page.locator(q).filter({ visible: true }).count(); await m.shot('1-cach-choi');
-    say(!(await see('.tug-brace')) && !(await see('.tug-breath')), 'Kéo co: ván đầu không có Ghì, không có thanh hơi'); await m.page.click('#howto .big'); await m.step(400); say((await S()).s.pulled === 0, 'Kéo co: đứng xem 7 giây thì trận chưa chạy', await m.text('.tug-now')); await m.shot('2-cho-nhip');
+    say(!(await see('.tug-brace')) && !(await see('.tug-breath')), 'Kéo co: ván đầu không có Ghì, không có thanh hơi'); await m.page.click('#howto .big'); await m.step(400); const at = await button(m); say((await S()).s.pulled === 0, 'Kéo co: đứng xem 7 giây thì trận chưa chạy', await m.text('.tug-now')); await m.shot('2-cho-nhip');
     const press = async () => { await m.page.keyboard.press(' '); await m.step(1); };
     for (let k = 0; k < 6; k++) { await press(); await m.step(9); } await m.shot('3-bam-loan'); say(/một lần|sớm|trễ/.test(await m.text('.tug-now')), 'Kéo co: bấm loạn thì có lời', await m.text('.tug-now'));
     const onBeat = async (late, shot) => { if (shot) { await m.page.evaluate(beatFor, [late, 300]); await m.shot(shot); } return m.page.evaluate(beatFor, [late, 20000]); };
     // the first match too has its mini game: told of ahead, waiting for you; begun and left undone it costs nothing
     let s = await onBeat(0.08, '4-dang-keo'); say(s.s.pause > 0, 'Kéo co: ván đầu có mini game'); say(await m.page.evaluate(() => globalThis.__soon?.length === 3), 'Kéo co: mini game được báo trước 3, 2, 1', await m.page.evaluate(() => JSON.stringify(globalThis.__soon))); await m.step(45); await m.shot('4-mini-van-dau');
     await m.page.locator('.tug-mini .hint').first().click({ force: true }); await m.step(840); say(!(await see('.tug-mini')), 'Kéo co: mini game bỏ dở thì kéo tiếp');
-    s = await onBeat(0.08); say(s.over && s.winner === 1, 'Kéo co: ván đầu, bấm hơi trễ vẫn thắng'); const [x, y] = await m.page.evaluate(() => { const b = document.querySelector('#again').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await m.tap([x, y], 2); say(!!(await m.text('#result')), 'Kéo co: cú bấm theo đà lúc vừa thắng không mở ván mới'); await m.step(60); await m.shot('5-thang');
+    s = await onBeat(0.08); say(s.over && s.winner === 1, 'Kéo co: ván đầu, bấm hơi trễ vẫn thắng'); const [x, y] = await m.page.evaluate(() => { const b = document.querySelector('#again').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await m.tap([x, y], 2); say(!!(await m.text('#result')), 'Kéo co: cú bấm theo đà lúc vừa thắng không mở ván mới'); await onward(m, 'Kéo co', at); await m.shot('5-thang');
     // again: now with a mini game, each of the three kinds in turn, played by the way it shows
     await m.page.click('#again'); await m.step(100); await m.page.waitForTimeout(300); await m.shot('6-van-hai'); say(await see('#practice') === 1, 'Kéo co: ván sau có nút Ván tập'); await m.page.click('#howto .big'); s = await onBeat(0); say(s.s.pause > 0, 'Kéo co: ván hai có mini game');
     await m.step(900); say((await S()).s.p.me.mini !== '', 'Mini game: nhìn 15 giây, đồng hồ vẫn chờ', await m.text('.tug-mini .note')); await m.shot(`7-${(await S()).s.p.me.mini}`); await m.close();

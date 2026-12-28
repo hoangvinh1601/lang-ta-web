@@ -54,7 +54,7 @@ summary { font-weight: 800; cursor: pointer; }
 .actions { position: absolute; right: 20px; bottom: max(24px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: end; }
 .actions .big { width: 110px; height: 110px; border-radius: 50%; }
 .result { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); width: clamp(200px, 24vw, 21.25em); max-height: 96%; overflow: auto; text-align: center; } /* beside the board: the winning row stays in view */
-@media (orientation: portrait) { .result { top: auto; bottom: 10px; right: 4vw; transform: none; width: 92vw; --pad: 10px; gap: 6px; } }
+@media (orientation: portrait) { .result { top: auto; bottom: 10px; right: 4vw; transform: none; width: 92vw; --pad: 10px; gap: 6px; } .play:has(#act-btn:not([hidden])) .result { bottom: 108px; } } /* above where the one big button was: your thumb is still going there */
 .result h3 { margin: 0; font-size: 1.6em; } .result p { margin: 0; } .result .why { font-size: .9em; text-wrap: balance; }
 .result table { width: 100%; border-collapse: collapse; }
 .result td { padding: 2px 4px; text-align: left; } .result td:last-child { white-space: nowrap; text-align: right; }

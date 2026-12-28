@@ -5,7 +5,7 @@ permissions: { contents: write }
 jobs:
   thu:
     runs-on: ubuntu-24.04
-    strategy: { fail-fast: false, matrix: { size: [1920x1080] } }
+    strategy: { fail-fast: false, matrix: { size: [390x844, 844x390, 1536x864, 1920x1080] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
