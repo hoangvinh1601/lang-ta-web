@@ -24,7 +24,7 @@ export function createTugHud(host, session, sound = () => {}) {
   const left = el('div', 'tug-left', '<span>Hơi sức <span class="tug-breath"><i></i></span></span>'), act = host.querySelector('#act-btn'), row = el('div', 'tug-row', '<button class="tug-brace">Ghì</button>');
   host.querySelector('.hud').append(top); act.before(lane, left, row); row.append(act);
   const $ = (q) => host.querySelector(q), bb = $('.tug-brace'); left.hidden = bb.hidden = !H.breath;
-  let st = {}, mini = null, sel = null, piece = -1, popT = 0, feedT = 0, sent = false, paused = false, boosted = 0, idle = 0, hinted = false, note = '', offs = 0, guide = '', guideT = 0, down = null;
+  let st = {}, mini = null, sel = null, piece = -1, popT = 0, feedT = 0, sent = false, paused = false, boosted = 0, idle = 0, hinted = false, note = '', offs = 0, guide = '', guideT = 0, down = null, carry = -1;
   const say = (text, color) => { $('.tug-pop').textContent = text; $('.tug-pop').style.color = color; popT = 0.8; }, lead = (text, secs = 2.2) => { guide = text; guideT = secs; };
 
   const brace = (on) => H.breath && session.play({ brace: on });
@@ -46,7 +46,7 @@ export function createTugHud(host, session, sound = () => {}) {
     if (m.kind === 'xep') {
       const c = show ? closes(m) : null, h = c && (piece < 0 || piece === c[0]) ? cellsOf(...c) : [];
       body = `<div class="mb">${m.mat.flatMap((r, y) => r.map((v, x) => `<button data-x="${x}" data-y="${y}" class="${v ? 'full' : ''} ${y === m.row && !v ? 'want' : ''} ${h.includes(`${x},${y}`) ? 'hint' : ''}"></button>`)).join('')}</div>
-      <div class="pieces">${m.pieces.map((p, i) => { const w = Math.max(...p.map((q) => q[0])) + 1, t = Math.max(...p.map((q) => q[1])) + 1; return `<button data-p="${i}" class="${i === piece ? 'on' : ''} ${c && piece < 0 && c[0] === i ? 'hint' : ''}" style="grid-template-columns:repeat(${w},18px)">${Array.from({ length: w * t }, (_, k) => `<i class="${p.some((q) => q[0] === k % w && q[1] === Math.floor(k / w)) ? 'f' : ''}"></i>`).join('')}</button>`; }).join('')}</div>`;
+      <div class="pieces">${m.pieces.map((p, i) => { const w = Math.max(...p.map((q) => q[0])) + 1, t = Math.max(...p.map((q) => q[1])) + 1; return `<button data-p="${i}" class="${i === piece ? 'on' : ''} ${c && piece < 0 && c[0] === i ? 'hint' : ''}" style="grid-template-columns:repeat(${w},1.29em)">${Array.from({ length: w * t }, (_, k) => `<i class="${p.some((q) => q[0] === k % w && q[1] === Math.floor(k / w)) ? 'f' : ''}"></i>`).join('')}</button>`; }).join('')}</div>`;
     }
     if (m.kind === 'nut') body = `<div class="knot"><i style="left:${m.zone * 100}%;width:${m.w * 100}%"></i><b></b></div><button class="big knot-tap ${show ? 'hint' : ''}">Thắt! <kbd>(phím cách)</kbd></button>`;
     const done = Array.from({ length: m.goal }, (_, i) => `<i class="${i < m.score ? 'f' : ''}"></i>`).join('');
@@ -69,18 +69,26 @@ export function createTugHud(host, session, sound = () => {}) {
   const shadow = (e) => { // where the piece in your hand would lie
     if (mini?.kind !== 'xep' || piece < 0) return; const c = cellAt(e), at = c && over(mini, piece, c), on = cellsOf(piece, at); for (const b of box.querySelectorAll('.mb button')) b.classList.toggle('ghost', on.includes(`${b.dataset.x},${b.dataset.y}`));
   };
-  box.onpointermove = shadow; box.onpointerdown = (e) => { down = cellAt(e); shadow(e); };
-  box.onpointerup = (e) => { const c = cellAt(e); if (mini?.kind === 'ghep' && !mini.done && down && c && near(down, c)) trade(down, c); down = null; }; // drawn from one to the next
+  // Drawn from one thing towards its neighbour, however far the finger runs on; or a piece carried up from below and let go over the wall.
+  box.onpointerdown = (e) => { const p = e.target.closest('[data-p]'); down = cellAt(e); carry = p ? +p.dataset.p : -1; if (e.pointerType !== 'mouse') e.target.releasePointerCapture?.(e.pointerId); shadow(e); };
+  box.onpointermove = (e) => { if (carry >= 0 && piece !== carry && cellAt(e)) { touch(); piece = carry; drawMini(); } shadow(e); };
+  box.onpointerup = (e) => {
+    const c = cellAt(e), way = down && c && [c[0] - down[0], c[1] - down[1]], side = way && Math.abs(way[0]) >= Math.abs(way[1]);
+    if (mini && !mini.done && carry >= 0 && c) lay(c); else if (mini?.kind === 'ghep' && !mini.done && way && (way[0] || way[1])) trade(down, [down[0] + (side && Math.sign(way[0])), down[1] + (!side && Math.sign(way[1]))]); down = null; carry = -1;
+  };
   box.onclick = (e) => {
     const b = e.target.closest('button'); if (!b || !mini || mini.done) return;
     if (b.classList.contains('knot-tap')) return knot();
     if (b.dataset.p) { touch(); piece = piece === +b.dataset.p ? -1 : +b.dataset.p; return drawMini(); }
     const c = [+b.dataset.x, +b.dataset.y];
     if (mini.kind === 'ghep') { if (sel && near(sel, c)) return trade(sel, c); touch(); if (sel && String(sel) !== String(c)) note = 'Hai món phải nằm cạnh nhau'; sel = String(sel) === String(c) ? null : c; return drawMini(); }
+    lay(c);
+  };
+  function lay(c) {
     if (piece < 0) return wrong('Bấm một mảnh ở dưới trước');
     const at = over(mini, piece, c); if (!at) return wrong('Mảnh này không vừa chỗ đó'); touch(); placePiece(mini, piece, at); piece = -1; sound('knock', 0.5); if (!mini.done) note = 'Chưa kín hàng viền vàng, xếp tiếp nào'; drawMini();
-  };
-  function knot() { if (mini.done) return; touch(); if (tapKnot(mini)) { sound('knock', 0.5); drawMini(); } else wrong('Trượt rồi: chờ vạch trắng vào dải xanh'); }
+  }
+  function knot() { if (mini.done || mini.seen < 0.6) return; /* a press still meant for the rope */ touch(); if (tapKnot(mini)) { sound('knock', 0.5); drawMini(); } else wrong('Trượt rồi: chờ vạch trắng vào dải xanh'); }
 
   return {
     // Space: tie the knot while that card is open, else pull.
@@ -122,9 +130,9 @@ export function createTugHud(host, session, sound = () => {}) {
       }
       // the game hands me a mini game: open its card; when it ends, report the result once
       if (!st.mini) sent = false;
-      if (st.mini && !mini && !sent && !s.over) { mini = createMini(st.mini, Math.random, config.first ? 1 : config.level); sel = null; piece = -1; idle = 9; note = ''; hinted = true; drawMini(); }
+      if (st.mini && !mini && !sent && !s.over) { mini = Object.assign(createMini(st.mini, Math.random, config.first ? 1 : config.level), { seen: 0 }); sel = null; piece = -1; idle = 9; note = ''; hinted = true; drawMini(); }
       if (mini) {
-        const before = mini.done; if (st.go) mini.go = true; stepMini(mini, dt); idle += dt; const hint = !mini.go || idle > 3; // shown how until you begin, and again when you stand still
+        const before = mini.done; if (st.go) mini.go = true; mini.seen += dt; stepMini(mini, dt); idle += dt; const hint = !mini.go || idle > 3; // shown how until you begin, and again when you stand still
         if (mini.kind === 'nut') { const k = $('.knot b'); if (k) k.style.left = `${mini.x * 100}%`; }
         const t = $('.tug-mini .time i'); if (t) t.style.width = `${Math.max(0, mini.left / MINI.TIME[mini.kind]) * 100}%`;
         if ((mini.done && !before) || hint !== hinted) { hinted = hint; drawMini(); }

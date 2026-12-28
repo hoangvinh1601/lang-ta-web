@@ -1,6 +1,6 @@
 // Village map (1975–2000 countryside): layout, villagers, their daily activities, collisions.
 // Pure data + maths so it runs in tests and in every client. World units are metres; x east, z south.
-import { KITES, WHEELS } from './drift.js';
+import { KITES, WHEELS, MOORED, afloat } from './drift.js';
 export const RADIUS = 86;            // how far you can walk
 export const LAND = 104;             // the island itself: the bamboo ring grows on the strip nobody walks, so the camera behind you never stands in it
 export const SPAWN = { x: 0, z: 46, face: Math.PI }; // just inside the gate, looking down the main road
@@ -171,7 +171,7 @@ export const FOOT = { gom: row(0.8, 0.5), 'ban-viet': row(0.6, 0.35), 'ban-caro'
    'ban-ghe': row(1.6, 0.55), 'chong-tre': row(1.1, 0.65), 'ban-tho': row(0.95, 0.4), 'binh-hoa': row(0.25, 0.25) };
 const FURNISHED = { house: [[row(1.25, 0.9), -1.75, -1.15], [row(1.2, 0.3), 1.75, -1.75], [row(0.6, 0.25), 2.3, 0.2]], dinh: [[row(1.8, 0.7), 0, -2.75], [row(0.55, 0.5), 3.9, -2]],
   school: [-3, 0, 3].flatMap((x) => [0.4, -0.8].map((z) => [row(0.65, 0.44), x, z + 0.19])),
-  boat: [[[-1.4, -0.7, 0, 0.7, 1.4].map((z) => [0, z, 0.6]), 0, 0]], chong: [[row(1, 0.5), 0, 0]], bench: [[row(1, 0.5), 0, 0]], swing: [-1.2, 1.2].map((x) => [[-0.6, -0.3, 0, 0.3, 0.6].map((z) => [0, z, 0.12]), x, 0]) }; // and what stands outdoors on legs of its own
+  boat: [[MOORED, 0, 0]], chong: [[row(1, 0.5), 0, 0]], bench: [[row(1, 0.5), 0, 0]], swing: [-1.2, 1.2].map((x) => [[-0.6, -0.3, 0, 0.3, 0.6].map((z) => [0, z, 0.12]), x, 0]) }; // and what stands outdoors on legs of its own
 const feet = (list) => list.map(({ item, x, z, turn }) => [FOOT[item] || [], x, z, turn]);
 const things = (p, list) => list.flatMap(([foot, x, z, turn = 0]) => foot.map(([a, b, r]) => ({ kind: WALLED[p.kind] ? 'thing' : p.kind, ...world(p, x + a * Math.cos(turn) + b * Math.sin(turn), z - a * Math.sin(turn) + b * Math.cos(turn)), r, thin: true, of: PROPS.indexOf(p) })));
 // Everything you can stand on, once, in its own frame: [x from, to, z from, to, height]. With two more, a slope: the height
@@ -360,7 +360,7 @@ export function npcPos(npc, t) {
 
 export const isMoving = (npc, t) => !waits.has(npc.id) && npc.move.type !== 'still' && (!npc.activity || activity(npc, t).busy);
 
-const HAT = 1.0;
+const HAT = 1.0, SWIM = 0.62; // SWIM: from your middle to your head as you swim (the clip in chibi.glb)
 const ROPE = 2.6; // radius of the turning rope around the jumper
 function pushOut(p, x, z, min) {
   const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
@@ -509,6 +509,9 @@ export function stepPlayer(p, mx, mz, dt, t = 0) {
   }
   const d = Math.hypot(q.x, q.z);
   if (d > RADIUS) { q.x *= RADIUS / d; q.z *= RADIUS / d; }
+  if (p.swim) for (const o of [...solidNear(q.x, q.z), ...afloat(q.x, q.z, t)]) if (o.kind !== 'rail') for (const k of [0, SWIM]) { // you lie in the water, your head ahead of you: what stops it stops all of you
+    const h = { x: q.x + Math.sin(q.face) * k, z: q.z + Math.cos(q.face) * k }, { x, z } = h; if (pushOut(h, o.x, o.z, o.r + 0.45)) { q.x += h.x - x; q.z += h.z - z; into(o); }
+  }
   if (shut(p, q.x, q.z)) { if (!shut(p, q.x, p.z)) q.z = p.z; else if (!shut(p, p.x, q.z)) q.x = p.x; else { q.x = p.x; q.z = p.z; } } // along it, where that is free
   if (q.air != null) { q.up -= JUMP.fall * dt; q.air += q.up * dt; if (q.up < 0 && q.air <= Math.max(0, groundY(q.x, q.z))) q.air = q.up = null; }
   q.on = q.air == null ? (p.swim && soilAt(q.x, q.z, true)?.kind === 'deep' ? 'deep' : soilAt(q.x, q.z)?.kind ?? null) : null;

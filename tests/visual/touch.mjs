@@ -17,6 +17,11 @@ for (const [name, x, z, yaw, secs] of [['luong-rau', bed.x, bed.z - 2.6, 0, 0.9]
   await page.evaluate(([x, z, yaw]) => { const { s, view } = langta; s.player = { ...s.player, x, z, vx: 0, vz: 0, face: yaw }; view.view.yaw = yaw; __step(60, 1); }, [x, z, yaw]);
   await hold('w', secs); await page.keyboard.up('w'); await run(0.3); await snap(name); await run(1); await snap(name + '-sau-1-giay'); await run(8);
 }
+// up against what floats, the way you would swim into it, and under the bridge
+for (const [name, x, z, dx, dz] of [['thuyen-neo-ngang', 38.8, -8.6, 1, 0], ['thuyen-neo-mui', 41.6, -13.6, 0, 1], ['thuyen-cheo', 41, 47, 0, -1], ['vit', 41.6, 9, -1, 0], ['gam-cau', 41, 6, 0, -1]]) {
+  await page.evaluate(([x, z, dx, dz]) => { const { s, view } = langta; s.player = { ...s.player, x, z, vx: 0, vz: 0, swim: true, on: 'deep', face: Math.atan2(dx, dz) }; view.view.yaw = Math.atan2(dx, dz); __step(30, 1); }, [x, z, dx, dz]);
+  for (let i = 0; i < 3; i++) { await hold('w', 0.9); await snap(`boi-${name}-${i}`); } await page.keyboard.up('w'); await run(0.3);
+}
 const names = ['caro', 'o-an-quan', 'co-ganh', 'nhay-day', 'keo-co', 'nem-con'];
 for (let i = 0; i < names.length; i++) {
   await page.click('#menu-btn'); await page.click(`#game-cards button:nth-child(${i + 1})`); await page.click(`#modes button:nth-child(${i ? 1 : 3})`); await page.click('#vs-bot');

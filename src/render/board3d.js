@@ -10,8 +10,7 @@ import * as GANH from '../games/co-ganh.js';
 const TOP = 1.0, SKIN = 0xffdcc0, ease = (k) => k * k * (3 - 2 * k);
 
 // yard: the spot in the village it is played on (village3d.js, lend); place: the element your finger or mouse is on.
-// opts.onMove(move): you chose a move. opts.myTurn(): true when it is your turn to play. opts.tell(text): a few words, which lie
-// beside the table (play.js). Whatever you press, something happens on the board or a line says why not.
+// opts.onMove(move): you chose a move. opts.myTurn(): true when it is your turn to play. opts.tell(text): a few words (play.js). Whatever you press, something happens on the board or a line says why not.
 export function createBoard3D(yard, place, game, opts = {}) {
   const { scene, camera } = yard, oaq = game === 'o-an-quan', still = (m) => { m.userData.still = true; scene.add(m); };
   const bed = tpart(new THREE.BoxGeometry(oaq ? 12 : 7.4, 0.5, oaq ? 5.4 : 7.4), 'planks', '#a8743f', 0, 0.75, 0); bed.name = 'ban';
@@ -43,8 +42,8 @@ export function createBoard3D(yard, place, game, opts = {}) {
     keep.scale.setScalar(1); use.scale.setScalar(0.02);
     return use === arms[0] ? sh : sh2;
   }
-  // What you point at stands on the board, so where you point is reckoned as high as its middle (at): on the bare board behind it is already the next row.
-  const at = oaq ? 0.12 : 0.3, ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP - at), hit = new THREE.Vector3();
+  // What you point at stands on the board, so where you point is reckoned at the height where it looks to be (at): on the bare board behind it is already the next row.
+  const at = oaq ? 0.12 : 0.16, ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP - at), hit = new THREE.Vector3();
   const shake = { k: 0 }, pointer = { x: 0, z: 0, on: false, down: false };
   const g = oaq ? oaqBoard(scene) : ganhBoard(scene);
   function toWorld(e) {
@@ -53,7 +52,6 @@ export function createBoard3D(yard, place, game, opts = {}) {
     if (!ray.ray.intersectPlane(plane, hit)) return false;
     scene.worldToLocal(hit); pointer.x = hit.x; pointer.z = hit.z; pointer.on = true; return true;
   }
-  const onScreen = new THREE.Vector3(), table = () => { const { width, height } = place.getBoundingClientRect(), y = corners[0].slice(0, 4).map((c) => (1 - scene.localToWorld(onScreen.copy(c)).project(camera).y) / 2 * height); return { top: Math.min(...y), bottom: Math.max(...y), mid: width / 2 }; }; // from where to where the table top reaches in the window
   // sight(up): the point that high over the board on the line from your eye to where you point, so on the screen it lies under the pointer
   const sight = (up) => { const { x, y, z } = camera.position, k = (up - at) / (y - TOP - at); return { x: pointer.x + (x - pointer.x) * k, y: TOP + up, z: pointer.z + (z - pointer.z) * k }; };
   const ctx = { me, foe, pointer, sight, shake, opts, tell: (text) => opts.tell?.(text), mine: () => ctx.s && !ctx.s.over && ctx.s.turn === ctx.myTeam && opts.myTurn?.() };
@@ -79,7 +77,7 @@ export function createBoard3D(yard, place, game, opts = {}) {
       else yard.aim(from.set(sx, TOP + (oaq ? 4.2 : 4.6), side * (oaq ? 5.6 : 6.2)), to.set(0, TOP, side * (oaq ? 0.4 : 0.6)), corners[side > 0 ? 0 : 1], true);
       yard.follow(0, 0, dt); yard.render();
     },
-    table, back: yard.back, clear: yard.clear, resize: yard.resize, dispose: yard.dispose,
+    back: yard.back, clear: yard.clear, resize: yard.resize, dispose: yard.dispose,
   };
 }
 
@@ -115,7 +113,7 @@ function ganhBoard(scene) {
   const px = (i) => [((i % N) + 0.5) * 512 / N, (Math.floor(i / N) + 0.5) * 512 / N];
   for (let i = 0; i < N * N; i++) for (const { to } of GANH.neighbours(i)) if (to > i) { c.beginPath(); c.moveTo(...px(i)); c.lineTo(...px(to)); c.stroke(); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const MID = 0.22, tmp = new THREE.Vector3(); // from a piece's foot to its middle
+  const MID = 0.08, tmp = new THREE.Vector3(); // from a piece's foot to what looks like its middle, seen from above
   const board = new THREE.Mesh(new THREE.BoxGeometry(N * step, 0.08, N * step), clay({ map: tex })); board.position.y = TOP + 0.04; board.receiveShadow = true; scene.add(board);
   const marks = markers(scene, 28, 0.8), dots = markers(scene, 20, 0);
   const pieces = new Map(), make = (team) => { const m = itemMesh(team === 1 ? 'non-la' : 'gao-dua', team); m.scale.setScalar(1.25); return m; };

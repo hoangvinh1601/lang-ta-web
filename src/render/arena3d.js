@@ -59,7 +59,7 @@ export function createArenaView(place, n, avatar = null) {
     for (const i of s.line || []) pieces.get(i)?.position.setY(0.3 + Math.abs(Math.sin(t * 5)) * 0.4);
 
     if (mine) {
-      const { p, c } = mine, cx = Math.floor(c.position.x), cz = Math.floor(c.position.z);
+      const { p, c } = mine, cx = Math.floor(p.x), cz = Math.floor(p.z); // the square the piece goes to, not the one your picture has got to
       cursor.visible = !!p.carry && s.turn === p.team && cx >= 0 && cz >= 0 && cx < n && cz < n && !+s.board[cz * n + cx];
       cursor.position.set(cx + 0.5, 0.11, cz + 0.5);
       placeCamera(c.position);

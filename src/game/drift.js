@@ -16,6 +16,20 @@ export function lap({ x, z, len, r }, d) {
   if (d < len) return { x: x + s * r, z: z + s * (d - L), face: back ? Math.PI : 0 };
   const a = (d - len) / r; return { x: x + s * Math.cos(a) * r, z: z + s * (L + Math.sin(a) * r), face: (back ? Math.PI : 0) - a };
 }
+export const duckling = (i, t) => lap(DUCKS, t * DUCKS.speed - i * DUCKS.gap - (i ? 0.25 : 0)); // the first is their mother
+// How far each boat has been rowed. It waits for who swims in its way.
+const rowed = BOATS.map((B) => B.from);
+export const boatAt = (i) => ({ ...lap(BOATS[i], rowed[i]), d: rowed[i] });
+export const row = (dt, you) => BOATS.forEach((B, i) => { const q = boatAt(i); if (!(you.wet && Math.hypot(q.x - you.x, q.z - you.z) < 4)) rowed[i] += B.speed * dt; });
+// A hull as discs along its keel, [metres from its middle, radius]: the rowed ones, and those tied up (village.js)
+const SAMPAN = [[-1.9, 0.5], [-1.3, 0.65], [-0.6, 0.68], [0.1, 0.67], [0.8, 0.62], [1.4, 0.48], [2, 0.34], [2.5, 0.15]];
+export const MOORED = [[0, 0.96], [0.7, 0.92], [1.4, 0.8], [2, 0.6], [2.35, 0.35]].flatMap(([z, r]) => (z ? [[0, z, r], [0, -z, r]] : [[0, z, r]]));
+// What floats by near you just now, as solid as what stands (village.js, stepPlayer)
+export function afloat(x, z, t) {
+  const out = []; if (Math.abs(x - 41) > 5) return out;
+  BOATS.forEach((_, i) => { const q = boatAt(i); if (Math.abs(q.z - z) < 5) for (const [k, r] of SAMPAN) out.push({ kind: 'boat', x: q.x + Math.sin(q.face) * k, z: q.z + Math.cos(q.face) * k, r, thin: true }); });
+  if (Math.abs(DUCKS.z - z) < DUCKS.len) for (let i = 0; i < DUCKS.n; i++) out.push({ kind: 'duck', ...duckling(i, t), r: i ? 0.22 : 0.3, thin: true }); return out;
+}
 // the birds fly in a wedge round the village: i counts from the one in front
 export function egret(i, t) {
   const E = EGRETS, side = i % 2 ? 1 : -1, row = Math.ceil(i / 2), a = (t * E.speed - row * 1.5) / E.r, r = E.r + side * row * 1.1;

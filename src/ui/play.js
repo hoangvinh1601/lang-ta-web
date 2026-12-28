@@ -15,7 +15,7 @@ const itemName = (id) => ITEMS.find((i) => i.id === id)?.name || '';
 
 // onStop(): back to the village. onDone(won): a match was played to its end. yard(place, game): a spot in the village to play on.
 export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
-  const stick = makeStick($('#stick')), actBtn = $('#act-btn'), backBtn = $('#seat-btn'), howto = $('#howto'), shout = $('#shout'), told = $('#told');
+  const stick = makeStick($('#stick')), actBtn = $('#act-btn'), backBtn = $('#seat-btn'), howto = $('#howto'), shout = $('#shout');
   let run = null, place = $('#view'), practice = null; // practice(): the same game with only its main thing
 
   // again(): starts the same match once more; left out for an online room.
@@ -23,14 +23,14 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
     stop(); practice = easy;
     const { game, style, boardSize } = session.config, action = !!GAMES[game].action;
     const kind = action ? 'action' : GAMES[game].arena && STYLES[style].arena ? 'arena' : game !== 'caro' && view3d ? 'board' : 'flat';
-    const mine = run = { session, kind, again, view: null, tug: null, intro: action && !session.room, last: 0, frame: 0, shown: false, power: 0, powerT: 0, seen: {}, yard: null, me: null, yaw: 0, said: null, quiet: 0, t: 0 };
+    const mine = run = { session, kind, again, view: null, tug: null, intro: action && !session.room, last: 0, frame: 0, shown: false, power: 0, powerT: 0, seen: {}, told: '', yard: null, me: null, yaw: 0, said: null, quiet: 0, t: 0 };
     onStart();
     $('#result').hidden = true;
     $('#play').classList.toggle('classic', kind !== 'arena');
     $('#shove').hidden = kind !== 'arena' || style !== 'team';
     $('#power').hidden = game !== 'nem-con';
     actBtn.hidden = !action; actBtn.disabled = false; actBtn.textContent = HOW_TO[game].button || '';
-    showHowTo(session.config); shout.hidden = told.hidden = true; $('#play').classList.toggle('seated', kind === 'board'); free(false); home();
+    showHowTo(session.config); shout.hidden = true; $('#play').classList.toggle('seated', kind === 'board'); free(false); home();
     // the 3D views load when first needed
     const view = kind === 'action' ? (await import('../render/action3d.js')).createActionView
       : kind === 'board' ? (await import('../render/board3d.js')).createBoard3D
@@ -82,13 +82,9 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
     hear(r, r.yard.greet(p));
   }
   function hear(r, said, loud = false) { if (!said || (!loud && r.t < r.quiet)) return; r.said = { ...said, until: r.t + 2.4 }; r.quiet = r.t + 3.2; shout.textContent = said.text; }
-  // A few words when you press, or when something happens: never silence. They lie off the table, whose pieces you are looking at: below
-  // it, or above it, or where neither has the room (or you walk about) at the right under the words at the top. The table moves, so they do.
-  function tell(text) { if (!run) return; told.textContent = text; told.hidden = !text; run.told = 1 + text.length * 0.045; if (text) putTold(run); }
-  function putTold(r) {
-    const { top, bottom, mid } = r.me ? { top: 0, bottom: tall } : r.view.table(), w = told.offsetWidth, h = told.offsetHeight, edge = r.edge ?? wide, high = $('#play .hud').getBoundingClientRect().bottom + 8, low = tall * (1 - (r.want?.[1] || 0)) - 4;
-    const under = bottom + 8 + h <= low, over = top - 8 - h >= high; told.style.transform = `translate(${Math.max(8, Math.min(under || over ? mid - w / 2 : edge, edge - w - 8))}px, ${under ? bottom + 8 : over ? top - 8 - h : high}px)`;
-  }
+  // A few words when you press, or when something happens: never silence. They take the place of the line that says what to do, for
+  // a moment and in dark: one line, one place, never over the board, however large the window is or wherever the table stands in it.
+  function tell(text) { if (run) { run.told = text; run.toldFor = 1 + text.length * 0.045; } }
   function crowd(r, s, dt) {
     r.t += dt; if (!r.yard) return; if (!r.view.busy?.() && !r.intro) for (const [what, team] of watch(r.seen, s)) hear(r, r.yard.cheer(what, team), what === 'won');
     const at = r.said && r.t < r.said.until ? r.yard.words(r.said.who) : null; shout.hidden = !at?.visible; if (shout.hidden) return;
@@ -107,7 +103,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
 
   function tick(now) {
     const r = run, dt = r.last ? Math.min(0.1, (now - r.last) / 1000) : 0; // the first frame starts the clock
-    r.last = now; if (!told.hidden && (r.told -= dt) <= 0) told.hidden = true;
+    r.last = now; if ((r.toldFor -= dt) <= 0) r.told = '';
     if (!r.intro) r.session.update(dt);
     const s = r.session.state(), me = s?.players.find((p) => p.id === r.session.me);
     if (s) {
@@ -118,7 +114,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
         r.view.draw(s, r.session.me, dt);
         drawBoard($('#mini').getContext('2d'), s, 150, { me: r.session.me, mini: true });
       } else { about(r, s, dt); r.view.draw(s, r.kind === 'action' ? r.session.me : me?.team, dt, r.me); }
-      crowd(r, s, dt); if (!told.hidden) putTold(r);
+      crowd(r, s, dt);
       if (r.kind === 'action') actionHud(r, s, me, dt); else turnHud(r, s, me);
       if (s.over && !r.shown && !r.view.busy?.()) { r.shown = true; result(r, s, me); }
     }
@@ -184,7 +180,8 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
     const by = r.view.by?.() || s.last?.team; // the board may still be showing the move before the last
     $('#turn').innerHTML = s.over && !busy ? '' : busy ? `${dot(by)}Đội ${TEAMS[by].name} đang ${s.game === 'o-an-quan' ? 'rải sỏi' : 'đi'}`
       : `${dot(s.turn)}Lượt đội ${TEAMS[s.turn].name}${who && !mine ? `: ${escapeHtml(who.name)}` : ''}${mine ? ' (bạn)' : ''}${s.turnLeft ? ` · ${Math.ceil(s.turnLeft)}s` : ''}`;
-    if (r.me || (r.free && !mine && !busy && !s.over)) $('#carry').innerHTML = r.me ? ABOUT.on : ABOUT.seat;
+    $('#carry').classList.toggle('told', !!r.told && !r.me); if (r.told && !r.me) $('#carry').textContent = r.told;
+    else if (r.me || (r.free && !mine && !busy && !s.over)) $('#carry').innerHTML = r.me ? ABOUT.on : ABOUT.seat;
     else $('#carry').textContent = !me || (s.over && !busy) ? '' : r.kind === 'arena' ? (me.carry ? `Đang cầm: ${itemName(me.carry)}` : `Đi tìm đồ màu ${TEAMS[me.team].name}`)
       : r.kind === 'board' ? r.view.saying() || (busy ? 'Chạm để xem nhanh' : '') : busy ? 'Chạm để xem nhanh' : how.hint;
   }

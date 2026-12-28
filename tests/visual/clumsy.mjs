@@ -52,11 +52,11 @@ async function byEye(m) {
     if (!(await mine(m)) || await m.text('#result')) return say(false, 'Cờ gánh bằng mắt: ván hết sớm'); await m.page.evaluate((c) => { __g.s.b = [...c].map(Number); __g.s.moves = 0; }, cells); await m.step(40);
     const row = `hàng ${Math.floor(to / 5) + 1}, ${way}`, on = async (i) => m.spot((i % 5 - 2) * 1.5, (Math.floor(i / 5) - 2) * 1.5), near = (l, q) => l.sort((a, b) => gap(a.foot, q) - gap(b.foot, q))[0];
     const a = near((await m.see()).filter((o) => o.what === 'mine'), await on(from)); let p = [a.x, a.y], off = 0; await m.down(p); await m.step(3); if (!next) { await m.up(); await m.step(3); }
-    const spots = (await m.see()).filter((o) => o.what === 'spot'); if (!spots.length) { say(false, `${row}: bấm giữa nón mà không cầm được`, await m.text('#told')); bad++; await m.up(); continue; } const s = near(spots, await on(to));
+    const spots = (await m.see()).filter((o) => o.what === 'spot'); if (!spots.length) { say(false, `${row}: bấm giữa nón mà không cầm được`, await m.text('#carry.told')); bad++; await m.up(); continue; } const s = near(spots, await on(to));
     if (next) { // first out beside the board, where nothing draws it: there it is right under the pointer; then bring it, looking, until it lies on the spot to the eye
       const seen = async () => (await m.see()).find((o) => o.id === a.id); p = await m.spot(4.4, 0.4); await m.move(p); await m.step(20); let h = await seen(); off = Math.round(gap(p, [h.x, h.y])); far = Math.max(far, off);
       for (let k = 0; k < 9; k++) { const q = next(h, p, s); if (gap(q, p) < s.half * 0.3) break; p = q; await m.move(p); await m.step(12); h = await seen(); } } else { p = [s.x, s.y]; await m.down(p); await m.step(3); }
-    if (way === 'tâm nón lên chấm') await m.shot(`mat-${from}-${to}`); await m.up(); await m.step(2); const words = await m.text('#told'); await m.step(8);
+    if (way === 'tâm nón lên chấm') await m.shot(`mat-${from}-${to}`); await m.up(); await m.step(2); const words = await m.text('#carry.told'); await m.step(8);
     const down = await m.page.evaluate(([f, t]) => __g.s.moves > 0 || (__g.last?.move.from === f && __g.last?.move.to === t), [from, to]), at = (await m.see()).filter((o) => o.what === 'mine').some((o) => gap(o.foot, s.foot) < 6);
     console.log(`  ${row}: nón cách con trỏ ${off} điểm ảnh`, down && at ? 'đặt được' : `KHÔNG ĐẶT ĐƯỢC: ${words}`); if (!(down && at)) { bad++; await m.tap([a.x, a.y]); await m.step(10); if ((await m.see()).some((o) => o.what === 'spot')) { const [t] = (await m.see()).filter((o) => o.what === 'spot'); await m.tap([t.x, t.y]); } }
   }
@@ -66,7 +66,7 @@ const PLAY = {
   async 'co-ganh-mat'() { const m = await match('co-ganh'); await mine(m); await m.step(20); await byEye(m); await close(m); },
   'mini-ghep': () => mini('ghep'), 'mini-xep': () => mini('xep'), 'mini-nut': () => mini('nut'),
   async 'co-ganh'() {
-    const m = await match('co-ganh'), at = (i, dx = 0, dz = 0) => m.spot((i % 5 - 2) * 1.5 + dx, (Math.floor(i / 5) - 2) * 1.5 + dz), told = () => m.text('#told'), hold = () => m.text('#carry'); await mine(m); await m.shot('1-bat-dau');
+    const m = await match('co-ganh'), at = (i, dx = 0, dz = 0) => m.spot((i % 5 - 2) * 1.5 + dx, (Math.floor(i / 5) - 2) * 1.5 + dz), told = () => m.text('#carry.told'), hold = () => m.text('#carry'); await mine(m); await m.shot('1-bat-dau');
     await m.tap(await at(7)); say(/quân của bạn/.test(await told()), 'Cờ gánh: bấm ô trống khi chưa cầm quân thì có lời', await told());
     await m.tap(await at(2)); say(/đội kia/.test(await told()), 'Cờ gánh: bấm quân đội kia thì có lời', await told());
     await m.tap(await at(20)); await m.step(20); await m.shot('2-cam-goc');
@@ -88,7 +88,7 @@ const PLAY = {
     say(n === 45 || !!(await m.text('#result')), `Cờ gánh: tay vụng chơi hết ván hoặc 45 lượt liền, ${n} lượt`); await m.shot('6-het-van'); await close(m);
   },
   async 'o-an-quan'() {
-    const m = await match('o-an-quan'), pit = (i) => (i === 0 ? [-4.9, 0] : i === 6 ? [4.9, 0] : i < 6 ? [-4.6 + i * 1.53, 0.85] : [4.6 - (i - 6) * 1.53, -0.85]), at = (i) => m.spot(...pit(i)), told = () => m.text('#told'), arrow = (i, right) => m.spot(-4.6 + i * 1.53 + (right ? 0.85 : -0.85), 2.22);
+    const m = await match('o-an-quan'), pit = (i) => (i === 0 ? [-4.9, 0] : i === 6 ? [4.9, 0] : i < 6 ? [-4.6 + i * 1.53, 0.85] : [4.6 - (i - 6) * 1.53, -0.85]), at = (i) => m.spot(...pit(i)), told = () => m.text('#carry.told'), arrow = (i, right) => m.spot(-4.6 + i * 1.53 + (right ? 0.85 : -0.85), 2.22);
     await mine(m); await m.shot('1-bat-dau');
     await m.tap(await at(9)); say(/đội kia/.test(await told()), 'Ô ăn quan: bấm hàng đội kia thì có lời', await told());
     await m.tap(await at(6)); say(/quan/.test(await told()), 'Ô ăn quan: bấm ô quan thì có lời', await told());

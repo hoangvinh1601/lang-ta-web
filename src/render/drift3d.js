@@ -3,7 +3,7 @@
 import { THREE, part } from './models.js';
 import { gather, piece } from './kit.js';
 import { chibi, animateChibi } from './people.js';
-import { BOATS, DUCKS, EGRETS, KITES, WHEELS, lap, egret, kite } from '../game/drift.js';
+import { BOATS, DUCKS, EGRETS, KITES, WHEELS, boatAt, row, duckling, egret, kite } from '../game/drift.js';
 
 const v2 = (l) => l.map(([x, y]) => new THREE.Vector2(x, y));
 export function sampan(second) { // its water line at 0, its bow towards +z
@@ -74,7 +74,7 @@ const TIME = { value: 0 };
 // duck: the model of the ducks on the pond. Returns tick(t, dt, you, reach): you { x, z, wet }, reach: how far people are drawn
 export function createDrift(scene, duck) {
   const all = new THREE.Group(); scene.add(all);
-  const boats = BOATS.map((B, i) => { const g = new THREE.Group(), hull = piece(gather(sampan(i)), false), c = chibi({ ...B.look, ring: null }), blade = piece(gather(oar()), false); c.position.set(0, 0.3, -1.75); blade.position.set(0.42, 1.25, -1.35); g.add(hull, c, blade); c.userData.mark.visible = false; all.add(g); return { B, g, c, blade, d: B.from }; });
+  const boats = BOATS.map((B, i) => { const g = new THREE.Group(), hull = piece(gather(sampan(i)), false), c = chibi({ ...B.look, ring: null }), blade = piece(gather(oar()), false); c.position.set(0, 0.3, -1.75); blade.position.set(0.42, 1.25, -1.35); g.add(hull, c, blade); c.userData.mark.visible = false; all.add(g); return { g, c, blade }; });
   const young = piece(duck, false), ducks = new THREE.InstancedMesh(young.geometry, young.material, DUCKS.n), birdMat = new THREE.MeshBasicMaterial({ vertexColors: true }), birds = new THREE.InstancedMesh(wings(), birdMat, EGRETS.n), M = new THREE.Matrix4(), at = new THREE.Object3D();
   birdMat.onBeforeCompile = (sh) => { sh.uniforms.TIME = TIME; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float TIME;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat beat = sin(TIME * 7. + float(gl_InstanceID) * 1.3) * smoothstep(-.6, .4, sin(TIME * .7 + float(gl_InstanceID) * .4)); transformed.y += abs(position.x) * (.12 + beat * .5);'); };
   const kites = KITES.map((K) => piece(kitePaper(K.color), false)), LINE = 9, line = new THREE.BufferGeometry(), run = new Float32Array(KITES.length * (LINE - 1) * 6), lines = new THREE.LineSegments(line, new THREE.LineBasicMaterial({ color: 0x9a8a6a })); line.setAttribute('position', new THREE.BufferAttribute(run, 3));
@@ -83,13 +83,12 @@ export function createDrift(scene, duck) {
   const put = (mesh, i, q, y, k) => { at.position.set(q.x, y, q.z); at.rotation.set(0, q.face, 0); at.scale.setScalar(k); at.updateMatrix(); mesh.setMatrixAt(i, at.matrix); };
   return { group: all, tick(t, dt, you, reach) {
     TIME.value = t;
-    for (const b of boats) {
-      const q = lap(b.B, b.d), far = Math.hypot(q.x - you.x, q.z - you.z); if (!(you.wet && far < 4)) b.d += b.B.speed * dt; // it waits for who swims in its way
-      b.g.visible = far < reach * 1.4; if (!b.g.visible) continue; const pull = Math.sin(b.d * 2.4);
-      b.g.position.set(q.x, 0.1 + Math.sin(t * 1.3 + b.d) * 0.025, q.z); b.g.rotation.set(Math.sin(t * 1.1) * 0.012, q.face, Math.sin(t * 0.9) * 0.025);
+    row(dt, you); for (const [i, b] of boats.entries()) {
+      const q = boatAt(i); b.g.visible = Math.hypot(q.x - you.x, q.z - you.z) < reach * 1.4; if (!b.g.visible) continue; const pull = Math.sin(q.d * 2.4);
+      b.g.position.set(q.x, 0.1 + Math.sin(t * 1.3 + q.d) * 0.025, q.z); b.g.rotation.set(Math.sin(t * 1.1) * 0.012, q.face, Math.sin(t * 0.9) * 0.025);
       animateChibi(b.c, t, false, 'fish'); b.c.rotation.x = 0.1 + pull * 0.09; b.blade.rotation.set(0.35 + pull * 0.4, 0, 0.22);
     }
-    ducks.visible = Math.hypot(DUCKS.x - you.x, DUCKS.z - you.z) < 40; if (ducks.visible) { for (let i = 0; i < DUCKS.n; i++) put(ducks, i, lap(DUCKS, t * DUCKS.speed - i * DUCKS.gap - (i ? 0.25 : 0)), 0.06 + Math.sin(t * 2 + i) * 0.015, i ? 0.62 : 1.05); ducks.instanceMatrix.needsUpdate = true; }
+    ducks.visible = Math.hypot(DUCKS.x - you.x, DUCKS.z - you.z) < 40; if (ducks.visible) { for (let i = 0; i < DUCKS.n; i++) put(ducks, i, duckling(i, t), 0.06 + Math.sin(t * 2 + i) * 0.015, i ? 0.62 : 1.05); ducks.instanceMatrix.needsUpdate = true; }
     for (let i = 0; i < EGRETS.n; i++) { const q = egret(i, t); put(birds, i, q, q.y, 1.7); } birds.instanceMatrix.needsUpdate = true;
     let o = 0; KITES.forEach((K, i) => { const q = kite(K, t), p = (j) => { const f = j / (LINE - 1); return [K.x + (q.x - K.x) * f, 1.1 + (q.y - 1.1) * f - Math.sin(f * Math.PI) * 1.6, K.z + (q.z - K.z) * f]; }; kites[i].position.set(q.x, q.y, q.z); kites[i].rotation.set(-0.5, Math.atan2(K.x - q.x, K.z - q.z), q.roll, 'YXZ'); for (let j = 1; j < LINE; j++) { run.set(p(j - 1), o); run.set(p(j), o + 3); o += 6; } }); line.attributes.position.needsUpdate = true;
     wheels.visible = WHEELS.some(([x, z]) => Math.hypot(x - you.x, z - you.z) < 45); if (wheels.visible) { WHEELS.forEach(([x, z, turn = 0], i) => FAN.forEach(([a, y, d], j) => { at.position.set(x + Math.cos(turn) * a + Math.sin(turn) * (d + 0.06), y, z - Math.sin(turn) * a + Math.cos(turn) * (d + 0.06)); at.rotation.set(0, turn, -t * (2.2 + ((i * 5 + j) % 4) * 0.5) - Math.sin(t * 0.4 + j) * 1.5, 'YXZ'); at.scale.setScalar(1); at.updateMatrix(); wheels.setMatrixAt(i * FAN.length + j, at.matrix); })); wheels.instanceMatrix.needsUpdate = true; }
