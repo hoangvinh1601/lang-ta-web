@@ -10,17 +10,22 @@ const CARD = { caro: 1, 'o-an-quan': 2, 'co-ganh': 3, 'nhay-day': 4, 'keo-co': 5
 
 export async function match(game, mode = 1, saved = {}) {
   const { page, errors, close } = await open(browser, 'about:blank', { width: WIDE, height: HIGH, dpr: WIDE > 1300 ? 0.5 : 1, touch: WIDE < 900, saved: { 'langta.avatar': '{"name":"An"}', 'langta.guard': '{"level":1}', ...saved } });
-  await page.route('**/src/net/session.js', async (r) => r.fulfill({ contentType: 'text/javascript', body: (await readFile(new URL('../../src/net/session.js', import.meta.url), 'utf8')).replace('state: () => snapshot(g)', 'state: (globalThis.__state = () => snapshot(g))') })); // so the player here can see what is on the board
+  await page.route('**/src/net/session.js', async (r) => r.fulfill({ contentType: 'text/javascript', body: (await readFile(new URL('../../src/net/session.js', import.meta.url), 'utf8')).replace('state: () => snapshot(g)', 'state: (globalThis.__g = g, globalThis.__state = () => snapshot(g))') })); // so the test can lay out a board, and see how the match stands
   await page.goto(site.url);
   const step = (n) => page.evaluate((n) => __step(n), n), text = (q) => page.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility()).map((e) => e.textContent.trim()).join(' | '), q);
   for (let i = 0; !(await page.evaluate(() => { globalThis.langtaGuard && (langtaGuard.hold = true); __step(2, 0); return document.querySelector('#enter')?.disabled === false; })); i++) { if (i > 600) throw new Error('không mở được'); await page.waitForTimeout(100); }
   await page.click('#enter'); await step(30); await page.click('#menu-btn'); await page.click(`#game-cards button:nth-child(${CARD[game]})`); await page.click(`#modes button:nth-child(${mode})`); await step(5);
   await page.click('#vs-bot'); await page.waitForLoadState('networkidle'); await step(20); await page.waitForTimeout(400); await step(100);
-  const M = { page, step, text, close, errors, shot: async (n) => { for (let k = 0; k < 3; k++) try { return writeFileSync(`${out}/${game}-${n}.png`, await page.screenshot({ animations: 'disabled', timeout: 10000 })); } catch (e) { if (k === 2) console.log(`không chụp được ${game}-${n}:`, e.message.split('\n')[0]); } },
+  const TOUCH = WIDE < 900, cdp = TOUCH && await page.context().newCDPSession(page), finger = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] }); // a phone is played with a finger, which is gone from the glass between two presses
+  const M = { page, step, text, close, errors, down: async (p) => { if (TOUCH) return finger('touchStart', p); await page.mouse.move(...p); await step(1); await page.mouse.down(); }, move: (p) => (TOUCH ? finger('touchMove', p) : page.mouse.move(...p)), up: () => (TOUCH ? finger('touchEnd') : page.mouse.up()),
+    // What you see: the pieces and the yellow spots as they are drawn, and where that is on the screen (id, middle x y, foot, half its width)
+    see: () => page.evaluate(() => { const { scene, camera } = __drawn, out = [], HUE = { ConeGeometry: 'mine', SphereGeometry: 'theirs' }; let table; scene.traverse((o) => { if (o.name === 'ban') table = o.parent; }); const v = table.position.clone(), on = () => { v.project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
+      const look = (what, o) => { let l = 1e9, t = 1e9, r = -1e9, b = -1e9; o.updateWorldMatrix(true, true); o.traverse((m) => { const p = m.geometry?.attributes.position; for (let i = 0; i < (p?.count || 0); i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const [x, y] = on(); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); } }); v.setFromMatrixPosition(o.matrixWorld); out.push({ what, id: o.uuid, x: (l + r) / 2, y: (t + b) / 2, foot: on(), half: (r - l) / 2, tall: b - t }); };
+      for (const o of table.children) if (o.visible) { const kid = HUE[o.children[0]?.geometry?.type]; if (kid && o.scale.x === 1.25) look(kid, o); else if (o.geometry?.type === 'RingGeometry' && o.material.color.getHex() === 0xffb300) look('spot', o); } return out; }), shot: async (n) => { for (let k = 0; k < 3; k++) try { return writeFileSync(`${out}/${game}-${n}.png`, await page.screenshot({ animations: 'disabled', timeout: 10000 })); } catch (e) { if (k === 2) console.log(`không chụp được ${game}-${n}:`, e.message.split('\n')[0]); } },
     // where a point of the board lies on the screen; the board is the wide flat box on the table
     spot: (x, z) => page.evaluate(([x, z]) => { const { scene, camera } = __drawn; let b; scene.traverse((o) => { if (o.name === 'ban') b = o.parent; }); b.updateWorldMatrix(true, false); const v = b.position.clone().set(x, 1.05, z).applyMatrix4(b.matrixWorld).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, [x, z]),
-    tap: async (p, wait = 6) => { await page.mouse.move(p[0], p[1]); await step(1); await page.mouse.down(); await step(2); await page.mouse.up(); await step(wait); },
-    drag: async (a, b) => { await page.mouse.move(...a); await step(1); await page.mouse.down(); await step(3); await page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); await step(3); await page.mouse.move(...b); await step(8); await page.mouse.up(); await step(6); },
+    tap: async (p, wait = 6) => { await M.down(p); await step(2); await M.up(); await step(wait); },
+    drag: async (a, b) => { await M.down(a); await step(3); await M.move([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); await step(3); await M.move(b); await step(8); await M.up(); await step(6); },
   };
   return M;
 }
@@ -37,7 +42,26 @@ async function mini(kind) { // one card, opened in the second match, played by t
   if (kind === 'nut') { await q.page.evaluate(() => { document.querySelector('.knot-tap').click(); }); await q.shot('9-nut'); for (let i = 0; i < 400 && !/Xong|Hết/.test(await note()); i++) { const go = await q.page.evaluate(() => { const [i, b] = document.querySelector('.knot').children, x = parseFloat(b.style.left), a = parseFloat(i.style.left); return x > a + 3 && x < a + parseFloat(i.style.width) - 3; }); if (go) await q.page.keyboard.press(' '); await q.step(2); } }
   say(/Xong/.test(await note()), `${kind}: làm theo mẫu là xong`, await note()); await q.shot(`9-${kind}-xong`); await q.step(200); say(!(await q.page.locator('.tug-mini').isVisible()) && (/Kéo!/.test(await q.text('#act-btn')) || !!(await q.text('#result'))), `${kind}: xong thì kéo tiếp`); await close(q);
 }
+const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+// Cờ gánh with your eyes only: take the hat you see, bring it over the yellow spot you see, let go; on every row, as people hold it.
+async function byEye(m) {
+  // rows from the far side, where they lie closest together; the first is the board a player sent a picture of
+  const BOARDS = [['0021110211101010111011010', 11, 6], ['0200000100000000000000001', 7, 2], ['2000000000001000000000001', 12, 7], ['2000000000000000010000001', 17, 12], ['2000000000001000000000001', 12, 17], ['2000000000000000100000001', 16, 21]];
+  const WAYS = { 'tâm nón lên chấm': (h, p, s) => [p[0] + s.x - h.x, p[1] + s.y - h.y], 'chân nón lên chấm': (h, p, s) => [p[0] + s.x - h.foot[0], p[1] + s.y - h.foot[1]], 'con trỏ lên chấm': (h, p, s) => [s.x, s.y], 'bấm rồi bấm': null }; let far = 0, bad = 0;
+  for (const [cells, from, to] of BOARDS) for (const [way, next] of Object.entries(WAYS)) {
+    if (!(await mine(m)) || await m.text('#result')) return say(false, 'Cờ gánh bằng mắt: ván hết sớm'); await m.page.evaluate((c) => { __g.s.b = [...c].map(Number); __g.s.moves = 0; }, cells); await m.step(40);
+    const row = `hàng ${Math.floor(to / 5) + 1}, ${way}`, on = async (i) => m.spot((i % 5 - 2) * 1.5, (Math.floor(i / 5) - 2) * 1.5), near = (l, q) => l.sort((a, b) => gap(a.foot, q) - gap(b.foot, q))[0];
+    const a = near((await m.see()).filter((o) => o.what === 'mine'), await on(from)); let p = [a.x, a.y], off = 0; await m.down(p); await m.step(3); if (!next) { await m.up(); await m.step(3); }
+    const spots = (await m.see()).filter((o) => o.what === 'spot'); if (!spots.length) { say(false, `${row}: bấm giữa nón mà không cầm được`, await m.text('#told')); bad++; await m.up(); continue; } const s = near(spots, await on(to));
+    if (next) { for (let k = 0; k < 9; k++) { const h = (await m.see()).find((o) => o.id === a.id), q = next(h, p, s); if (gap(q, p) < 2) break; p = q; await m.move(p); await m.step(8); } } else { p = [s.x, s.y]; await m.down(p); await m.step(3); }
+    const h = (await m.see()).find((o) => o.id === a.id); off = Math.round(gap(p, [h.x, h.y])); far = Math.max(far, off); if (way === 'tâm nón lên chấm') await m.shot(`mat-${from}-${to}`); await m.up(); await m.step(2); const words = await m.text('#told'); await m.step(8);
+    const down = await m.page.evaluate(([f, t]) => __g.s.moves > 0 || (__g.last?.move.from === f && __g.last?.move.to === t), [from, to]), at = (await m.see()).filter((o) => o.what === 'mine').some((o) => gap(o.foot, s.foot) < 6);
+    console.log(`  ${row}: nón cách con trỏ ${off} điểm ảnh`, down && at ? 'đặt được' : `KHÔNG ĐẶT ĐƯỢC: ${words}`); if (!(down && at)) { bad++; await m.tap([a.x, a.y]); await m.step(10); if ((await m.see()).some((o) => o.what === 'spot')) { const [t] = (await m.see()).filter((o) => o.what === 'spot'); await m.tap([t.x, t.y]); } }
+  }
+  say(!bad, 'Cờ gánh: đưa quân tới chấm vàng như mắt thấy thì đặt được, cả năm hàng', `${bad} lần hỏng`); say(far <= 30, 'Cờ gánh: quân đang cầm nằm ngay chỗ bấm', `lệch nhất ${far} điểm ảnh`);
+}
 const PLAY = {
+  async 'co-ganh-mat'() { const m = await match('co-ganh'); await mine(m); await m.step(20); await byEye(m); await close(m); },
   'mini-ghep': () => mini('ghep'), 'mini-xep': () => mini('xep'), 'mini-nut': () => mini('nut'),
   async 'co-ganh'() {
     const m = await match('co-ganh'), at = (i, dx = 0, dz = 0) => m.spot((i % 5 - 2) * 1.5 + dx, (Math.floor(i / 5) - 2) * 1.5 + dz), told = () => m.text('#told'), hold = () => m.text('#carry'); await mine(m); await m.shot('1-bat-dau');

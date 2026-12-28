@@ -1,0 +1,19 @@
+name: thu
+on: { push: { branches: [vong-28-12] } }
+concurrency: { group: thu, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  thu:
+    runs-on: ubuntu-24.04
+    strategy: { fail-fast: false, matrix: { size: [390x844, 844x390, 1536x864, 1920x1080] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install --only-shell chromium
+      - run: node tests/visual/clumsy.mjs "$PWD/ra" $(cat .github/thu.txt) 2>&1 | tee ra-log.txt; mkdir -p ra; mv ra-log.txt ra/
+        env: { SIZE: "${{ matrix.size }}" }
+        timeout-minutes: 10
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "ra-${{ matrix.size }}", path: ra, retention-days: 3 }
