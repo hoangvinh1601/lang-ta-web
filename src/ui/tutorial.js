@@ -32,7 +32,7 @@ export const TUTORIAL = {
     { text: 'Mỗi lượt bạn đi một quân sang điểm trống ngay bên cạnh, theo đường kẻ (có cả đường chéo). Chạm vào quân, rồi chạm điểm vàng.', show: () => ({ s: GANH.initial(), sel: at(4, 2) }) },
     { text: 'Gánh: đi vào đúng giữa hai quân đối thủ nằm thẳng hàng, hai quân đó đổi thành quân của bạn.', show: ganhMove(ganhBoard([[2, 1, 2], [2, 3, 2], [3, 2, 1], [4, 2, 1], [0, 2, 2]]), { from: at(3, 2), to: at(2, 2) }) },
     { text: 'Vây (chẹt): quân đối thủ bị bao kín, không còn đường đi, cũng đổi thành quân của bạn.', show: ganhMove(ganhBoard([[0, 0, 2], [0, 1, 1], [1, 0, 1], [2, 2, 1], [4, 4, 2]]), { from: at(2, 2), to: at(1, 1) }) },
-    { text: 'Đối thủ hết quân là bạn thắng. Sau 200 nước mà chưa ai hết quân thì bên nhiều quân hơn thắng.', show: () => ({ s: ganhBoard([[1, 1, 1], [2, 2, 1], [3, 3, 1], [0, 4, 1]]) }) },
+    { text: 'Đối thủ hết quân là bạn thắng. Sau 100 nước mà chưa ai hết quân thì bên nhiều quân hơn thắng.', show: () => ({ s: ganhBoard([[1, 1, 1], [2, 2, 1], [3, 3, 1], [0, 4, 1]]) }) },
   ],
   'o-an-quan': [
     { text: 'Bàn có 10 ô dân, mỗi ô 5 viên sỏi, và 2 ô quan ở hai đầu, mỗi ô một hòn đá quan (đáng 10 điểm). Hàng dưới là của bạn.', show: () => ({ s: OAQ.initial() }) },

@@ -88,7 +88,8 @@ function steerHand(h, x, y, z, grip, dt, speed = 14) {
   for (const f of h.fingers) f.rotation.x = -(0.2 + h.grip * 1.25); // curl down to hold
 }
 // Your fingertips are where you point, or your hand waits beside the board.
-const myHandFollows = ({ me, pointer, sight }, dt, up) => { const { x, y, z } = pointer.on ? sight(up) : me.rest; steerHand(me, x, y, z, 0, dt, pointer.on ? 20 : 14); };
+const rest = ({ me }, dt) => steerHand(me, me.rest.x, me.rest.y, me.rest.z, 0, dt);
+const myHandFollows = (ctx, dt, up) => { if (!ctx.pointer.on) return rest(ctx, dt); const { x, y, z } = ctx.sight(up); steerHand(ctx.me, x, y, z, 0, dt, 20); };
 
 // Flat marks on the board, put down afresh each frame from the same few meshes.
 function markers(scene, segments, inner, turn = 0) {
@@ -117,7 +118,7 @@ function ganhBoard(scene) {
   const board = new THREE.Mesh(new THREE.BoxGeometry(N * step, 0.08, N * step), clay({ map: tex })); board.position.y = TOP + 0.04; board.receiveShadow = true; scene.add(board);
   const marks = markers(scene, 28, 0.8), dots = markers(scene, 20, 0);
   const pieces = new Map(), make = (team) => { const m = itemMesh(team === 1 ? 'non-la' : 'gao-dua', team); m.scale.setScalar(1.25); return m; };
-  let shown = null, seen = -1, anim = null, held = null, mine = 0, nudge = 0; // held: the piece in your hand, fresh while the press that took it lasts, away once it has left its place, over: the spot it leans to, by how much (k); mine: moves of yours already shown by your own hand; nudge: the spots jump, for you let go of it elsewhere
+  let shown = null, seen = -1, anim = null, held = null, mine = 0, nudge = 0, late = false; // held: the piece in your hand, fresh while the press that took it lasts, away once it has left its place, over: the spot it leans to, by how much (k); mine: moves of yours already shown by your own hand; nudge: the spots jump, for you let go of it elsewhere; late: there is a move still to show
   const link = part(new THREE.BoxGeometry(1, 0.05, 0.12), 0xeb4b3d, 0, 0, 0), links = [link, ...Array.from({ length: 7 }, () => link.clone())]; for (const l of links) { l.visible = false; l.castShadow = false; scene.add(l); } // from the piece that turned them to those it turned
   const every = Array.from({ length: N * N }, (_, i) => i);
   const nearest = ({ x, z }, among = every) => { let best = -1, bd = step * 0.75; for (const i of among) { const p = pos(i), d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = i; } } return best; };
@@ -132,7 +133,7 @@ function ganhBoard(scene) {
   const take = (i, ctx) => { if (ways(i).length) held = { from: i, mesh: pieces.get(i), fresh: ctx.pointer.down, away: false, over: pos(i), k: 1 }; else ctx.tell('Quân này hết đường, chọn quân khác'); };
   const flips = (before, after) => after.map((v, i) => (before[i] && v && v !== before[i] ? i : -1)).filter((i) => i >= 0);
   return {
-    busy: () => !!anim,
+    busy: () => !!anim || late,
     skip() { if (anim) anim.pace = 3; },
     by: () => anim?.team,
     saying: (ctx) => (!ctx.mine() ? '' : held ? 'Bấm hoặc kéo tới một chấm vàng' : `${last}Chọn một quân có vòng sáng`),
@@ -167,12 +168,12 @@ function ganhBoard(scene) {
         last = team === ctx.myTeam || !n ? '' : `Đội kia ${pairs.length ? 'gánh' : 'vây'} mất ${n} quân. `;
       }
       if (held && !ctx.mine()) putBack(); // your time ran out with it in your hand
-      const to = lit(ctx); nudge = Math.max(0, nudge - dt * 1.6);
+      late = s.moveNo > seen; const to = lit(ctx); nudge = Math.max(0, nudge - dt * 1.6);
       if (held) { // carried: under the pointer, or leaning over to the spot that is lit; a finger has left the glass: it waits over its own place
         const on = ctx.pointer.on, near = nearest(ctx.pointer); held.away ||= on && near !== held.from; if (!on || to >= 0) held.over = pos(on ? to : held.from);
-        held.k += ((!on || to >= 0) - held.k) * Math.min(1, dt * 18); const p = held.mesh.position.copy(ctx.sight(0.7)).lerp(tmp.set(held.over.x, TOP + 0.45, held.over.z), held.k); p.y -= MID;
+        held.k += ((!on || to >= 0) - held.k) * Math.min(1, dt * 18); const p = held.mesh.position.copy(ctx.sight(0.7)).lerp(tmp.set(held.over.x, TOP + 0.22, held.over.z), held.k); p.y -= MID;
         steerHand(me, p.x + 0.45, p.y + 0.3, p.z + 0.1, 1, dt, 40);
-      } else myHandFollows(ctx, dt, 0.7);
+      } else if (ctx.mine()) myHandFollows(ctx, dt, 0.7); else rest(ctx, dt); // out of the way of theirs
       if (anim) {
         anim.t += dt * (anim.pace || 1);
         const a = pos(anim.from), b = pos(anim.to);
@@ -216,7 +217,7 @@ function oaqBoard(scene) {
   const count = label(); scene.add(count); count.visible = false;
   const scores = { 1: pile(scene, -4.7, 2.0), 2: pile(scene, 4.7, -2.0) };
   const m4 = new THREE.Matrix4(), glow = markers(scene, 4, 0.82, Math.PI / 4);
-  let shown = null, seen = -1, steps = [], stepT = 0, pit = -1, turns = 0, run = null, last = ''; // pit: the square you have chosen; run: how the move being shown goes on
+  let shown = null, seen = -1, steps = [], stepT = 0, pit = -1, turns = 0, run = null, last = '', late = false; // pit: the square you have chosen; run: how the move being shown goes on
   const at = (x, z) => { for (let i = 0; i < 12; i++) { const p = pitPos(i), q = OAQ.isQuan(i); if (q ? Math.hypot(p.x + (i ? 0.4 : -0.4) - x, p.z - z) < 1.15 : Math.abs(p.x - x) < 0.72 && Math.abs(p.z - z) < 0.8) return i; } return -1; };
   function lay(b) {
     let k = 0;
@@ -243,7 +244,7 @@ function oaqBoard(scene) {
   const words = (e) => (e.k === 'drop' ? (e.hand ? `rải, còn ${e.hand} viên` : 'rải viên cuối') : e.k === 'pick' ? (e.first ? `bốc ${e.hand} viên` : `ô kế còn sỏi: bốc ${e.hand} viên rải tiếp`) : e.k === 'eat' ? `gặp ô trống, ăn ô sau: được ${e.v}` : e.why === 'quan' ? 'tới ô quan thì dừng' : 'gặp hai ô trống thì dừng');
   function sow(ctx, d) { ctx.opts.onMove?.({ pit, dir: d }); pit = -1; }
   return {
-    busy: () => steps.length > 0,
+    busy: () => steps.length > 0 || late,
     skip() { if (run) run.fast = 3; },
     by: () => steps.length && run.team,
     saying: (ctx) => (steps.length ? `${who(run.yours)}: ${words(steps[0])}` : !ctx.mine() ? '' : pit < 0 ? `${last}Chọn một ô sỏi ở hàng của bạn` : 'Chọn một mũi tên. Vòng tròn: nơi viên cuối rơi vào'),
@@ -262,7 +263,7 @@ function oaqBoard(scene) {
         seen = s.moveNo; turns++; pit = -1; steps = []; OAQ.sow(OAQ.clone(s.last.before), s.last.team, s.last.move, steps); OAQ.pace(steps, turns < 5).forEach((secs, i) => { steps[i].secs = secs; }); steps[0].first = true;
         run = { team: s.last.team, yours: s.last.team === myTeam, fast: 1, gain: 0 }; stepT = 0; show(s.last.before);
       }
-      if (!steps.length && s.moveNo === seen && JSON.stringify(shown) !== JSON.stringify(s.s)) show(s.s); // what is no move: an empty row sown again, the last stones counted
+      late = s.moveNo > seen; if (!steps.length && s.moveNo === seen && JSON.stringify(shown) !== JSON.stringify(s.s)) show(s.s); // what is no move: an empty row sown again, the last stones counted
       if (pit >= 0 && (!ctx.mine() || !plenty(pit, myTeam))) pit = -1;
       glow.clear(); DOTS.clear(); RINGS.clear(); count.visible = false; const hand = steps.length ? (run.yours ? me : foe) : null;
       if (hand) {
@@ -277,7 +278,7 @@ function oaqBoard(scene) {
       }
       if (hand !== foe) steerHand(foe, foe.rest.x, foe.rest.y, foe.rest.z, 0, dt);
       const choose = !hand && pit >= 0;
-      if (choose) steerHand(me, me.rest.x, me.rest.y, me.rest.z, 0, dt); else if (hand !== me) myHandFollows(ctx, dt, 0.5); // out of the way of the two arrows
+      if (hand !== me) if (choose || !ctx.mine()) rest(ctx, dt); else myHandFollows(ctx, dt, 0.5); // out of the way of the two arrows
       if (!hand && ctx.mine()) for (const i of OAQ.PITS[myTeam]) if (shown.c[i]) square(i, i === pit ? 0xffd54a : 0xffffff, i === pit ? 0.9 : 0.75);
       for (const w of WAYS) {
         w.m.visible = choose; if (!choose) continue; const l = wayAt(ctx, w); w.m.position.set(l.x + l.right * Math.sin(ctx.t * 4) * 0.06, TOP + 0.02, l.z); w.m.rotation.y = l.right > 0 ? 0 : Math.PI;

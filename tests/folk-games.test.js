@@ -137,3 +137,8 @@ test('ô ăn quan: the longest sowing is shown in 5 seconds, 8 while the game is
     s = next; team = 3 - team; } }
   assert.ok(most > 40); // it did meet long ones
 });
+
+test('Cờ gánh, Dễ: somebody new who sees one capture in three wins at least one match in four; who sees most wins most', () => {
+  const wins = (sees) => { let won = 0; for (let i = 0; i < 120; i++) { const r = makeRng(i + 1), g = ganh.initial(); for (let t = 1; !ganh.winner(g) && g.moves < 100; t = 3 - t) { const l = ganh.legal(g, t); if (!l.length) break; ganh.apply(g, t, t === 1 ? (r() < sees ? ganh.aiMove(g, t, 3, r) : l[Math.floor(r() * l.length)]) : ganh.aiMove(g, t, 1, r)); } won += ganh.count(g, 1) > ganh.count(g, 2); } return won / 120; };
+  const few = wins(0.33), most = wins(0.7); assert.ok(few > 0.25 && most > 0.55, `${few}, ${most}`);
+});

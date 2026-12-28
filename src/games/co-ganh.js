@@ -67,8 +67,9 @@ export const clone = (g) => ({ b: g.b.slice(), moves: g.moves });
 
 export function aiMove(g, team, level = 1, rand = Math.random) {
   const score = (s) => count(s, team) - count(s, 3 - team);
-  let best = -1e9, move = null;
-  for (const m of legal(g, team)) {
+  const all = legal(g, team); let best = -1e9, move = null;
+  if (level === 1 && all.length && rand() < 0.65) return all[Math.floor(rand() * all.length)]; // Dễ sees a capture one time in three, or somebody new never wins (2 in 100)
+  for (const m of all) {
     const h = clone(g);
     apply(h, team, m);
     let v = score(h);
@@ -77,7 +78,7 @@ export function aiMove(g, team, level = 1, rand = Math.random) {
       for (const r of legal(h, 3 - team)) { const k = clone(h); apply(k, 3 - team, r); worst = Math.min(worst, score(k)); }
       if (worst < 1e9) v = worst;
     }
-    v += rand() * (level === 2 ? 0.3 : 2);
+    v += rand() * 0.3;
     if (v > best) { best = v; move = m; }
   }
   return move;

@@ -6,7 +6,7 @@ import { makePlayers } from '../core/match.js';
 import { makeRng } from '../core/rng.js';
 
 export const BOT_DELAY = 0.8;
-const MAX_GANH_MOVES = 200;
+const MAX_GANH_MOVES = 100; // 50 each, some five minutes
 
 export const RULES = {
   'o-an-quan': {
