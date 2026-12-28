@@ -17,15 +17,16 @@ const el = (tag, cls, html = '') => { const e = document.createElement(tag); if 
 
 export function createTugHud(host, session, sound = () => {}) {
   const { config } = session, H = has(config), B = beatOf(config);
-  const root = el('div', 'tug', `<b class="tug-pop"></b><div class="panel tug-mini" hidden></div><div class="tug-hand" hidden>${HAND}</div>`); host.append(root);
+  const root = el('div', 'tug', `<div class="panel tug-mini" hidden></div><div class="tug-hand" hidden>${HAND}</div>`); host.append(root);
   // the bars and buttons join the match's own rows, so on a narrow window they wrap instead of lying on each other
   const top = el('div', 'tug-top', '<div class="tug-meter"><span>Đội bạn</span><div><i></i></div><span>Đội kia</span></div><p class="chip tug-now"></p><p class="chip tug-feed" hidden></p>');
   const lane = el('div', 'tug-lane', `<i style="width:${B.good * 200}%"></i><i class="best" style="width:${B.best * 200}%"></i><u hidden></u><b></b>`);
-  const left = el('div', 'tug-left', '<span>Hơi sức <span class="tug-breath"><i></i></span></span>'), act = host.querySelector('#act-btn'), row = el('div', 'tug-row', '<button class="tug-brace">Ghì</button>');
-  host.querySelector('.hud').append(top); act.before(lane, left, row); row.append(act);
+  const cheer = el('b', 'tug-pop'), left = el('div', 'tug-left', '<span>Hơi sức <span class="tug-breath"><i></i></span></span>'), act = host.querySelector('#act-btn'), row = el('div', 'tug-row', '<button class="tug-brace">Ghì</button>');
+  host.querySelector('.hud').append(top); act.before(cheer, lane, left, row); // praise comes right over the beat, where your eyes are
+  row.append(act);
   const $ = (q) => host.querySelector(q), bb = $('.tug-brace'); left.hidden = bb.hidden = !H.breath;
   let st = {}, mini = null, sel = null, piece = -1, popT = 0, feedT = 0, sent = false, paused = false, boosted = 0, idle = 0, hinted = false, note = '', offs = 0, guide = '', guideT = 0, down = null, carry = -1;
-  const say = (text, color) => { $('.tug-pop').textContent = text; $('.tug-pop').style.color = color; popT = 0.8; }, lead = (text, secs = 2.2) => { guide = text; guideT = secs; };
+  const say = (text, color) => { cheer.textContent = text; cheer.style.color = color; popT = 0.8; }, lead = (text, secs = 2.2) => { guide = text; guideT = secs; };
 
   const brace = (on) => H.breath && session.play({ brace: on });
   bb.onpointerdown = (e) => { e.preventDefault(); brace(true); };
@@ -39,7 +40,7 @@ export function createTugHud(host, session, sound = () => {}) {
   const wrong = (text) => { note = text; drawMini(); $('.tug-mini').classList.remove('no'); void root.offsetWidth; $('.tug-mini').classList.add('no'); };
   const cellsOf = (i, at) => (at ? mini.pieces[i].map(([a, b]) => `${at[0] + a},${at[1] + b}`) : []);
   function drawMini() {
-    for (const e of [lane, left, row]) e.style.visibility = mini ? 'hidden' : ''; // your hands are full: no pulling meanwhile
+    for (const e of [cheer, lane, left, row]) e.style.visibility = mini ? 'hidden' : ''; // your hands are full: no pulling meanwhile
     if (!mini) { box.hidden = true; return; }
     box.hidden = false; const m = mini, show = hinted && !m.done; let body = '';
     if (m.kind === 'ghep') { const h = show ? goodSwap(m.grid).map(String) : []; body = `<div class="m3">${m.grid.flatMap((r, y) => r.map((k, x) => `<button data-x="${x}" data-y="${y}" aria-label="${ITEMS[k][0]}" style="background:${ITEMS[k][1]}" class="${String(sel) === `${x},${y}` ? 'on' : ''} ${h.includes(`${x},${y}`) ? 'hint' : ''}">${ITEMS[k][2]}</button>`)).join('')}</div>`; }
@@ -121,7 +122,8 @@ export function createTugHud(host, session, sound = () => {}) {
       if (S.ready !== this.ready) { if (this.ready > 0 && S.ready <= 0) say('Dô ta! Kéo!', '#eb4b3d'); this.ready = S.ready; }
       $('.tug-meter i').style.left = `${50 + (S.rope / TUG.WIN) * 50}%`;
       if (H.breath) { $('.tug-breath i').style.width = `${(st.stam ?? 1) * 100}%`; $('.tug-breath').classList.toggle('low', st.stam < 0.25); bb.classList.toggle('on', !!st.brace); }
-      popT -= dt; $('.tug-pop').style.opacity = Math.max(0, Math.min(1, popT / 0.3));
+      popT -= dt; const strong = st.buff > 0 && !paused && !s.over; lane.classList.toggle('strong', strong); act.classList.toggle('strong', strong); // what the mini game won you: golden and counting down for as long as it lasts
+      if (strong && popT <= 0) { cheer.textContent = `Đang được thêm sức: ${Math.ceil(st.buff)} giây`; cheer.style.color = '#8a5a00'; } cheer.style.opacity = strong ? 1 : Math.max(0, Math.min(1, popT / 0.3));
       if ((feedT -= dt) <= 0) $('.tug-feed').hidden = true;
       if (st.buff > TUG.BUFF_TIME - 0.1 && boosted !== st.hitAt + ':' + Math.round(S.pulled)) { boosted = st.hitAt + ':' + Math.round(S.pulled); say(`Thêm sức! ${TUG.BOOST[st.role] || ''}`, '#2f9a40'); }
       for (const p of s.players) {
@@ -142,6 +144,6 @@ export function createTugHud(host, session, sound = () => {}) {
       showHow(dt);
     },
     busy: () => !!st.mini,
-    dispose() { removeEventListener('keydown', shift); removeEventListener('keyup', shift); act.classList.remove('now'); row.before(act); for (const e of [root, top, lane, left, row]) e.remove(); },
+    dispose() { removeEventListener('keydown', shift); removeEventListener('keyup', shift); act.classList.remove('now', 'strong'); row.before(act); for (const e of [root, top, cheer, lane, left, row]) e.remove(); },
   };
 }

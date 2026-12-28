@@ -169,9 +169,9 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
   // Run: held (Shift), or pressed on and off on a phone. Jump: Space or the button; up a tree it lets you leap off.
   const runBtn = root.querySelector('#run-btn'), hop = () => { if (s.act?.at.tree && s.lift > 0.3) { jobs.leap(); s.happen('leap'); } else if (s.seat) jobs.stand(); else if (!s.act) s.player = { ...s.player, hop: true }; };
   const race = (on) => { s.race = on; runBtn.setAttribute('aria-pressed', on); }; runBtn.onclick = () => race(!s.race); root.querySelector('#jump-btn').onpointerdown = (e) => { e.preventDefault(); hop(); };
-  onKey((e) => { // Space: jump. Enter: talk to who is near, else what the place offers; F: the place, whoever stands by
+  onKey((e) => { // Space: jump. Enter: talk to who is near, else what the place offers; F: what the place offers, else talk. Each button says its key
     if (!running || !active || s.intro || e.repeat || !['Space', 'Enter', 'KeyF'].includes(e.code)) return;
-    e.preventDefault(); if (e.code === 'Space') return hop(); if (near && e.code !== 'KeyF') interact(near); else if (!actBtn.hidden) actBtn.onclick();
+    e.preventDefault(); if (e.code === 'Space') return hop(); if (near && (e.code === 'Enter' || actBtn.hidden)) interact(near); else if (!actBtn.hidden) actBtn.onclick();
   });
   dragToTurn(place, () => (s.intro ? null : view.view), (e) => {
     const id = view.pickNpc(e.clientX, e.clientY), n = NPCS.find((x) => x.id === id);
@@ -216,7 +216,7 @@ export function createVillage({ onGame, onMenu, onEnter, onAvatar }) {
     if (!s.intro) jobs.update(dt);
     if ((plotTimer -= dt) <= 0) { plotTimer = 1; jobs.refresh(); hint.textContent = nextStep(life).text; look(); view.updatePlots((id) => { const sp = SPOTS.find((x) => x.id === id); return sp.kind === 'pile' || sp.kind === 'big' ? { stage: stoneWait(life, sp, clock()) ? 'gone' : 'ready' } : plotState(life, id, clock()); }); }
     if (near) {
-      const a = activity(near, s.t);
+      const a = activity(near, s.t); talkBtn.dataset.key = actBtn.hidden ? 'F' : 'Enter';
       talkBtn.classList.toggle('waiting', a.busy);
       talkBtn.textContent = a.busy ? `Đợi ${near.name} · ${Math.ceil(a.left)}s` : near.game ? `Chơi ${GAME_NAME[near.game]} với ${near.name}` : `Nói chuyện với ${near.name}`;
     }

@@ -5,12 +5,12 @@
 // walking about the yard while the game goes on without you, and once you do
 export const ABOUT = { seat: 'Chờ bạn cờ đi thì đứng dậy dạo quanh sân một vòng cũng được', off: 'Rảnh tay thì đi một vòng quanh sân: kéo cần<kbd> hoặc W A S D</kbd>', on: 'Dạo quanh sân, ghé bà con cổ vũ<kbd> · phím cách: nhảy · Enter: về chỗ</kbd>' };
 export const HOW_TO = {
-  caro: { hint: 'Chạm ô trống để đặt quân' },
+  caro: { hint: 'Xếp 5 quân thẳng hàng là thắng. Chạm ô trống để đặt' },
   'o-an-quan': { hint: 'Chạm một ô của bạn, rồi chọn Rải trái hoặc Rải phải' },
   'co-ganh': { hint: 'Chạm quân của bạn, rồi chạm điểm vàng để đi' },
   'nhay-day': {
     button: 'Nhảy!', hint: 'Bấm Nhảy! ngay trước khi dây quét sát đất',
-    steps: ({ level }) => ['Hai người quay một sợi dây dài, cả hai đội cùng nhảy.', 'Bấm <b>Nhảy!</b> <kbd>(phím cách)</kbd> khi dây sắp quét sát đất (nút sáng lên là lúc nhảy).', `Dây quay nhanh dần. ${level === 1 ? 'Vấp lần đầu được tha, lần sau là ra ngoài' : 'Vấp dây là ra ngoài'}; đội còn người nhảy lâu hơn thắng.`],
+    steps: ({ level }) => ['Hai người quay một sợi dây dài, cả hai đội cùng nhảy.', 'Bấm <b>Nhảy!</b> <kbd>(phím cách)</kbd> khi dây sắp quét sát đất (nút sáng lên là lúc nhảy).', `Dây quay nhanh dần. ${level === 1 ? 'Bạn có 3 mạng, vấp ba lần là ra ngoài' : 'Vấp dây là ra ngoài'}; đội còn người nhảy lâu hơn thắng.`],
   },
   'keo-co': {
     button: 'Kéo!', hint: '', // tug-hud.js has its own line over the bar

@@ -7,7 +7,7 @@ import * as GANH from '../games/co-ganh.js';
 const STEP_TIME = { pick: 0.7, drop: 0.38, eat: 1.1, end: 1 };
 
 // onMove(move): Ô ăn quan and Cờ gánh. onCell(cell): Caro.
-export function createFlatBoard(place, { onMove, onCell }) {
+export function createFlatBoard(place, { onMove, onCell, tell }) {
   const canvas = place.appendChild(document.createElement('canvas')), ctx = canvas.getContext('2d');
   let s = null, team = 0, sel = -1, seen = 0, stepT = 0, fx = null;
   const queue = []; // steps of a sowing still to be shown
@@ -48,12 +48,13 @@ export function createFlatBoard(place, { onMove, onCell }) {
     }
   };
   // Caro: the squares are small under a finger, so its row and column light up while you hold, and the piece goes down where you let go.
-  let aim = -1; const aimAt = (e) => {
-    aim = -1; if (!s?.board || s.over || s.turn !== team) return; const b = rect(), x = Math.floor((e.clientX * devicePixelRatio - b.x) / b.size * s.n), y = Math.floor((e.clientY * devicePixelRatio - b.y) / b.size * s.n);
-    if (x >= 0 && y >= 0 && x < s.n && y < s.n && !+s.board[y * s.n + x]) aim = y * s.n + x;
-  };
+  // On a square that is taken the board shakes its head and a line says why.
+  let aim = -1, no = 0; const cellAt = (e) => {
+    if (!s?.board || s.over) return -1; const b = rect(), x = Math.floor((e.clientX * devicePixelRatio - b.x) / b.size * s.n), y = Math.floor((e.clientY * devicePixelRatio - b.y) / b.size * s.n);
+    return x >= 0 && y >= 0 && x < s.n && y < s.n ? y * s.n + x : -1;
+  }, aimAt = (e) => { const c = cellAt(e); aim = c >= 0 && s.turn === team && !+s.board[c] ? c : -1; return c; };
   canvas.onpointerdown = canvas.onpointermove = aimAt; canvas.onpointerleave = canvas.onpointercancel = () => { aim = -1; };
-  canvas.onpointerup = (e) => { aimAt(e); if (aim >= 0) onCell(aim); aim = -1; };
+  canvas.onpointerup = (e) => { const c = aimAt(e); if (aim >= 0) onCell(aim); else if (c >= 0) { no = 0.35; tell(s.turn === team ? 'Ô này có quân rồi, chọn ô trống' : 'Chờ đội kia đi xong'); } aim = -1; };
 
   return {
     busy: () => queue.length > 0,
@@ -63,7 +64,7 @@ export function createFlatBoard(place, { onMove, onCell }) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (s.game === 'o-an-quan') return drawOaq(ctx, s, b, team, { sel, anim: queue[0] });
       if (s.game === 'co-ganh') return drawGanh(ctx, s, b, sel, fx);
-      ctx.translate(b.x, b.y); drawBoard(ctx, s, b.size, { aim });
+      no = Math.max(0, no - dt); ctx.translate(b.x + Math.sin(no * 50) * no * 24 * devicePixelRatio, b.y); drawBoard(ctx, s, b.size, { aim });
     },
     resize(w, h) { canvas.width = w * devicePixelRatio; canvas.height = h * devicePixelRatio; },
     dispose() { canvas.remove(); },

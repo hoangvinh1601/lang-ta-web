@@ -101,7 +101,7 @@ main:has(> #play:not([hidden])) .toast { top: calc(max(10px, env(safe-area-inset
   .creator .preview { grid-row: 1 / 3; aspect-ratio: auto; } .creator > :nth-child(2) { overflow: auto; min-height: 0; } .creator .foot { grid-column: 2; position: relative; bottom: 0; margin: 0; padding: 4px 0; } .creator label { grid-template-columns: auto 1fr; align-items: center; }
 }
 kbd { font: inherit; } .touch kbd { display: none !important; }
-@media (min-width: 701px) { :root:not(.touch) .act:not(:empty)::after { content: ' (F)'; } }
+@media (min-width: 701px) { :root:not(.touch) .near [data-key]:not(:empty)::after { content: ' (' attr(data-key) ')'; } }
 .act { background: #bfe8a8; }
 .bag { position: absolute; right: 12px; top: 70px; width: min(360px, 92vw); max-height: 70vh; overflow: auto; z-index: 3; }
 .bag h3 { margin: 4px 0; }
@@ -139,7 +139,8 @@ kbd { font: inherit; } .touch kbd { display: none !important; }
 #settings { z-index: 5; } #settings label { white-space: nowrap; gap: 10px; }
 #settings textarea { width: 100%; border: 2px solid var(--ink); border-radius: 8px; padding: 6px; }
 /* Kéo co: beat ring, breath bar, Ghì, mini game card */
-.tug { position: absolute; inset: 0; pointer-events: none; z-index: 5; display: grid; place-items: center end; padding: 12px; }
+.tug { position: absolute; inset: 0; pointer-events: none; z-index: 5; display: grid; place-items: end center; padding: 12px; } /* the mini game comes up where the beat was: that is where you are looking */
+@media (max-height: 480px) { .tug { place-items: center end; } }
 .tug > * { pointer-events: auto; }
 .classic .hud { right: 10px; }
 @media (orientation: portrait) { .seated .hud { display: grid; grid-template-columns: auto 1fr; justify-items: start; } .seated :is(#carry, #stroll-btn) { grid-column: 1 / -1; } } /* the button keeps its place whatever the line above it says */
@@ -158,6 +159,8 @@ kbd { font: inherit; } .touch kbd { display: none !important; }
 .tug-lane i { position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); background: #9be07f; } .tug-lane i.best { background: #3fae4f; }
 .tug-lane b { position: absolute; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: #ff8f1f; border: 3px solid var(--ink); box-sizing: border-box; } .tug-lane.now b { background: #fff; }
 .tug-lane u { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: #eb4b3d; } .tug-lane u.ok { background: #14521f; }
+.tug-pop { position: absolute; bottom: calc(100% + 8px); padding: .1em .7em; border: 3px solid var(--ink); border-radius: 1em; background: #fffdf5; font-size: 1.3em; white-space: nowrap; pointer-events: none; opacity: 0; }
+.tug-lane.strong { border-color: #f0a400; box-shadow: 0 0 0 4px #ffd54a, 0 0 18px 6px #ffd54a; } .tug-row #act-btn.strong { box-shadow: 0 0 0 4px #ffd54a, 0 0 18px 6px #ffd54a; }
 .tug-brace { flex: none; width: 90px; height: 60px; touch-action: none; }
 .tug-brace.on { background: var(--sun); }
 .tug-mini { width: 22.9em; max-width: 92vw; max-height: 100%; overflow: auto; box-sizing: border-box; font-size: .875em; }
@@ -178,10 +181,9 @@ kbd { font: inherit; } .touch kbd { display: none !important; }
 .tug-mini .pieces i { width: 1.29em; height: 1.29em; } .tug-mini .pieces i.f { background: #b5651d; }
 .tug-mini .knot { position: relative; height: 34px; background: #e8d6b0; border: 2px solid var(--ink); border-radius: 8px; margin: 8px 0; overflow: hidden; }
 .tug-mini .knot i { position: absolute; top: 0; bottom: 0; background: #3fae4f; } .tug-mini .knot b { position: absolute; top: 0; bottom: 0; width: 12px; margin-left: -6px; box-sizing: border-box; background: #fff; border: 3px solid var(--ink); }
-@media (max-width: 700px) { .tug { place-items: center; } }
 @media (max-height: 640px) and (max-width: 559px) { .tug-mini :is(.m3, .mb) button { min-height: 0; height: 37px; } } /* the smallest phone: the pieces under the wall stay in sight */
-@media (max-height: 640px) and (min-width: 560px) { /* a low window: words on the left, the pieces beside them, nothing to scroll while the clock runs */
-  .tug-mini:not([hidden]) { width: 540px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; column-gap: 12px; }
+@media (min-width: 560px) { /* wider than a phone held upright: words on the left, the pieces beside them, nothing to scroll while the clock runs */
+  .tug-mini:not([hidden]) { width: 38em; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; column-gap: 12px; }
   .tug-mini > .m3, .tug-mini > .mb, .tug-mini > .knot { grid-column: 2; grid-row: 1 / span 8; }
 }
 .howto { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(28.75em, 92vw); max-height: 96%; overflow: auto; z-index: 30; }

@@ -6,7 +6,7 @@ import { HOW_TO, ABOUT } from './how-to.js';
 import { makeStick, steer, dragToTurn, onKey, keys } from './input.js';
 import { atLarge, roam, watch, START } from '../game/yard.js';
 import { GREEN, topSpeed } from '../game/village.js';
-import { JUMP } from '../game/action-game.js';
+import { JUMP, LIVES } from '../game/action-game.js';
 import { sound } from './sound.js';
 import { dot, resultHtml } from './result.js';
 import { $, escapeHtml, onSize } from './dom.js';
@@ -41,7 +41,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
     run.view = kind === 'action' ? view(run.yard, game, avatar())
       : kind === 'board' ? view(run.yard, place, game, { onMove: (m) => session.play(m), myTurn: () => !mine.me && !mine.view?.busy(), tell })
       : kind === 'arena' ? view(place, boardSize, avatar())
-      : createFlatBoard(place, { onMove: (m) => session.play(m), onCell: (c) => session.place(c) });
+      : createFlatBoard(place, { onMove: (m) => session.play(m), onCell: (c) => session.place(c), tell });
     if (hud) run.tug = hud($('#play'), session, sound);
     if (kind === 'arena') run.yard = run.view; // it has people round its field too
     run.yard?.hear(sound);
@@ -116,7 +116,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
       } else { about(r, s, dt); r.view.draw(s, r.kind === 'action' ? r.session.me : me?.team, dt, r.me); }
       crowd(r, s, dt);
       if (r.kind === 'action') actionHud(r, s, me, dt); else turnHud(r, s, me);
-      if (s.over && !r.shown && !r.view.busy?.()) { r.shown = true; result(r, s, me); }
+      if (s.over && !r.shown && !r.view.busy?.()) { r.shown = true; result(r, s, me); } if (r.shown) $('#result').inert = (r.shownT = (r.shownT || 0) + dt) < 0.9; // the last pulls on the button land where this card comes up: they are not its answer
     }
     for (const e of r.session.events()) notice(e, me);
     r.frame = requestAnimationFrame(tick);
@@ -150,7 +150,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
     if (e.player && e.player === me?.id) {
       if (e.type === 'no') say({ 'empty-hands': `Tay chưa cầm gì: chạy tới món đồ màu ${TEAMS[me.team].name} để nhặt`, 'off-board': 'Bước vào trong bàn rồi mới đặt được', 'cell-taken': 'Ô này có quân rồi, bước sang ô trống', 'not-your-turn': 'Chưa tới lượt bạn, cứ cầm sẵn trên tay', 'no-one': 'Chưa có ai đứng đủ gần để xô' }[e.why] || '');
       if (e.type === 'out') say(e.early ? 'Vấp dây: nhảy sớm quá, chân chạm đất trước khi dây tới' : 'Vấp dây: chưa kịp nhảy, bấm lúc nút sáng');
-      if (e.type === 'trip') say(`Vấp dây, lần đầu được tha: ${e.early ? 'bạn nhảy sớm quá' : 'bạn nhảy trễ quá'}, bấm lúc nút sáng nha`);
+      if (e.type === 'trip') say(`Vấp dây, còn ${e.left} mạng: ${e.early ? 'bạn nhảy sớm quá' : 'bạn nhảy trễ quá'}, bấm lúc nút sáng nha`);
       if (e.type === 'throw') say(e.hit ? 'Trúng rồi!' : e.high ? 'Mạnh tay quá, còn bay qua vòng' : 'Nhẹ tay quá, còn chưa tới vòng');
     }
     if (e.type === 'refill') say(`Hàng của ${who} hết sỏi: lấy 5 điểm rải lại mỗi ô 1 viên`);
@@ -160,7 +160,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
     let info = '', left = s.seconds ? s.seconds - s.time : 0;
     if (s.game === 'keo-co') left = 45 - s.s.pulled;
     if (s.game === 'nhay-day') {
-      info = `Vòng ${s.s.jumps}${s.s.out[me?.id] ? ' · bạn bị loại rồi' : ''}`;
+      info = `Vòng ${s.s.jumps}${s.s.out[me?.id] ? ' · bạn bị loại rồi' : r.session.config.level === 1 ? ` · bạn còn ${LIVES - (s.s.trips[me?.id] || 0)} mạng` : ''}`;
       actBtn.classList.toggle('now', (Math.floor(s.s.phase) + 1 - s.s.phase) * s.s.period < JUMP - 0.03 && s.s.phase > 0); // lit = a press now clears the rope
     }
     if (s.game === 'nem-con') {

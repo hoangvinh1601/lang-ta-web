@@ -25,7 +25,10 @@ export function buildRoom(P, decor = null) { // decor: this one is yours, with w
   // outside: the porch, whose posts and lanterns would hang in the dark
   const which = (x, y, z, roof) => (roof ? 'roof' : z > W.d / 2 + 0.3 || Math.abs(x) > W.w / 2 + 0.3 ? 'outside' : y < low ? 'floor' : z > d || (y < 2.6 && z > d - W.door && Math.abs(x) < W.door / 2 + 0.25) ? 'front' : z < -wall ? 'back' : x > w ? 'right' : x < -w ? 'left' : z < d ? 'things' : 'floor');
   for (const name of ['floor', ...WALLS, ...(decor ? [] : ['things'])]) { const o = piece(portion(M, (...a) => which(...a) === name), false); o.name = name; o.receiveShadow = false; g.add(o); }
-  const has = decor || P.has; if (has?.length) { const all = new THREE.Group(); for (const { item, x, y, z, turn } of has) { const o = FURNITURE[item](); o.position.set(x, floor + y, z); o.rotation.y = turn; all.add(o); } g.add(piece(gather(all), false)); }
+  const all = new THREE.Group(); for (const { item, x, y, z, turn } of decor || P.has || []) { const o = FURNITURE[item](); o.position.set(x, floor + y, z); o.rotation.y = turn; all.add(o); }
+  // the wall on your side is not drawn, nor the door in it: a mat with an arrow lies where you go out
+  const mat = W.d / 2 - 0.75; all.add(part(new THREE.BoxGeometry(W.door, 0.04, 1), 0xffd54a, 0, floor + 0.02, mat), part(new THREE.BoxGeometry(0.2, 0.03, 0.4), 0x7a3b12, 0, floor + 0.05, mat - 0.2));
+  const tip = part(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 3), 0x7a3b12, 0, floor + 0.05, mat + 0.14); all.add(tip); g.add(piece(gather(all), false));
   g.applyMatrix4(place(P.x, 0, P.z, P.rot)); g.userData.walls = WALLS.map((n) => g.getObjectByName(n)); return g;
 }
 

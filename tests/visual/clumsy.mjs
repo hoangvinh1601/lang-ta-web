@@ -108,6 +108,11 @@ const PLAY = {
     const m = await match('caro', 3), press = async () => { await m.page.click('#drop'); await m.step(3); return m.text('.toast'); };
     let w = await press(); say(/Tay chưa cầm|Bước vào/.test(w), 'Sân Caro: bấm Đặt quân khi chưa đặt được thì có lời', w); await m.shot('1-chua-cam'); await close(m);
   },
+  async 'caro-giay'() {
+    const m = await match('caro'), sq = (r, c) => m.page.evaluate(([r, c]) => { const e = document.querySelector('#view canvas'), w = e.clientWidth, h = e.clientHeight, size = Math.min(w, h - 80) * 0.94, n = __g.match.n; return [(w - size) / 2 + (c + 0.5) * size / n, (h - size) / 2 + 30 + (r + 0.5) * size / n]; }, [r, c]), board = () => m.page.evaluate(() => __g.match.board.filter(Boolean).length);
+    say(/5 quân thẳng hàng/.test(await m.text('#carry')), 'Caro giấy: có dòng nói làm sao thì thắng', await m.text('#carry')); await m.tap(await sq(7, 7)); for (let i = 0; i < 30 && await board() < 2; i++) await m.step(10); const n = await board();
+    await m.tap(await sq(7, 7)); say(/có quân rồi/.test(await m.text('#carry.told')) && await board() === n, 'Caro giấy: bấm ô đã có quân thì có lời, không mất lượt', await m.text('#carry.told')); await m.shot('1-o-co-quan'); await close(m);
+  },
   async 'nhay-day'() {
     const lit = '#act-btn.now', m = await match('nhay-day'); await m.page.click('#howto .big'); await m.step(110); say(!(await m.text('.toast')), 'Nhảy dây: vòng dây đầu chỉ để nhìn');
     let n = 0; for (let i = 0; i < 900 && n < 4 && !(await m.text('#result')); i++) { await m.step(2); if (await m.page.locator(lit).count()) { if (!n) await m.shot('1-nut-sang'); await m.page.keyboard.press(' '); n++; await m.step(45); } }
@@ -129,7 +134,7 @@ const PLAY = {
     // the first match too has its mini game: told of ahead, waiting for you; begun and left undone it costs nothing
     let s = await onBeat(0.08, '4-dang-keo'); say(s.s.pause > 0, 'Kéo co: ván đầu có mini game'); say(await m.page.evaluate(() => globalThis.__soon?.length === 3), 'Kéo co: mini game được báo trước 3, 2, 1', await m.page.evaluate(() => JSON.stringify(globalThis.__soon))); await m.step(20); await m.shot('4-mini-van-dau');
     await m.page.locator('.tug-mini .hint').first().click({ force: true }); await m.step(840); say(!(await see('.tug-mini')), 'Kéo co: mini game bỏ dở thì kéo tiếp');
-    s = await onBeat(0.08); say(s.over && s.winner === 1, 'Kéo co: ván đầu, bấm hơi trễ vẫn thắng'); await m.step(60); await m.shot('5-thang');
+    s = await onBeat(0.08); say(s.over && s.winner === 1, 'Kéo co: ván đầu, bấm hơi trễ vẫn thắng'); const [x, y] = await m.page.evaluate(() => { const b = document.querySelector('#again').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await m.tap([x, y], 2); say(!!(await m.text('#result')), 'Kéo co: cú bấm theo đà lúc vừa thắng không mở ván mới'); await m.step(60); await m.shot('5-thang');
     // again: now with a mini game, each of the three kinds in turn, played by the way it shows
     await m.page.click('#again'); await m.step(100); await m.page.waitForTimeout(300); await m.shot('6-van-hai'); say(await see('#practice') === 1, 'Kéo co: ván sau có nút Ván tập'); await m.page.click('#howto .big'); s = await onBeat(0); say(s.s.pause > 0, 'Kéo co: ván hai có mini game');
     await m.step(900); say((await S()).s.p.me.mini !== '', 'Mini game: nhìn 15 giây, đồng hồ vẫn chờ', await m.text('.tug-mini .note')); await m.shot(`7-${(await S()).s.p.me.mini}`); await m.close();

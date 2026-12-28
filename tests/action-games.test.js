@@ -5,7 +5,7 @@ import { makeRng } from '../src/core/rng.js';
 import { createGame, stepGame } from '../src/game/game.js';
 import { snapshot } from '../src/net/protocol.js';
 import { localSession } from '../src/net/session.js';
-import { ACTION } from '../src/game/action-game.js';
+import { ACTION, JUMP } from '../src/game/action-game.js';
 import { tugPlayer, tugSoon } from '../src/game/tug.js';
 import { createMini, swap3, placePiece, fits, tapKnot, stepMini, goodSwap, closes, over } from '../src/game/minis.js';
 
@@ -126,9 +126,10 @@ test('nhảy dây: who never jumps is out at the first sweep that counts, told i
   assert.ok(!h.s.out.me); assert.ok(h.players.find((p) => p.id === 'me').points >= 3);
 });
 
-test('nhảy dây, Dễ: your first miss is forgiven, once, and you are told; the computer has no such luck', () => {
-  const g = createGame(makeConfig({ game: 'nhay-day', level: 1 }), [{ id: 'me', name: 'A' }], 7); g.players.find((p) => p.bot).bot = false; g.rules = { ...g.rules, bot() {} };
-  run(g, 3.6); assert.deepEqual([g.s.out.me, g.events.filter((e) => e.type === 'trip' && e.player === 'me').length, g.over], [undefined, 1, false]); run(g, 2.2); assert.equal(g.s.out.me, true);
+test('nhảy dây, Dễ: three lives, told each time; pressed a moment early still counts; the computer and Khó have no such luck', () => {
+  const alone = (level) => { const g = createGame(makeConfig({ game: 'nhay-day', level }), [{ id: 'me', name: 'A' }], 7); g.players.find((p) => p.bot).bot = false; g.rules = { ...g.rules, bot() {} }; return g; }, trips = (g) => g.events.filter((e) => e.type === 'trip' && e.player === 'me').map((e) => e.left);
+  const g = alone(1); run(g, 5.4); assert.deepEqual([trips(g), g.s.out.me, g.over], [[2, 1], undefined, false]); run(g, 2.2); assert.equal(g.s.out.me, true);
+  for (const [level, out] of [[1, undefined], [2, true]]) { const h = alone(level); let done = false; run(h, 3.6, () => { const left = (1 - h.s.phase) * h.s.period; if (done || left > JUMP + 0.08) return {}; done = true; return { me: { move: { tap: true } } }; }); assert.deepEqual([h.s.out.me, trips(h).length], [out, 0], `level ${level}`); }
 });
 
 test('kéo co: one mini game won counts once, however often the player says so', () => {
