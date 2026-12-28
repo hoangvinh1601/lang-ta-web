@@ -1,1 +1,1 @@
-{"so": 47, "buoc": [{"phim": [["KeyS"], 2]}, {"phim": [["KeyA"], 0.5]}, {"phim": [["KeyS"], 1.5]}, {"phim": [["KeyA"], 0.4]}, {"phim": [["KeyS"], 1.5]}, {"doi": 1}]}
+{"so": 48, "buoc": [{"phim": [["KeyW", "KeyD", "ShiftLeft"], 1.5]}, {"phim": [["KeyW", "ShiftLeft"], 1.5]}, {"phim": [["KeyW"], 1]}, {"phim": [["KeyW"], 1]}, {"phim": [["KeyW"], 1]}, {"phim": [["KeyW"], 1]}]}
