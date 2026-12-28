@@ -25,7 +25,7 @@ while (Date.now() < end) {
   if (!c || !(c.so > done)) { await nap(2000); continue; }
   if (c.het) break;
   done = c.so; rmSync('ra', { recursive: true, force: true }); mkdirSync('ra'); const log = []; let n = 0;
-  const shot = async () => { const f = String(++n).padStart(2, '0') + '.jpg'; await nap(40); await page.evaluate(() => __step(1)); writeFileSync('ra/' + f, await page.screenshot({ type: 'jpeg', quality: 82, animations: 'disabled', timeout: 20000 })); return f; };
+  const shot = async () => { const f = String(++n).padStart(2, '0') + '.jpg'; await nap(40); await page.evaluate(() => __step(1)); for (let k = 0; ; k++) try { writeFileSync('ra/' + f, await page.screenshot({ type: 'jpeg', quality: 82, animations: 'disabled', timeout: 8000 })); return f; } catch (e) { if (k === 3) throw e; } };
   for (const b of c.buoc.slice(0, 80)) {
     const [k] = Object.keys(b), e = { ...b };
     try { if (!Object.hasOwn(ACT, k)) throw new Error('lệnh lạ'); await ACT[k](b[k]); e.at = at; if (b.anh !== 0) e.f = await shot(); } catch (x) { e.loi = String(x.message).slice(0, 200); log.push(e); break; }
