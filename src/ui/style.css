@@ -140,7 +140,7 @@ kbd { font: inherit; } .touch kbd { display: none !important; }
 #settings textarea { width: 100%; border: 2px solid var(--ink); border-radius: 8px; padding: 6px; }
 /* Kéo co: beat ring, breath bar, Ghì, mini game card */
 .tug { position: absolute; inset: 0; pointer-events: none; z-index: 5; display: grid; place-items: end center; padding: 12px; } /* the mini game comes up where the beat was: that is where you are looking */
-@media (max-height: 480px) { .tug { place-items: center end; } }
+@media (max-height: 480px) { .tug { place-items: end; } }
 .tug > * { pointer-events: auto; }
 .classic .hud { right: 10px; }
 @media (orientation: portrait) { .seated .hud { display: grid; grid-template-columns: auto 1fr; justify-items: start; } .seated :is(#carry, #stroll-btn) { grid-column: 1 / -1; } } /* the button keeps its place whatever the line above it says */

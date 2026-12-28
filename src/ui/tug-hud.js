@@ -71,14 +71,15 @@ export function createTugHud(host, session, sound = () => {}) {
     if (mini?.kind !== 'xep' || piece < 0) return; const c = cellAt(e), at = c && over(mini, piece, c), on = cellsOf(piece, at); for (const b of box.querySelectorAll('.mb button')) b.classList.toggle('ghost', on.includes(`${b.dataset.x},${b.dataset.y}`));
   };
   // Drawn from one thing towards its neighbour, however far the finger runs on; or a piece carried up from below and let go over the wall.
-  box.onpointerdown = (e) => { const p = e.target.closest('[data-p]'); down = cellAt(e); carry = p ? +p.dataset.p : -1; if (e.pointerType !== 'mouse') e.target.releasePointerCapture?.(e.pointerId); shadow(e); };
+  const early = () => mini?.seen < 0.6; // a press still meant for the rope, which was where the card came up
+  box.onpointerdown = (e) => { if (early()) return; const p = e.target.closest('[data-p]'); down = cellAt(e); carry = p ? +p.dataset.p : -1; if (e.pointerType !== 'mouse') e.target.releasePointerCapture?.(e.pointerId); shadow(e); };
   box.onpointermove = (e) => { if (carry >= 0 && piece !== carry && cellAt(e)) { touch(); piece = carry; drawMini(); } shadow(e); };
   box.onpointerup = (e) => {
     const c = cellAt(e), way = down && c && [c[0] - down[0], c[1] - down[1]], side = way && Math.abs(way[0]) >= Math.abs(way[1]);
     if (mini && !mini.done && carry >= 0 && c) lay(c); else if (mini?.kind === 'ghep' && !mini.done && way && (way[0] || way[1])) trade(down, [down[0] + (side && Math.sign(way[0])), down[1] + (!side && Math.sign(way[1]))]); down = null; carry = -1;
   };
   box.onclick = (e) => {
-    const b = e.target.closest('button'); if (!b || !mini || mini.done) return;
+    const b = e.target.closest('button'); if (!b || !mini || mini.done || early()) return;
     if (b.classList.contains('knot-tap')) return knot();
     if (b.dataset.p) { touch(); piece = piece === +b.dataset.p ? -1 : +b.dataset.p; return drawMini(); }
     const c = [+b.dataset.x, +b.dataset.y];
@@ -89,7 +90,7 @@ export function createTugHud(host, session, sound = () => {}) {
     if (piece < 0) return wrong('Bấm một mảnh ở dưới trước');
     const at = over(mini, piece, c); if (!at) return wrong('Mảnh này không vừa chỗ đó'); touch(); placePiece(mini, piece, at); piece = -1; sound('knock', 0.5); if (!mini.done) note = 'Chưa kín hàng viền vàng, xếp tiếp nào'; drawMini();
   }
-  function knot() { if (mini.done || mini.seen < 0.6) return; /* a press still meant for the rope */ touch(); if (tapKnot(mini)) { sound('knock', 0.5); drawMini(); } else wrong('Trượt rồi: chờ vạch trắng vào dải xanh'); }
+  function knot() { if (mini.done || early()) return; touch(); if (tapKnot(mini)) { sound('knock', 0.5); drawMini(); } else wrong('Trượt rồi: chờ vạch trắng vào dải xanh'); }
 
   return {
     // Space: tie the knot while that card is open, else pull.
