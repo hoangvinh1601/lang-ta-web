@@ -10,7 +10,7 @@ export const HOW_TO = {
   'co-ganh': { hint: 'Chạm quân của bạn, rồi chạm điểm vàng để đi' },
   'nhay-day': {
     button: 'Nhảy!', hint: 'Bấm Nhảy! ngay trước khi dây quét sát đất',
-    steps: ['Hai người quay một sợi dây dài, cả hai đội cùng nhảy.', 'Bấm <b>Nhảy!</b> <kbd>(phím cách)</kbd> khi dây sắp quét sát đất (nút sáng lên là lúc nhảy).', 'Dây quay nhanh dần. Vấp dây là ra ngoài; đội còn người nhảy lâu hơn thắng.'],
+    steps: ({ level }) => ['Hai người quay một sợi dây dài, cả hai đội cùng nhảy.', 'Bấm <b>Nhảy!</b> <kbd>(phím cách)</kbd> khi dây sắp quét sát đất (nút sáng lên là lúc nhảy).', `Dây quay nhanh dần. ${level === 1 ? 'Vấp lần đầu được tha, lần sau là ra ngoài' : 'Vấp dây là ra ngoài'}; đội còn người nhảy lâu hơn thắng.`],
   },
   'keo-co': {
     button: 'Kéo!', hint: '', // tug-hud.js has its own line over the bar

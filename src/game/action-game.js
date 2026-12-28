@@ -41,22 +41,23 @@ export const ACTION = {
     timeUp: () => 0,
   },
   // The rope goes round every `period` seconds and speeds up. Tap "Nhảy" while it is low under
-  // your feet; miss and you are out. Last side with someone still jumping wins.
+  // your feet; miss and you are out. At Dễ your first miss is
+  // forgiven. Last side with someone still jumping wins.
   'nhay-day': {
     seconds: 60,
-    init: () => ({ phase: -0.7, period: 2.0, jumps: 0, air: {}, out: {} }), // a calm start: one sweep every 2 s, and the first one is only to watch
+    init: () => ({ phase: -0.7, period: 2.0, jumps: 0, air: {}, out: {}, spared: {} }), // a calm start: one sweep every 2 s, and the first one is only to watch
     act(g, p, move) { if (move.tap && !g.s.out[p.id] && !(g.s.air[p.id] > 0)) { g.s.air[p.id] = JUMP; (g.went ??= {})[p.id] = g.s.phase; } },
     bot(g, p) { // one go at each sweep: tried again every frame, nobody ever missed
       const tried = (g.tried ??= {}); if (g.s.out[p.id] || g.s.phase % 1 < 0.8 || tried[p.id] === g.s.jumps) return;
       tried[p.id] = g.s.jumps; if (g.rng() < (g.config.level === 2 ? 0.985 : 0.95)) this.act(g, p, { tap: true });
     },
     tick(g, dt) {
-      const s = g.s;
+      const s = g.s, early = (p) => s.phase - (g.went?.[p.id] ?? -9) < 0.7;
       s.phase += dt / s.period;
       for (const id of Object.keys(s.air)) s.air[id] -= dt;
       if (Math.floor(s.phase) > s.jumps) { // the rope sweeps under everyone's feet now
         s.jumps++; s.period = Math.max(1.1, s.period * 0.985); // speeds up gently, never faster than 1.1 s
-        for (const p of g.players) if (!s.out[p.id]) { if (s.air[p.id] > 0) p.points += 1; else { s.out[p.id] = true; g.events.push({ type: 'out', player: p.id, early: s.phase - (g.went?.[p.id] ?? -9) < 0.7 }); } }
+        for (const p of g.players) if (!s.out[p.id]) { if (s.air[p.id] > 0) p.points += 1; else if (g.config.level === 1 && !p.bot && !s.spared[p.id]) { s.spared[p.id] = true; g.events.push({ type: 'trip', player: p.id, early: early(p) }); } else { s.out[p.id] = true; g.events.push({ type: 'out', player: p.id, early: early(p) }); } }
       }
       const alive = (t) => g.players.some((p) => p.team === t && !s.out[p.id]);
       if (!alive(1) || !alive(2)) return alive(1) ? 1 : alive(2) ? 2 : -1;

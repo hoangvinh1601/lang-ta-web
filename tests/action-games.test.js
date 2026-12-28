@@ -126,6 +126,11 @@ test('nhảy dây: who never jumps is out at the first sweep that counts, told i
   assert.ok(!h.s.out.me); assert.ok(h.players.find((p) => p.id === 'me').points >= 3);
 });
 
+test('nhảy dây, Dễ: your first miss is forgiven, once, and you are told; the computer has no such luck', () => {
+  const g = createGame(makeConfig({ game: 'nhay-day', level: 1 }), [{ id: 'me', name: 'A' }], 7); g.players.find((p) => p.bot).bot = false; g.rules = { ...g.rules, bot() {} };
+  run(g, 3.2); assert.deepEqual([g.s.out.me, g.events.filter((e) => e.type === 'trip' && e.player === 'me').length, g.over], [undefined, 1, false]); run(g, 3); assert.equal(g.s.out.me, true);
+});
+
 test('kéo co: one mini game won counts once, however often the player says so', () => {
   const g = createGame(makeConfig({ game: 'keo-co' }), [{ id: 'me', name: 'A' }], 3), me = g.players.find((p) => p.id === 'me');
   g.s.ready = g.s.next = 0; run(g, 0.2); assert.ok(tugPlayer(g, me).mini, 'a card to play');

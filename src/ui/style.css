@@ -142,6 +142,7 @@ kbd { font: inherit; } .touch kbd { display: none !important; }
 .tug { position: absolute; inset: 0; pointer-events: none; z-index: 5; display: grid; place-items: center end; padding: 12px; }
 .tug > * { pointer-events: auto; }
 .classic .hud { right: 10px; }
+@media (orientation: portrait) { .seated .hud { display: grid; grid-template-columns: auto 1fr; justify-items: start; } .seated :is(#carry, #stroll-btn) { grid-column: 1 / -1; } } /* the button keeps its place whatever the line above it says */
 @media (max-height: 480px) { .seated .hud { right: 10px; flex-wrap: nowrap; } .seated .hud > :not(#carry) { flex: none; } } /* a phone held sideways: one row, the long line folds inside its own chip and hides nobody */
 .tug-top { flex: 1 1 320px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .tug-meter { width: min(400px, 100%); height: 24px; border: 3px solid var(--ink); border-radius: 8px; background: linear-gradient(90deg, #9cc6fb 50%, #f9aea6 50%); display: flex; color: #fff; font: 800 13px/18px sans-serif; box-sizing: border-box; }

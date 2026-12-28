@@ -93,10 +93,10 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
 
   // How to play: a card before each real-time game. A local match waits for Bắt đầu; an online room can't be paused.
   function showHowTo(config) {
-    const { game } = config, how = HOW_TO[game], grows = typeof how.steps === 'function', steps = grows ? how.steps(config) : how.steps;
+    const { game } = config, how = HOW_TO[game], steps = typeof how.steps === 'function' ? how.steps(config) : how.steps;
     howto.hidden = !steps;
     if (!steps) return;
-    howto.innerHTML = `<h3>Cách chơi ${GAMES[game].name}</h3><ol>${steps.map((x) => `<li>${x}</li>`).join('')}</ol><div class="foot">${grows && !config.first && practice ? '<button class="small" id="practice">Ván tập</button>' : ''}<button class="big">Bắt đầu</button></div>`;
+    howto.innerHTML = `<h3>Cách chơi ${GAMES[game].name}</h3><ol>${steps.map((x) => `<li>${x}</li>`).join('')}</ol><div class="foot">${game === 'keo-co' && !config.first && practice ? '<button class="small" id="practice">Ván tập</button>' : ''}<button class="big">Bắt đầu</button></div>`;
     howto.querySelector('.big').onclick = begin; if ($('#practice')) $('#practice').onclick = practice;
   }
   function begin() { howto.hidden = true; if (run) run.intro = false; }
@@ -150,6 +150,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
     if (e.player && e.player === me?.id) {
       if (e.type === 'no') say({ 'empty-hands': `Tay chưa cầm gì: chạy tới món đồ màu ${TEAMS[me.team].name} để nhặt`, 'off-board': 'Bước vào trong bàn rồi mới đặt được', 'cell-taken': 'Ô này có quân rồi, bước sang ô trống', 'not-your-turn': 'Chưa tới lượt bạn, cứ cầm sẵn trên tay', 'no-one': 'Chưa có ai đứng đủ gần để xô' }[e.why] || '');
       if (e.type === 'out') say(e.early ? 'Vấp dây: nhảy sớm quá, chân chạm đất trước khi dây tới' : 'Vấp dây: chưa kịp nhảy, bấm lúc nút sáng');
+      if (e.type === 'trip') say(`Vấp dây, lần đầu được tha: ${e.early ? 'bạn nhảy sớm quá' : 'bạn nhảy trễ quá'}, bấm lúc nút sáng nha`);
       if (e.type === 'throw') say(e.hit ? 'Trúng rồi!' : e.high ? 'Mạnh tay quá, còn bay qua vòng' : 'Nhẹ tay quá, còn chưa tới vòng');
     }
     if (e.type === 'refill') say(`Hàng của ${who} hết sỏi: lấy 5 điểm rải lại mỗi ô 1 viên`);
