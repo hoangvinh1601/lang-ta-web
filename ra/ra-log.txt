@@ -1,0 +1,23 @@
+ĐẠT  Kéo co: ván đầu không có Ghì, không có thanh hơi 
+ĐẠT  Kéo co: đứng xem 7 giây thì trận chưa chạy Bấm Kéo khi chấm vào ô xanh. Trúng 2 lần nữa là vào trận
+ĐẠT  Kéo co: bấm loạn thì có lời Mỗi nhịp chỉ bấm một lần, chờ chấm quay lại
+ĐẠT  Kéo co: ván đầu có mini game 
+ĐẠT  Kéo co: mini game được báo trước 3, 2, 1 ["Mini game sau 3 giây: làm xong thì đội bạn thêm sức","Mini game sau 2 giây: làm xong thì đội bạn thêm sức","Mini game sau 1 giây: làm xong thì đội bạn thêm sức"]
+ĐẠT  Kéo co: mini game bỏ dở thì kéo tiếp 
+ĐẠT  Kéo co: ván đầu, bấm hơi trễ vẫn thắng 
+ĐẠT  Kéo co: cú bấm theo đà lúc vừa thắng không mở ván mới 
+ĐẠT  Kéo co: nút của bảng kết quả không nằm chỗ nút đang bấm 
+ĐẠT  Kéo co: bấm tiếp 5 giây sau khi hết ván, bảng vẫn còn 
+ĐẠT  Kéo co: ván sau có nút Ván tập 
+ĐẠT  Kéo co: ván hai có mini game 
+ĐẠT  Mini game: nhìn 15 giây, đồng hồ vẫn chờ Cứ xem kỹ đã, đồng hồ chờ bạn bấm
+ĐẠT  Nhảy dây: vòng dây đầu chỉ để nhìn 
+ĐẠT  Nhảy dây: bấm ngay khi nút vừa sáng thì qua dây Vòng 4 · bạn còn 3 mạng · Còn 51s
+ĐẠT  Nhảy dây: vấp dây thì biết vì sao Vấp dây, còn 2 mạng: bạn nhảy trễ quá, bấm lúc nút sáng nha
+ĐẠT  Nhảy dây: nút của bảng kết quả không nằm chỗ nút đang bấm 
+ĐẠT  Nhảy dây: bấm tiếp 5 giây sau khi hết ván, bảng vẫn còn 
+ | Nhẹ tay quá, còn chưa tới vòng | Trúng rồi!
+ĐẠT  Ném còn: ném xong biết trúng, mạnh hay nhẹ 
+ĐẠT  Ném còn: bấm bừa vẫn chơi hết ván 
+ĐẠT  Ném còn: nút của bảng kết quả không nằm chỗ nút đang bấm 
+ĐẠT  Ném còn: bấm tiếp 5 giây sau khi hết ván, bảng vẫn còn 
