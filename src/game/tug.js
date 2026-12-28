@@ -1,18 +1,18 @@
-// Kéo co v4. One thing at a time: `has(g)` says what this match is made of.
-//   the first match (config.first)  only the beat, and it starts once you have caught it twice
+// Kéo co v4. Every match has the beat and at least one mini game, told of a few seconds ahead (SOON).
+//   the first match (config.first)  Dễ, and it starts once you have caught the beat twice
 //   Dễ                              the beat, slower and wider, and one mini game
-//   Vừa, Khó                        also breath and "Ghì", and mini games at random times
+//   Vừa, Khó                        also breath and "Ghì" (has), and mini games at random times
 // Pull on the beat for full strength. Each beat takes one press: a press off the beat is weak and that beat is gone, so drumming
 // on the button never beats listening. Hold "Ghì" to dig in: you stop pulling, get your breath back and soak up the other
 // side's pull. Run out of breath and you slip.
-// Mini games come at random times, for everyone at once: both teams stop and hold the rope still
+// Mini games come at random times, the first at the latest when the ribbon is half way, and nobody wins before it. For everyone at once: both teams stop and hold the rope still
 // (nobody has the hands to pull and play), each player gets a random kind (never the same as a
 // teammate's), and when all are done or time is up the winners give their team a jolt and their
 // role's boost for a few seconds. Team roles: kéo (pulls harder), trụ (digs in harder), hô (wider beat).
 // Per-player state lives in g.s.p[id] so snapshots (and the online server) carry it.
 
 export const TUG = {
-  WIN: 3, SECONDS: 45, BUFF_TIME: 6, MINI_TIME: 13,
+  WIN: 3, SECONDS: 45, BUFF_TIME: 6, MINI_TIME: 13, SOON: 3,
   MINIS: ['ghep', 'xep', 'nut'],
   ROLES: ['keo', 'tru', 'ho', 'keo'],
   ROLE_NAME: { keo: 'Người kéo', tru: 'Người trụ', ho: 'Người hô' },
@@ -24,14 +24,15 @@ export const TUG = {
 };
 
 const rnd = (g, a, b) => a + g.rng() * (b - a);
-export const has = ({ first, level }) => ({ mini: !first, breath: !first && level > 1 });
+export const has = ({ first, level }) => ({ breath: !first && level > 1 });
 export const beatOf = ({ first, level }) => TUG.BEAT[first ? 1 : level] || TUG.BEAT[2];
 const lv = (g) => TUG.LEVELS[g.config.first ? 'first' : g.config.level] || TUG.LEVELS[2];
 
 // ready: beats still to come before the pull starts, or in the first match beats you have still to catch; pause: seconds left of a mini
-// game stop (0 = pulling); pulled: pulling time so far; next: when the next stop comes
-export function tugInit(rng = Math.random, { first = false, level = 2 } = {}) { return { rope: 0, beat: 0.25, F: { 1: 0, 2: 0 }, tension: 0, p: {}, ready: first ? 2 : 3, pause: 0, pulled: 0, next: first ? 1e9 : level === 1 ? 13 + rng() * 5 : 7 + rng() * 5 }; }
+// game stop (0 = pulling); pulled: pulling time so far; next: when the next stop comes, stops: how many there were
+export function tugInit(rng = Math.random, { first = false, level = 2 } = {}) { return { rope: 0, beat: 0.25, F: { 1: 0, 2: 0 }, tension: 0, p: {}, ready: first ? 2 : 3, pause: 0, pulled: 0, stops: 0, next: first ? 10 : level === 1 ? 13 + rng() * 5 : 7 + rng() * 5 }; }
 export const tugPaused = (g) => g.s.pause > 0;
+export const tugSoon = (s) => (!(s.pause > 0) && s.next - s.pulled <= TUG.SOON ? Math.max(1, Math.ceil(s.next - s.pulled)) : 0); // seconds until the mini game, once it is near
 
 // Lazily give each player their breath and role (players are made after init).
 export function tugPlayer(g, p) {
@@ -81,7 +82,7 @@ function miniDone(g, p, ok) {
 
 // Everyone stops: each team's members get different kinds, picked at random.
 function startMinis(g) {
-  g.s.pause = TUG.MINI_TIME; g.s.F = { 1: 0, 2: 0 };
+  g.s.pause = TUG.MINI_TIME; g.s.stops++; g.s.F = { 1: 0, 2: 0 };
   for (const t of [1, 2]) {
     const kinds = [...TUG.MINIS];
     for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(g.rng() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
@@ -95,7 +96,7 @@ function startMinis(g) {
 }
 
 function endMinis(g) {
-  g.s.pause = 0; g.s.next = g.config.level === 1 ? 1e9 : g.s.pulled + rnd(g, 10, 16);
+  g.s.pause = 0; g.s.next = g.config.first || g.config.level === 1 ? 1e9 : g.s.pulled + rnd(g, 10, 16);
   for (const p of g.players) {
     const me = tugPlayer(g, p);
     if (me.mini) miniDone(g, p, false);
@@ -149,7 +150,7 @@ export function tugTick(g, dt) {
     me.stam = Math.min(1, me.stam + dt * (me.brace ? 0.32 : 0.07));
   }
   const net = s.F[1] * (1 - resist(g, 2)) - s.F[2] * (1 - resist(g, 1));
-  s.rope = Math.max(-TUG.WIN, Math.min(TUG.WIN, s.rope - net * 0.55 * dt));
+  const far = s.stops ? TUG.WIN : TUG.WIN - 0.3; s.rope = Math.max(-far, Math.min(far, s.rope - net * 0.55 * dt)); if (!s.stops && Math.abs(s.rope) > TUG.WIN / 2) s.next = Math.min(s.next, s.pulled + TUG.SOON);
   const want = Math.max(0, Math.min(1, (s.F[1] + s.F[2]) / (g.players.length * 1.2)));
   s.tension += (want - s.tension) * Math.min(1, dt * 4);
   for (const t of [1, 2]) s.F[t] *= Math.exp(-2.5 * dt);

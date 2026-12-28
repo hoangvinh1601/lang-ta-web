@@ -100,7 +100,7 @@ export function createPlay({ avatar, yard, onStart, onStop, onDone, say }) {
     const { game } = config, how = HOW_TO[game], grows = typeof how.steps === 'function', steps = grows ? how.steps(config) : how.steps;
     howto.hidden = !steps;
     if (!steps) return;
-    howto.innerHTML = `<h3>Cách chơi ${GAMES[game].name}</h3><ol>${steps.map((x) => `<li>${x}</li>`).join('')}</ol><div class="foot">${grows && !config.first && practice ? '<button class="small" id="practice">Ván tập: chỉ bấm nhịp</button>' : ''}<button class="big">Bắt đầu</button></div>`;
+    howto.innerHTML = `<h3>Cách chơi ${GAMES[game].name}</h3><ol>${steps.map((x) => `<li>${x}</li>`).join('')}</ol><div class="foot">${grows && !config.first && practice ? '<button class="small" id="practice">Ván tập</button>' : ''}<button class="big">Bắt đầu</button></div>`;
     howto.querySelector('.big').onclick = begin; if ($('#practice')) $('#practice').onclick = practice;
   }
   function begin() { howto.hidden = true; if (run) run.intro = false; }

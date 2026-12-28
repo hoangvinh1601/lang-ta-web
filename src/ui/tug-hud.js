@@ -1,6 +1,6 @@
 // Kéo co controls: a bar with a dot that runs into the green in time with the "Dô ta" beat, the button to press then, and the mini
 // game card. Only what this match is made of is there to see (game/tug.js, has): breath and Ghì (hold, or Shift) come later.
-import { TUG, has, beatOf } from '../game/tug.js';
+import { TUG, has, beatOf, tugSoon } from '../game/tug.js';
 import { MINI, createMini, swap3, placePiece, tapKnot, stepMini, goodSwap, over, closes } from '../game/minis.js';
 
 // village goods, drawn: a hat, a square cake, an orange, a lotus, a fish
@@ -93,6 +93,7 @@ export function createTugHud(host, session, sound = () => {}) {
       const S = s.s, ph = S.beat % 1; st = S.p?.[me] || {};
       // mini game stop: both teams hold the rope still while everyone plays their card
       if (S.pause > 0 && !paused) { $('.tug-feed').textContent = 'Nghỉ kéo: ai cũng làm mini game, xong thì được thêm sức'; $('.tug-feed').hidden = false; feedT = 1e9; }
+      const soon = tugSoon(S); if (soon && !s.over) { $('.tug-feed').textContent = `Mini game sau ${soon} giây: làm xong thì đội bạn thêm sức`; $('.tug-feed').hidden = false; feedT = 0.2; if (soon !== this.soon) sound('drum', 0.6); } this.soon = soon;
       if (!(S.pause > 0) && paused) { $('.tug-feed').textContent = 'Kéo tiếp!'; feedT = 1.5; if (mini) { mini = null; drawMini(); } }
       paused = S.pause > 0;
       act.disabled = bb.disabled = paused; act.textContent = paused ? 'Đang giữ dây' : 'Kéo!';
@@ -121,7 +122,7 @@ export function createTugHud(host, session, sound = () => {}) {
       }
       // the game hands me a mini game: open its card; when it ends, report the result once
       if (!st.mini) sent = false;
-      if (st.mini && !mini && !sent && !s.over) { mini = createMini(st.mini, Math.random, config.level); sel = null; piece = -1; idle = 9; note = ''; hinted = true; drawMini(); }
+      if (st.mini && !mini && !sent && !s.over) { mini = createMini(st.mini, Math.random, config.first ? 1 : config.level); sel = null; piece = -1; idle = 9; note = ''; hinted = true; drawMini(); }
       if (mini) {
         const before = mini.done; if (st.go) mini.go = true; stepMini(mini, dt); idle += dt; const hint = !mini.go || idle > 3; // shown how until you begin, and again when you stand still
         if (mini.kind === 'nut') { const k = $('.knot b'); if (k) k.style.left = `${mini.x * 100}%`; }

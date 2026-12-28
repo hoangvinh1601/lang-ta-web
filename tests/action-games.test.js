@@ -6,7 +6,7 @@ import { createGame, stepGame } from '../src/game/game.js';
 import { snapshot } from '../src/net/protocol.js';
 import { localSession } from '../src/net/session.js';
 import { ACTION } from '../src/game/action-game.js';
-import { tugPlayer } from '../src/game/tug.js';
+import { tugPlayer, tugSoon } from '../src/game/tug.js';
 import { createMini, swap3, placePiece, fits, tapKnot, stepMini, goodSwap, closes, over } from '../src/game/minis.js';
 
 const run = (g, secs, inputs = () => ({})) => { for (let t = 0; t < secs && !g.over; t += 0.05) stepGame(g, 0.05, inputs(t)); return g; };
@@ -14,7 +14,7 @@ const run = (g, secs, inputs = () => ({})) => { for (let t = 0; t < secs && !g.o
 test('kéo co: pulling on the "Dô ta" beat wins; mashing runs you out of breath and loses', () => {
   const play = (style, level) => {
     const g = createGame(makeConfig({ game: 'keo-co', level }), [{ id: 'me', name: 'A' }], 3);
-    g.s.next = 999;
+    Object.assign(g.s, { stops: 1, next: 999 }); // as after the mini game
     let t = 0;
     run(g, 60, () => { t += 0.05; const ph = g.s.beat % 1; const on = ph < 0.03 || ph > 0.985; return style === 'beat' && on ? { me: { move: { tap: true } } } : style === 'mash' && (t * 20) % 3 < 1 ? { me: { move: { tap: true } } } : {}; });
     return g;
@@ -24,12 +24,20 @@ test('kéo co: pulling on the "Dô ta" beat wins; mashing runs you out of breath
   assert.equal(play('idle', 2).winner, 2);
 });
 
-test('kéo co: the first match is only the beat, and starts when you have caught it twice; drumming on the button never wins', () => {
+test('kéo co: the first match starts when you have caught the beat twice, is never lost to a mini game and does not tire you; drumming on the button never wins', () => {
   const start = (more) => createGame(makeConfig({ game: 'keo-co', ...more }), [{ id: 'me', name: 'A' }], 5), tap = { me: { move: { tap: true } } };
   const g = start({ first: true, level: 3 }); run(g, 20); assert.deepEqual([g.s.ready, g.s.pulled, g.s.rope], [2, 0, 0], 'nobody pulls before you are ready');
-  let b = -1, minis = 0; run(g, 80, () => { const now = Math.round(g.s.beat), on = now !== b && g.s.beat >= now; if (on) b = now; minis += g.s.pause > 0; return on ? tap : {}; });
-  assert.equal(g.winner, 1); assert.equal(minis, 0); assert.equal(g.s.p.me.stam, 1, 'nor does it tire you');
+  let b = -1; run(g, 80, () => { if (g.s.pause > 0) return { me: { move: { mini: false } } }; const now = Math.round(g.s.beat), on = now !== b && g.s.beat >= now; if (on) b = now; return on ? tap : {}; });
+  assert.equal(g.winner, 1); assert.equal(g.s.stops, 1); assert.equal(g.s.p.me.stam, 1);
   for (const more of [{ first: true }, { level: 1 }, { level: 2 }]) for (const every of [3, 6]) { const h = start(more); let i = 0; run(h, 200, () => (h.s.pause > 0 ? { me: { move: { mini: true } } } : i++ % every ? {} : tap)); assert.notEqual(h.winner, 1, `bấm loạn, ${JSON.stringify(more)}`); }
+});
+
+test('kéo co: every match has a mini game, told of ahead, whoever plays it and however well', () => {
+  for (const more of [{ first: true }, { level: 1 }, { level: 2 }, { level: 3 }]) for (const late of [0, 0.2, 9]) for (let seed = 1; seed <= 40; seed++) {
+    const g = createGame(makeConfig({ game: 'keo-co', ...more }), [{ id: 'me', name: 'A' }], seed); let b = -1, told = 0; if (more.first) g.s.ready = 0;
+    run(g, 150, () => { if (g.s.pause > 0) return { me: { move: { mini: true } } }; if (!g.s.stops && tugSoon(g.s)) told += 0.05; const now = Math.round(g.s.beat), on = now !== b && g.s.beat - now >= late; if (on) b = now; return on ? { me: { move: { tap: true } } } : {}; });
+    assert.ok(g.over && g.s.stops > 0 && told > 1.9, `${JSON.stringify(more)}, trễ ${late}, ván ${seed}: ${g.s.stops} mini game, báo trước ${told.toFixed(1)} giây`);
+  }
 });
 
 test('kéo co: a mini game waits for your first touch as long as you like; with somebody else waiting, twelve seconds', () => {

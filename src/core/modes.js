@@ -35,7 +35,7 @@ export function makeConfig({ game = 'caro', style = 'classic', teamSize = 1, pk 
   return {
     game, style, pk, teamSize: size,
     level: level === 3 ? 3 : level === 2 ? 2 : 1, // 3 only for kéo co (Dễ / Vừa / Khó)
-    ...(first && { first: true }), // the player's first match of this game: only its main thing (kéo co)
+    ...(first && { first: true }), // the player's first match of this game, the easy one (kéo co)
     boardSize: Math.min(19, Math.max(9, boardSize | 0)),
     turnSeconds: STYLES[style].arena && GAMES[game].arena ? turnSeconds : 0,
   };

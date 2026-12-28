@@ -103,7 +103,7 @@ function openSetup(pvp) {
 
 // ---------- Start: against the computer, or in a room ----------
 const playerName = () => form.name.value.trim() || 'Bạn';
-// The first match of Kéo co on this machine is only its beat, whatever level is picked; its card offers that match again later.
+// The first match of Kéo co on this machine is the easy one, whatever level is picked; its card offers that match again later.
 function playLocal(first = pick.game === 'keo-co' && !read('keo-co')) { match.start(localSession(makeConfig({ ...pick, first }), playerName()), { view3d: pick.view3d, again: () => playLocal(), practice: () => playLocal(true) }); }
 form.onsubmit = (e) => { e.preventDefault(); playLocal(); };
 $('#create-room').onclick = () => online({ t: 'create', name: playerName(), config: makeConfig(pick) });

@@ -15,7 +15,8 @@ export const HOW_TO = {
   'keo-co': {
     button: 'Kéo!', hint: '', // tug-hud.js has its own line over the bar
     steps: ({ first, level }) => ['Chấm tròn chạy trên thanh. Bấm <b>Kéo!</b> <kbd>(phím cách)</kbd> khi chấm nằm trong <b>ô xanh</b>: mỗi nhịp một lần.', 'Kéo dải đỏ qua vạch 3 m về phía đội bạn là thắng. Hết 45 giây thì đội đang lợi hơn thắng.',
-      ...(first ? ['Bấm trúng hai nhịp thì trận mới bắt đầu, cứ thử thoải mái.'] : level === 1 ? ['Giữa trận có một mini game. Làm xong thì đội được thêm sức, chưa xong cũng không bị trừ.'] : ['Kéo thì mệt. Hết hơi là trượt chân: giữ <b>Ghì</b> <kbd>(Shift)</kbd> để lấy hơi.', 'Thỉnh thoảng có mini game. Làm xong thì đội được thêm sức.'])],
+      'Giữa trận có <b>mini game</b>: hai đội nghỉ kéo, bạn làm xong thì đội được thêm sức, chưa xong cũng không sao.',
+      ...(first ? ['Bấm trúng hai nhịp thì trận mới bắt đầu, cứ thử thoải mái.'] : level > 1 ? ['Kéo thì mệt. Hết hơi là trượt chân: giữ <b>Ghì</b> <kbd>(Shift)</kbd> để lấy hơi.'] : [])],
   },
   'nem-con': {
     button: 'Ném!', hint: 'Bấm Ném! khi kim nằm trong vùng xanh',

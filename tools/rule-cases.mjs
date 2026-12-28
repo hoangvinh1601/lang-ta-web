@@ -67,7 +67,7 @@ function boardGame(G, play, before, over) {
 // Kéo co and nhảy dây with people only: who taps on which tick.
 function action(game, taps, ticks, brace = {}) {
   const g = createActionGame(makeConfig({ game, style: 'team', teamSize: 2 }), [['a', 1], ['b', 1], ['c', 2], ['d', 2]].map(([id, team]) => ({ id, name: id, team })), 1);
-  if (game === 'keo-co') g.s.next = 1e9; // no mini games: those are drawn by lot
+  if (game === 'keo-co') Object.assign(g.s, { stops: 1, next: 1e9 }); // no mini games: those are drawn by lot
   for (let k = 0; k < ticks; k++) {
     const inputs = {};
     for (const [id, every] of Object.entries(taps)) if (k % every === every - 1) inputs[id] = { move: { tap: true } };
