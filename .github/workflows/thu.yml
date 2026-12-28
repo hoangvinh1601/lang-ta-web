@@ -14,7 +14,7 @@ jobs:
       - run: node tests/visual/clumsy.mjs "$PWD/ra" $(cat .github/thu.txt) 2>&1 | tee ra-log.txt; mkdir -p ra; mv ra-log.txt ra/
         env: { SIZE: "${{ matrix.size }}" }
         timeout-minutes: 10
-      - run: test "$SIZE" = 1920x1080 && grep -q o-an-quan .github/thu.txt && node tests/visual/touch.mjs "$PWD/ra" || true
+      - run: test "$SIZE" = 1920x1080 && grep -q mini .github/thu.txt && node tests/visual/_cau.mjs "$PWD/ra" || true
         env: { SIZE: "${{ matrix.size }}" }
         timeout-minutes: 8
       - if: always()
